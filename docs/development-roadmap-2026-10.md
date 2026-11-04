@@ -54,7 +54,7 @@ WanderNote 不应试图做成另一个全能行程平台。更有辨识度、也
 - 2026-11-04：首页新增本机“那年今日”回忆卡片，选取最近往年同月同日且有实际内容的日记，点按直达对应记录；不发通知、不联网。增加日期边界回归测试与七语言文案，累计 `npm run test:local` 44/44、`npm run check`、`git diff --check` 通过。
 - 2026-11-04：旅程详情新增旅行照片书 PDF 导出，按日期排版日记与照片，压缩照片后通过系统分享面板交付；`expo-print` 已按 Expo SDK 54 安装并集成。批量照片导入、“那年今日”与 PDF 书合并回归后 `npm run test:local` 45/45、`npm run check`、`git diff --check` 和 iOS Expo bundle export 通过。iPhone 17 Pro Release Simulator 构建成功；Debug workspace 构建因 React Native Yoga 链接符号缺失失败。尚未完成人工操作照片选择器、PDF 分享面板和真机交互验收。已提交并推送 `c940831`（`feat: expand local-first travel journal toolkit`）；版本号未变。
 - 2026-11-04：新增可选返程日期，创建/编辑旅程时校验返程不早于出发；首页旅程卡、出发倒计时、旅程分享稿和 PDF 封面显示日期范围，详情显示含首尾日的行程时长。旧旅程缺少返程字段时维持单日期行为。日期边界测试、七语言完整性、`npm run test:local` 47/47、`npm run check`、`git diff --check` 和 iOS Expo bundle export 通过；未进行模拟器/真机点按验收。提交并推送 `d43db08`（`feat: add optional trip date ranges`）。
-- 2026-11-04：旅程时间线编号现在按出发日期计算实际旅行日序；跳过未记录的日期时保留真实天数，已计划范围外的旧记录继续采用时间线序号。增加跨月/边界/无结束日期测试和七语言“共 N 天”提示；`npm run test:local` 47/47、`npm run check`、`git diff --check`、iOS Expo bundle export 通过。尚未进行模拟器或真机页面交互验收。
+- 2026-11-04：旅程时间线编号现在按出发日期计算实际旅行日序；跳过未记录的日期时保留真实天数，已计划范围外的旧记录继续采用时间线序号。增加跨月/边界/无结束日期测试和七语言“共 N 天”提示；`npm run test:local` 47/47、`npm run check`、`git diff --check`、iOS Expo bundle export 通过。功能提交 `9aa3701`；尚未进行模拟器或真机页面交互验收。
 - 2026-11-04：旅程分享稿新增顶部本机摘要，汇总有记录的日期、文字笔记、照片和视频数量，后续仍按日期分享完整笔记；对空/缺失媒体数组做容错，不导出本地路径。七种语言文案和回归测试已加入；`npm run test:local` 45/45、`npm run check`、`git diff --check` 通过。提交并推送 `0c9debb`（`feat: add trip recap to shared travel story`）。
 - 2026-11-04：旅程详情新增“分享收藏片段”，按日期仅整理用户明确收藏的笔记；没有收藏时显示本地化提示，不会把完整日记作为替代内容分享。补充异常旧数据容错、七语言文案和回归测试；`npm run test:local` 46/46、`npm run check`、iOS Expo bundle export、`git diff --check` 通过。提交并推送 `28e9f7b`（`feat: share favorited trip highlights`）。
 
