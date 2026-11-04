@@ -904,6 +904,31 @@ test('trip share starts with a local recap, includes every dated note in order, 
   assert.doesNotMatch(message, /file:|private\/photo/);
 });
 
+test('trip highlights sharing includes only favorited notes and handles trips with no highlights', async () => {
+  const { buildTripHighlightsText } = await loadModule('lib/tripShareText.js');
+  const labels = {
+    tripDate: date => `Trip date: ${date}`,
+    dayHeading: (number, date) => `Day ${number} · ${date}`,
+    highlightsHeading: 'Highlights', noHighlights: 'No favorites selected.',
+    source: 'From WanderNote', note: 'Note', tags: { scenery: 'Scenery' },
+  };
+  const trip = {
+    city: 'Kyoto', date: '2026.04.10',
+    days: [
+      { date: '2026.04.11', memos: [{ text: 'Private unstarred note', isFavorite: false }, { text: 'Temple at dusk', isFavorite: true, tag: 'scenery' }] },
+      { date: '2026.04.10', memos: [{ text: 'Noodle shop', isFavorite: true }] },
+    ],
+  };
+  const message = buildTripHighlightsText({ trip, labels });
+  assert.ok(message.indexOf('Day 1 · 2026.04.10') < message.indexOf('Day 2 · 2026.04.11'));
+  assert.match(message, /Scenery: Temple at dusk/);
+  assert.match(message, /Note: Noodle shop/);
+  assert.doesNotMatch(message, /Private unstarred note|file:|private\/photo/);
+  const empty = buildTripHighlightsText({ trip: { ...trip, days: [{ date: '2026.04.10', memos: [{ text: 'Not selected' }] }] }, labels });
+  assert.match(empty, /No favorites selected/);
+  assert.doesNotMatch(empty, /Not selected/);
+});
+
 function visit(node, callback) {
   if (!node || typeof node !== 'object') return;
   if (typeof node.type === 'string') callback(node);
@@ -980,6 +1005,9 @@ test('every locale has unique keys, local notices, and no online-AI promises in 
       assert.ok(dictionary.get(key)?.length > 0, `${locale}: ${key}`);
     }
     assert.ok(dictionary.get('trip_share_summary')?.length > 0, `${locale}: trip_share_summary`);
+    for (const key of ['trip_share_highlights_desc', 'trip_share_no_favorites']) {
+      assert.ok(dictionary.get(key)?.length > 0, `${locale}: ${key}`);
+    }
     for (const key of translations) {
       if (/^ai_|^memo_ai_|^onboarding_[34]_/.test(key)) {
         assert.doesNotMatch(dictionary.get(key) || '', /\bAI\b|人工智能|人工智慧|인공지능|ปัญญาประดิษฐ์/i, `${locale}: ${key}`);

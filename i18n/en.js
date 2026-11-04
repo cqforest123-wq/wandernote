@@ -343,6 +343,8 @@ export default {
   trip_share_title: 'Travel Memories',
   trip_share_date: 'Trip date: {{date}}',
   trip_share_summary: '{{days}} journal days · {{notes}} notes · {{photos}} photos · {{videos}} videos',
+  trip_share_highlights_desc: 'Share only notes you marked as favorites',
+  trip_share_no_favorites: 'No favorite notes have been selected for this trip.',
   trip_jump_today: 'Today',
   trip_timeline_search: 'Search this trip',
   trip_timeline_all: 'All',

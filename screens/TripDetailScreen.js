@@ -9,7 +9,7 @@ import { FlatList, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextIn
 import { useTranslation } from 'react-i18next';
 import { removeLocalPackingListsForTrip } from '../lib/localData';
 import { createDay, createPhoto } from '../lib/models';
-import { buildTripShareText } from '../lib/tripShareText';
+import { buildTripHighlightsText, buildTripShareText } from '../lib/tripShareText';
 import { filterTripDays } from '../lib/tripTimeline';
 import { buildTripPhotoGalleryItems } from '../lib/tripPhotoGallery';
 import { groupPhotoAssetsByDate } from '../lib/photoImportGrouping';
@@ -268,6 +268,30 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
     }
   };
 
+  const shareTripHighlights = async () => {
+    const message = buildTripHighlightsText({
+      trip,
+      labels: {
+        tripDate: date => t('trip_share_date', { date }),
+        dayHeading: (number, date) => t('day_share_heading', { day: number, date }),
+        highlightsHeading: t('trip_share_highlights'),
+        noHighlights: t('trip_share_no_favorites'),
+        source: t('trip_share_from'),
+        note: t('day_share_note'),
+        tags: {
+          food: t('day_tag_food'), scenery: t('day_tag_scenery'), encounter: t('day_tag_encounter'),
+          adventure: t('day_tag_adventure'), stay: t('day_tag_stay'), transport: t('day_tag_transport'),
+          shopping: t('day_tag_shopping'), feeling: t('day_tag_feeling'),
+        },
+      },
+    });
+    try {
+      await Share.share({ title: t('trip_share_title'), message });
+    } catch {
+      Alert.alert(t('trip_share_title'), t('day_share_failed'));
+    }
+  };
+
   const deleteTrip = () => {
     if (isDeleting) return; // ignore repeated taps while deleting
     Alert.alert(t('trip_delete'), `${t('trip_delete_confirm').replace('%s', trip.city)}`, [
@@ -423,6 +447,15 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
           <View style={s.albumCopy}>
             <Text style={s.albumTitle}>{t(isExportingBook ? 'trip_book_exporting' : 'trip_book_export')}</Text>
             <Text style={s.albumSubtitle}>{t('trip_book_export_desc')}</Text>
+          </View>
+          <Text style={s.albumArrow}>↗</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('trip_share_highlights')} style={s.albumButton} onPress={shareTripHighlights}>
+          <View style={s.albumIcon}><Text style={s.albumIconText}>★</Text></View>
+          <View style={s.albumCopy}>
+            <Text style={s.albumTitle}>{t('trip_share_highlights')}</Text>
+            <Text style={s.albumSubtitle}>{t('trip_share_highlights_desc')}</Text>
           </View>
           <Text style={s.albumArrow}>↗</Text>
         </TouchableOpacity>
