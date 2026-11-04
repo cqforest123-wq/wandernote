@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SafeAreaView, StatusBar, StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView, Dimensions } from 'react-native';
+import { SafeAreaView, StatusBar, StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MapView, { Marker } from 'react-native-maps';
-
-const { width, height } = Dimensions.get('window');
 
 // 城市坐标数据库
 import { CITY_COORDS } from '../lib/cityCoords';

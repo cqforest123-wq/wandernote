@@ -9,8 +9,9 @@ privacy answers and final App Store Connect version record still require release
 - Build number: `12`
 - Bundle ID: `com.litao0729.wandernote`
 - iPad native support: disabled (`supportsTablet: false`)
-- Product model: free, local-first travel journal; no login, cloud sync, in-app backup,
-  export/import, ads, subscriptions or in-app purchases.
+- Product model: free, local-first travel journal; no login/cloud sync, ads, subscriptions or
+  in-app purchases. User-controlled local archive export/import is available; archives are
+  unencrypted and contain up to 48 MiB of media.
 - Content generation: local templates and drafts. Do not describe it as AI-generated.
 - Watch: optional companion for travel snapshots and daily outdoor information. Do not
   claim physical-device sensor workflows until the paired-device checklist is complete.
@@ -54,7 +55,7 @@ Create trips, record daily notes and photos, organize packing checklists, track 
 
 With the optional Apple Watch companion, you can view a travel snapshot and daily outdoor details such as steps, daylight, altitude, and a saved parking location when the relevant data and permissions are available.
 
-Your trips and notes are stored locally. This version has no account, cloud sync, in-app backup, export, or import. Deleting the app, changing devices, or device damage may make records unrecoverable. Keep another copy of anything important.
+Your trips and notes are stored locally. You can export an unencrypted archive to transfer records and selected media manually to another device. Import replaces the data currently on the device. There is no account or cloud sync. Keep the archive somewhere private; without a saved archive, deleting the app, changing devices, or device damage may make records unrecoverable.
 
 Weather, city search, geocoding, maps, and navigation use their respective network services and may be unavailable offline. Saved travel records remain available on the device.
 ```
@@ -100,7 +101,7 @@ WanderNote 帮你在本机整理旅行计划与旅途回忆。
 
 可选的 Apple Watch Companion 可查看旅行速览和每日户外信息；步数、日照、海拔与停车位置等内容取决于数据是否可用以及相关权限设置。
 
-旅行记录保存在本机。本版本不提供账号、云同步、应用内备份、导出或导入。删除 App、更换设备或设备损坏可能导致记录无法恢复，请另行保存重要内容。
+旅行记录保存在本机。可导出未加密的本机归档，并手动迁移旅程和所选媒体；导入会替换当前设备数据。本版本没有账号或云同步。请将归档保存在私密位置；如果没有另存归档，卸载 App、更换设备或设备损坏仍可能导致记录无法恢复。
 
 天气、城市搜索、地理编码、地图和导航依赖相应网络服务，离线时可能不可用；已保存在本机的旅行记录仍可访问。
 ```
@@ -108,13 +109,13 @@ WanderNote 帮你在本机整理旅行计划与旅途回忆。
 本次更新：
 
 ```text
-本次更新聚焦于本机旅行记录：新增旅行花费账本，改善日记搜索与分享，修复地图打开旅程的入口，并让本地草稿跟随界面语言。未完整实现的照片滤镜已移除。旅行记录不会由应用同步或备份。
+本次更新聚焦于本机旅行记录：新增旅程相册、费用 CSV 导出和可手动迁移的本机归档，改善日记搜索与分享，并让本地草稿跟随界面语言。归档未加密，不会自动同步。
 ```
 
 ## App Review Notes
 
 ```text
-WanderNote 1.1.2 (12) is a free, local-first travel journal. No account is required. Trips, notes, checklists and selected media are stored in the app on the device. This version has no cloud sync, in-app backup, export/import, ads, subscriptions, In-App Purchases, or external purchase flow.
+WanderNote 1.1.2 (12) is a free, local-first travel journal. No account is required. Trips, notes, checklists and selected media are stored in the app on the device. Users can export an unencrypted local archive and import it manually; import replaces local records. There is no cloud sync, ads, subscriptions, In-App Purchases, or external purchase flow.
 
 Writing and itinerary drafts are produced from on-device templates; this build does not call an online AI service. Weather, city search/geocoding, maps, and navigation use external network services. The Apple Watch app is an optional companion and may show unavailable states when data or permissions are unavailable.
 ```

@@ -1,3 +1,0 @@
-[functions.claude-proxy]
-enabled = true
-verify_jwt = false

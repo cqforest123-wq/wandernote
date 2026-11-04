@@ -1,11 +1,10 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  Dimensions, ScrollView, SafeAreaView, StatusBar
+  ScrollView, StatusBar, useWindowDimensions
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-
-const { width, height } = Dimensions.get('window');
 
 const PAGES = [
   {
@@ -48,8 +47,17 @@ const PAGES = [
 
 export default function OnboardingScreen({ onDone }) {
   const { t } = useTranslation();
+  const { width } = useWindowDimensions();
   const [currentPage, setCurrentPage] = useState(0);
   const scrollRef = useRef(null);
+  const previousWidth = useRef(width);
+
+  useEffect(() => {
+    if (previousWidth.current !== width) {
+      scrollRef.current?.scrollTo({ x: currentPage * width, animated: false });
+      previousWidth.current = width;
+    }
+  }, [currentPage, width]);
 
   const goToPage = (index) => {
     scrollRef.current?.scrollTo({ x: index * width, animated: true });
@@ -155,11 +163,11 @@ const s = StyleSheet.create({
   emojiText: { fontSize: 64 },
   title: { fontSize: 32, fontWeight: '300', letterSpacing: -1, marginBottom: 8, textAlign: 'center' },
   subtitle: { fontSize: 16, color: '#888', marginBottom: 16, textAlign: 'center' },
-  desc: { fontSize: 14, color: '#555', textAlign: 'center', lineHeight: 22, marginBottom: 32 },
-  featureList: { gap: 10, width: '100%' },
+  desc: { fontSize: 14, color: '#555', textAlign: 'center', lineHeight: 22, marginBottom: 32, width: '100%', maxWidth: 680 },
+  featureList: { gap: 10, width: '100%', maxWidth: 680 },
   featureItem: { borderWidth: 1, borderRadius: 12, padding: 14 },
   featureText: { fontSize: 14 },
-  bottom: { paddingHorizontal: 24, paddingBottom: 24, gap: 20 },
+  bottom: { paddingHorizontal: 24, paddingBottom: 24, gap: 20, width: '100%', maxWidth: 760, alignSelf: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   dotActive: { width: 20 },

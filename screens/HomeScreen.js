@@ -11,7 +11,9 @@ import { fetchWeatherForecast, getWeatherInfo, formatTemp } from '../lib/weather
 import { getFallbackCityCoords } from '../lib/cityFallbacks';
 import { geocodeCity } from '../lib/geocoding';
 import { searchPlaces } from '../lib/placeSearch';
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, KeyboardAvoidingView, Platform, Alert, useWindowDimensions } from 'react-native';
+import { getContentWidth, getResponsiveLayout } from '../lib/responsiveLayout';
+import { findOnThisDayMemory } from '../lib/onThisDay';
 
 const CONTINENTS = [
   { name:'🌏 亚洲', countries:[
@@ -252,6 +254,12 @@ const cd = StyleSheet.create({
 
 export default function HomeScreen({ navigation, trips, setTrips }) {
   const { t, i18n } = useTranslation();
+  const { width } = useWindowDimensions();
+  const responsive = getResponsiveLayout(width);
+  const availableContentWidth = getContentWidth(width, responsive.contentMaxWidth);
+  const tripCardWidth = responsive.tripColumns === 1
+    ? '100%'
+    : (availableContentWidth - (responsive.tripColumns - 1) * 10) / responsive.tripColumns;
   const [showAdd, setShowAdd] = useState(false);
   const [step, setStep] = useState(1);
   const [selectedContinent, setSelectedContinent] = useState(null);
@@ -451,12 +459,13 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
   const localSearchResults = searchLocalTravelData(trips, tripSearch);
   const filteredTrips = localSearchResults.trips
     .sort((a,b) => sortBy === 'name' ? a.city.localeCompare(b.city) : b.date.localeCompare(a.date));
+  const onThisDayMemory = findOnThisDayMemory(trips);
   const hasSelection = selectedCities.length > 0 || customCity.trim().length > 0;
 
   return (
     <SafeAreaView style={s.container}>
       <StatusBar barStyle="light-content" backgroundColor="#0D0D0D" />
-      <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView contentContainerStyle={[s.scroll, responsive.isExpanded && { width: '100%', maxWidth: responsive.contentMaxWidth, alignSelf: 'center' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={s.header}>
           <View>
             <Text style={s.title}>WanderNote</Text>
@@ -468,6 +477,24 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
         </View>
 
         <CountdownCard trips={trips} daysLabel={t('countdown_days')} />
+        {onThisDayMemory && (
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('home_on_this_day_open', { city: onThisDayMemory.city, date: onThisDayMemory.date })} onPress={() => navigation.navigate('DayDetail', { tripId: onThisDayMemory.tripId, dayDate: onThisDayMemory.date })} style={s.memoryCard}>
+              <View style={s.memoryTop}>
+                <Text style={s.memoryEyebrow}>{t('home_on_this_day')}</Text>
+                <Text style={s.memoryAge}>{t('home_on_this_day_years', { year: onThisDayMemory.year })}</Text>
+              </View>
+              <View style={s.memoryTripRow}>
+                <Text style={s.memoryEmoji}>{onThisDayMemory.emoji}</Text>
+                <View style={{flex:1}}>
+                  <Text style={s.memoryCity} numberOfLines={1}>{onThisDayMemory.city}</Text>
+                  <Text style={s.memoryDate}>{onThisDayMemory.date}</Text>
+                </View>
+                <Text style={s.memoryArrow}>›</Text>
+              </View>
+              {!!onThisDayMemory.note && <Text style={s.memoryNote} numberOfLines={2}>{onThisDayMemory.note}</Text>}
+              {onThisDayMemory.photoCount > 0 && <Text style={s.memoryMedia}>{t('home_on_this_day_photos', { count: onThisDayMemory.photoCount })}</Text>}
+            </TouchableOpacity>
+        )}
         <View style={s.statsRow}>
           {[
             [String(trips.length),t('stat_trips')],
@@ -531,28 +558,30 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
             </View>
           </View>
         )}
+        <View style={s.tripGrid}>
         {filteredTrips.map(trip => {
           const tripMemoCount = trip.days.reduce((count, day) => count + day.memos.length, 0);
           return (
-          <TouchableOpacity key={trip.id} style={s.card}
+          <TouchableOpacity key={trip.id} style={[s.card, { width: tripCardWidth }, responsive.isExpanded && s.expandedTripCard]}
             onPress={() => navigation.navigate('TripDetail', { tripId: trip.id })}
             onLongPress={() => deleteTrip(trip.id, trip.city)}
             disabled={deletingId === trip.id}>
             <View style={s.cardEmoji}><Text style={{fontSize:22}}>{trip.emoji}</Text></View>
-            <View style={{flex:1}}>
+            <View style={responsive.isExpanded ? {width:'100%'} : {flex:1}}>
               <Text style={s.cityName} numberOfLines={1} ellipsizeMode='tail'>{trip.city}</Text>
-              <Text style={s.countryName}>{trip.country} · {trip.days.length} {t('unit_days', { count: trip.days.length })} · {tripMemoCount} {t('unit_memos', { count: tripMemoCount })}</Text>
+              <Text style={s.countryName} numberOfLines={responsive.isExpanded ? 2 : 1}>{trip.country} · {trip.days.length} {t('unit_days', { count: trip.days.length })} · {tripMemoCount} {t('unit_memos', { count: tripMemoCount })}</Text>
             </View>
             <Text style={s.cardDate}>{trip.plannedDate || trip.date}</Text>
           </TouchableOpacity>
           );
         })}
+        </View>
         {trips.length > 0 && <Text style={s.longPressHint}>{t('home_long_press_delete')}</Text>}
       </ScrollView>
 
       <Modal visible={showAdd} animationType="slide" transparent>
-        <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={s.overlay}>
-          <View style={s.sheet}>
+        <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={[s.overlay, responsive.isExpanded && s.expandedOverlay]}>
+          <View style={[s.sheet, responsive.isExpanded && s.expandedSheet]}>
 
             {/* Step 1: 选国家 */}
             {step===1 && <>
@@ -789,6 +818,8 @@ const s = StyleSheet.create({
   emptyBtn:{backgroundColor:'#D4AF3720',borderWidth:1,borderColor:'#D4AF3750',borderRadius:20,paddingHorizontal:20,paddingVertical:10},
   emptyBtnText:{color:'#D4AF37',fontSize:14},
   card:{backgroundColor:'#161616',borderRadius:14,padding:16,marginBottom:10,flexDirection:'row',alignItems:'center',gap:14,borderWidth:1,borderColor:'#242424'},
+  tripGrid:{flexDirection:'row',flexWrap:'wrap',gap:10},
+  expandedTripCard:{minHeight:104,flexDirection:'column',alignItems:'flex-start',gap:8},
   cardEmoji:{width:44,height:44,borderRadius:12,backgroundColor:'#D4AF3720',alignItems:'center',justifyContent:'center'},
   cityName:{fontSize:16,color:'#F0EDE8'},
   countryName:{fontSize:12,color:'#A0A0A0',marginTop:3},
@@ -797,10 +828,18 @@ const s = StyleSheet.create({
   searchResultTitle:{fontSize:13,color:'#F0EDE8',marginBottom:4},
   searchResultText:{fontSize:13,color:'#A0A0A0',lineHeight:18},
   searchResultArrow:{fontSize:22,color:'#4ECDC4'},
+  memoryCard:{backgroundColor:'#1B1914',borderWidth:1,borderColor:'#6F5A2B',borderRadius:12,padding:15,marginBottom:18},
+  memoryTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:8},
+  memoryEyebrow:{fontSize:11,color:'#D4AF37',fontWeight:'600'},memoryAge:{fontSize:10,color:'#8E805E'},
+  memoryTripRow:{flexDirection:'row',alignItems:'center',gap:10,marginTop:10},memoryEmoji:{fontSize:26},
+  memoryCity:{fontSize:15,color:'#F0EDE8'},memoryDate:{fontSize:11,color:'#8E805E',marginTop:3},memoryArrow:{fontSize:25,color:'#D4AF37'},
+  memoryNote:{fontSize:12,color:'#C8C1B2',lineHeight:18,marginTop:10},memoryMedia:{fontSize:10,color:'#8E805E',marginTop:7},
   searchEmpty:{fontSize:13,color:'#929292',paddingVertical:8,marginBottom:8},
   longPressHint:{textAlign:'center',color:'#929292',fontSize:12,marginTop:8},
   overlay:{flex:1,justifyContent:'flex-end',backgroundColor:'#000000BB'},
+  expandedOverlay:{justifyContent:'center',alignItems:'center',padding:24},
   sheet:{backgroundColor:'#111',borderTopLeftRadius:24,borderTopRightRadius:24,padding:24,paddingBottom:48,borderTopWidth:1,borderColor:'#2A2A2A',maxHeight:'92%'},
+  expandedSheet:{width:'100%',maxWidth:620,alignSelf:'center',borderRadius:20,borderWidth:1,borderColor:'#2A2A2A'},
   sheetHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:20},
   sheetTitle:{fontSize:20,color:'#F0EDE8',fontWeight:'300'},
   closeBtn:{fontSize:18,color:'#555',padding:4},

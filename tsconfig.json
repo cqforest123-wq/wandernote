@@ -2,7 +2,6 @@
   "compilerOptions": {},
   "extends": "expo/tsconfig.base",
   "exclude": [
-    "supabase",
     "node_modules"
   ]
 }

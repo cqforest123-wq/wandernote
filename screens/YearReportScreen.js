@@ -1,23 +1,28 @@
 import React, { useState } from 'react';
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View, TouchableOpacity, Dimensions, Share } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, View, TouchableOpacity, Share, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { buildYearReportShareText, summarizeYearTrips } from '../lib/yearReportSummary';
-
-const { width } = Dimensions.get('window');
+import { getContentWidth, getResponsiveLayout } from '../lib/responsiveLayout';
 
 export default function YearReportScreen({ trips, navigation }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { width } = useWindowDimensions();
+  const responsive = getResponsiveLayout(width);
+  const statsContentWidth = getContentWidth(width, responsive.contentMaxWidth + 48, 96);
+  const statCardWidth = (statsContentWidth - (responsive.reportColumns - 1) * 10) / responsive.reportColumns;
   const now = new Date();
   const [selectedYear, setSelectedYear] = useState(String(now.getFullYear()));
+  const safeTrips = Array.isArray(trips) ? trips.filter(trip => trip && typeof trip === 'object') : [];
 
-  const years = [...new Set(trips.map(t => t.date?.split('.')[0]).filter(Boolean))].sort((a,b)=>b-a);
+  const years = [...new Set(safeTrips.map(trip => trip.date?.split('.')[0]).filter(year => /^\d{4}$/.test(year || '')))].sort((a,b)=>b-a);
   if (!years.includes(String(now.getFullYear()))) years.unshift(String(now.getFullYear()));
 
-  const yearTrips = trips.filter(t => t.date?.startsWith(selectedYear));
-  const allDays = yearTrips.flatMap(t => t.days || []);
-  const allMemos = allDays.flatMap(d => d.memos);
-  const allPhotos = allDays.flatMap(d => d.photos || []);
-  const allVideos = allDays.flatMap(d => d.videos || []);
+  const yearTrips = safeTrips.filter(trip => trip.date?.startsWith(selectedYear));
+  const allDays = yearTrips.flatMap(trip => Array.isArray(trip.days) ? trip.days.filter(day => day && typeof day === 'object') : []);
+  const allMemos = allDays.flatMap(day => Array.isArray(day.memos) ? day.memos.filter(Boolean) : []);
+  const allPhotos = allDays.flatMap(day => Array.isArray(day.photos) ? day.photos : []);
+  const allVideos = allDays.flatMap(day => Array.isArray(day.videos) ? day.videos : []);
 
   // 国家统计
   const reportStats = summarizeYearTrips(yearTrips);
@@ -25,14 +30,14 @@ export default function YearReportScreen({ trips, navigation }) {
 
   // 标签统计
   const tagCount = {};
-  allMemos.forEach(m => { tagCount[m.tag] = (tagCount[m.tag]||0)+1; });
+  allMemos.forEach(m => { if (m && typeof m.tag === 'string' && m.tag) tagCount[m.tag] = (tagCount[m.tag]||0)+1; });
   const topTags = Object.entries(tagCount).sort((a,b)=>b[1]-a[1]).slice(0,5);
 
   // 月份分布
   const monthCount = {};
-  yearTrips.forEach(t => {
-    const month = t.date?.split('.')[1];
-    if (month) monthCount[parseInt(month)] = (monthCount[parseInt(month)]||0)+1;
+  yearTrips.forEach(trip => {
+    const month = Number(trip.date?.split('.')[1]);
+    if (Number.isInteger(month) && month >= 1 && month <= 12) monthCount[month] = (monthCount[month]||0)+1;
   });
 
   // 最活跃月份
@@ -40,7 +45,7 @@ export default function YearReportScreen({ trips, navigation }) {
 
   const TAG_COLORS = {'美食':'#FF8C69','风景':'#6BCB77','邂逅':'#9B8EC4','探险':'#5BC0BE','住宿':'#FFB347','交通':'#64B5F6','购物':'#F06292','感言':'#A8D8EA'};
 
-  const MONTH_NAMES = ['','1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+  const monthName = month => new Intl.DateTimeFormat(i18n.language, { month: 'narrow' }).format(new Date(2020, month - 1, 1));
 
   const shareReport = async () => {
     const message = buildYearReportShareText(selectedYear, reportStats, {
@@ -59,14 +64,14 @@ export default function YearReportScreen({ trips, navigation }) {
   return (
     <SafeAreaView style={s.container}>
       <StatusBar barStyle="light-content" backgroundColor="#0D0D0D"/>
-      <ScrollView contentContainerStyle={s.scroll}>
+      <ScrollView contentContainerStyle={[s.scroll, responsive.isExpanded && { width: '100%', maxWidth: responsive.contentMaxWidth + 48, alignSelf: 'center' }]}>
 
         {/* 顶部 */}
         <View style={s.header}>
           <TouchableOpacity onPress={()=>navigation.goBack()}>
-            <Text style={s.back}>← 返回</Text>
+            <Text style={s.back}>← {t('back')}</Text>
           </TouchableOpacity>
-          <Text style={s.headerTitle}>年度旅行报告</Text>
+            <Text style={s.headerTitle}>{t('report_screen_title')}</Text>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('report_share')} onPress={shareReport} style={s.shareButton}>
             <Text style={s.shareButtonText}>{t('report_share')}</Text>
           </TouchableOpacity>
@@ -88,26 +93,26 @@ export default function YearReportScreen({ trips, navigation }) {
         {/* 主标题卡片 */}
         <View style={s.heroCard}>
           <Text style={s.heroYear}>{selectedYear}</Text>
-          <Text style={s.heroTitle}>你的旅行年度总结</Text>
+          <Text style={s.heroTitle}>{t('report_hero_title')}</Text>
           <View style={s.heroDivider}/>
           <Text style={s.heroDesc}>
             {yearTrips.length > 0
-              ? `这一年你去了 ${countries.length} 个国家，${yearTrips.length} 段旅程，留下了 ${allMemos.length} 条旅行感言`
-              : '这一年还没有旅行记录，出发吧！🌍'}
+              ? t('report_hero_summary', { countries: countries.length, trips: yearTrips.length, notes: allMemos.length })
+              : t('report_empty')}
           </Text>
         </View>
 
         {/* 核心数据 */}
         <View style={s.statsGrid}>
           {[
-            {num: yearTrips.length, label: '段旅程', emoji: '✈️'},
-            {num: countries.length, label: '个国家', emoji: '🌍'},
-            {num: allDays.length, label: '天在路上', emoji: '📅'},
-            {num: allMemos.length, label: '条感言', emoji: '📝'},
-            {num: allPhotos.length, label: '张照片', emoji: '📸'},
-            {num: allVideos.length, label: '段视频', emoji: '🎬'},
+            {num: yearTrips.length, label: t('report_stat_trips'), emoji: '✈️'},
+            {num: countries.length, label: t('report_stat_countries'), emoji: '🌍'},
+            {num: allDays.length, label: t('report_stat_days'), emoji: '📅'},
+            {num: allMemos.length, label: t('report_stat_notes'), emoji: '📝'},
+            {num: allPhotos.length, label: t('report_stat_photos'), emoji: '📸'},
+            {num: allVideos.length, label: t('report_stat_videos'), emoji: '🎬'},
           ].map(item=>(
-            <View key={item.label} style={s.statCard}>
+            <View key={item.label} style={[s.statCard, { width: statCardWidth }]}>
               <Text style={s.statEmoji}>{item.emoji}</Text>
               <Text style={s.statNum}>{item.num}</Text>
               <Text style={s.statLabel}>{item.label}</Text>
@@ -118,7 +123,7 @@ export default function YearReportScreen({ trips, navigation }) {
         {/* 去过的国家 */}
         {countries.length > 0 && (
           <View style={s.section}>
-            <Text style={s.sectionTitle}>🌍 去过的国家/地区</Text>
+            <Text style={s.sectionTitle}>🌍 {t('report_destinations')}</Text>
             <View style={s.tagWrap}>
               {reportStats.countries.map(([c,count])=>(
                 <View key={c} style={s.countryTag}>
@@ -132,15 +137,15 @@ export default function YearReportScreen({ trips, navigation }) {
         {/* 旅程列表 */}
         {yearTrips.length > 0 && (
           <View style={s.section}>
-            <Text style={s.sectionTitle}>✈️ 本年旅程</Text>
-            {yearTrips.map(t=>(
-              <TouchableOpacity key={t.id} style={s.tripRow} onPress={()=>navigation.navigate('TripDetail',{tripId:t.id})} accessibilityRole="button">
-                <Text style={s.tripRowEmoji}>{t.emoji}</Text>
+            <Text style={s.sectionTitle}>✈️ {t('report_trips')}</Text>
+            {yearTrips.map(trip=>(
+              <TouchableOpacity key={trip.id} style={s.tripRow} onPress={()=>navigation.navigate('TripDetail',{tripId:trip.id})} accessibilityRole="button">
+                <Text style={s.tripRowEmoji}>{trip.emoji}</Text>
                 <View style={{flex:1}}>
-                  <Text style={s.tripRowCity}>{t.city}</Text>
-                  <Text style={s.tripRowMeta}>{t.country} · {(t.days||[]).length}天 · {(t.days||[]).reduce((a,d)=>a+(d.memos||[]).length,0)}条感言</Text>
+                  <Text style={s.tripRowCity}>{trip.city}</Text>
+                  <Text style={s.tripRowMeta}>{trip.country || '—'} · {Array.isArray(trip.days) ? trip.days.length : 0} · {t('report_trip_meta_days')} · {(Array.isArray(trip.days) ? trip.days : []).reduce((a,d)=>a+(Array.isArray(d?.memos)?d.memos.length:0),0)} · {t('report_trip_meta_notes')}</Text>
                 </View>
-                <Text style={s.tripRowDate}>{t.date}</Text>
+                <Text style={s.tripRowDate}>{trip.date}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -149,7 +154,7 @@ export default function YearReportScreen({ trips, navigation }) {
         {/* 月份热力图 */}
         {Object.keys(monthCount).length > 0 && (
           <View style={s.section}>
-            <Text style={s.sectionTitle}>📅 出行月份分布</Text>
+            <Text style={s.sectionTitle}>📅 {t('report_months')}</Text>
             <View style={s.monthGrid}>
               {Array.from({length:12},(_,i)=>i+1).map(m=>{
                 const count = monthCount[m] || 0;
@@ -158,7 +163,7 @@ export default function YearReportScreen({ trips, navigation }) {
                 return (
                   <View key={m} style={s.monthCell}>
                     <View style={[s.monthBar, {backgroundColor:`rgba(212,175,55,${opacity})`, height: Math.max(8, count/maxCount*60)}]}/>
-                    <Text style={s.monthLabel}>{MONTH_NAMES[m]}</Text>
+                    <Text style={s.monthLabel}>{monthName(m)}</Text>
                     {count > 0 && <Text style={s.monthCount}>{count}</Text>}
                   </View>
                 );
@@ -166,7 +171,7 @@ export default function YearReportScreen({ trips, navigation }) {
             </View>
             {busyMonth && (
               <Text style={s.busyMonthText}>
-                🏆 最爱出行月份：{MONTH_NAMES[parseInt(busyMonth[0])]}
+                🏆 {t('report_busiest_month', { month: monthName(Number(busyMonth[0])) })}
               </Text>
             )}
           </View>
@@ -175,7 +180,7 @@ export default function YearReportScreen({ trips, navigation }) {
         {/* 感言标签分析 */}
         {topTags.length > 0 && (
           <View style={s.section}>
-            <Text style={s.sectionTitle}>🏷 感言标签分析</Text>
+            <Text style={s.sectionTitle}>🏷 {t('report_tag_analysis')}</Text>
             {topTags.map(([tag, count], i)=>{
               const maxCount = topTags[0][1];
               const color = TAG_COLORS[tag] || '#D4AF37';
@@ -187,7 +192,7 @@ export default function YearReportScreen({ trips, navigation }) {
                   <View style={s.tagBarBg}>
                     <View style={[s.tagBar,{width:`${count/maxCount*100}%`,backgroundColor:color}]}/>
                   </View>
-                  <Text style={s.tagCount}>{count}条</Text>
+                  <Text style={s.tagCount}>{t('report_tag_count', { count })}</Text>
                 </View>
               );
             })}
@@ -197,15 +202,9 @@ export default function YearReportScreen({ trips, navigation }) {
         {/* 年度寄语 */}
         <View style={s.quoteCard}>
           <Text style={s.quoteText}>
-            {yearTrips.length === 0
-              ? '"世界那么大，出发吧 🌍"'
-              : yearTrips.length <= 2
-              ? '"每一次出发，都是一次新生 ✨"'
-              : yearTrips.length <= 5
-              ? '"旅行是最好的教育，你已经很棒了 🌟"'
-              : '"你是真正的旅行家，脚步从未停歇 🚀"'}
+            {t(yearTrips.length === 0 ? 'report_quote_empty' : yearTrips.length <= 2 ? 'report_quote_few' : yearTrips.length <= 5 ? 'report_quote_some' : 'report_quote_many')}
           </Text>
-          <Text style={s.quoteYear}>— {selectedYear} 年度旅行报告</Text>
+          <Text style={s.quoteYear}>— {t('report_year_footer', { year: selectedYear })}</Text>
         </View>
 
       </ScrollView>
@@ -230,8 +229,8 @@ const s = StyleSheet.create({
   heroTitle:{fontSize:18,color:'#F0EDE8',fontWeight:'300',marginTop:8},
   heroDivider:{width:40,height:1,backgroundColor:'#D4AF3760',marginVertical:16},
   heroDesc:{fontSize:14,color:'#888',textAlign:'center',lineHeight:22},
-  statsGrid:{flexDirection:'row',flexWrap:'wrap',gap:10,paddingHorizontal:24,marginBottom:8},
-  statCard:{width:(width-58)/3,backgroundColor:'#161616',borderRadius:14,padding:14,alignItems:'center',borderWidth:1,borderColor:'#242424'},
+  statsGrid:{flexDirection:'row',flexWrap:'wrap',gap:10,marginHorizontal:24,marginBottom:8},
+  statCard:{backgroundColor:'#161616',borderRadius:14,padding:14,alignItems:'center',borderWidth:1,borderColor:'#242424'},
   statEmoji:{fontSize:22,marginBottom:6},
   statNum:{fontSize:24,color:'#D4AF37',fontWeight:'300'},
   statLabel:{fontSize:11,color:'#555',marginTop:4,textAlign:'center'},

@@ -3,7 +3,7 @@
     "name": "WanderNote",
     "slug": "wandernote",
     "version": "1.1.2",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "splash": {

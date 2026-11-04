@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, KeyboardAvoidingView, Platform, Image, Alert, Dimensions, Share } from 'react-native';
+import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, KeyboardAvoidingView, Platform, Image, Alert, Share, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
@@ -8,9 +8,6 @@ import { storeLocalMedia } from '../lib/localMedia';
 import { filterDayMemos, normalizeDayMemoTag, sortDayMemos } from '../lib/dayMemoFilters';
 import { buildDayShareText } from '../lib/dayShareText';
 import { getDayNavigation } from '../lib/dayNavigation';
-
-const { width } = Dimensions.get('window');
-const PHOTO_SIZE = (width - 48 - 8) / 3;
 
 const TAGS = ['food','scenery','encounter','adventure','stay','transport','shopping','feeling'];
 const TAG_LABEL_KEYS = {
@@ -40,6 +37,9 @@ export default function DayDetailScreen({ route, navigation, trips, setTrips }) 
   const day = trip?.days.find(d=>d.date===dayDate);
 
   const { t } = useTranslation();
+  const { width } = useWindowDimensions();
+  const photoColumns = width >= 900 ? 5 : width >= 600 ? 4 : 3;
+  const photoSize = Math.max(64, Math.floor((Math.min(width, 1168) - 48 - (photoColumns - 1) * 8) / photoColumns));
   const [showMemoModal, setShowMemoModal] = useState(false);
   const [editingMemo, setEditingMemo] = useState(null); // null=new, object=edit
   const [memoText, setMemoText] = useState('');
@@ -238,7 +238,7 @@ export default function DayDetailScreen({ route, navigation, trips, setTrips }) 
   return (
     <SafeAreaView style={s.container}>
       <StatusBar barStyle="light-content" backgroundColor="#0D0D0D" />
-      <ScrollView contentContainerStyle={s.scroll}>
+      <ScrollView contentContainerStyle={[s.scroll, width >= 600 && s.expandedScroll]}>
         <TouchableOpacity onPress={()=>navigation.goBack()} style={s.backRow}>
           <Text style={s.backText}>← {trip.city}</Text>
         </TouchableOpacity>
@@ -310,10 +310,10 @@ export default function DayDetailScreen({ route, navigation, trips, setTrips }) 
                 <View style={s.photoGrid}>
                   {photos.map((photo,index)=>(
                     <TouchableOpacity key={`photo_${photo.id}_${index}`} onPress={()=>setPreviewPhoto(photo)} onLongPress={()=>deletePhoto(photo.id)}>
-                      <Image source={{uri:photo.uri}} style={s.photoThumb} resizeMode="cover"/>
+                      <Image source={{uri:photo.uri}} style={[s.photoThumb, {width:photoSize,height:photoSize}]} resizeMode="cover"/>
                     </TouchableOpacity>
                   ))}
-                  <TouchableOpacity style={s.addPhotoBtn} onPress={showPhotoOptions}>
+                  <TouchableOpacity style={[s.addPhotoBtn, {width:photoSize,height:photoSize}]} onPress={showPhotoOptions}>
                     <Text style={s.addPhotoBtnText}>+</Text>
                   </TouchableOpacity>
                 </View>
@@ -406,8 +406,8 @@ export default function DayDetailScreen({ route, navigation, trips, setTrips }) 
 
       {/* 新增/编辑感言弹窗 */}
       <Modal visible={showMemoModal} animationType="slide" transparent>
-        <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={s.overlay}>
-          <View style={s.sheet}>
+        <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={[s.overlay, width >= 600 && s.expandedOverlay]}>
+          <View style={[s.sheet, width >= 600 && s.expandedSheet]}>
             <View style={s.sheetHeader}>
               <Text style={s.sheetTitle}>{editingMemo?t('day_edit_memo'):t('day_add_memo')}</Text>
               <View style={{flexDirection:'row',gap:16}}>
@@ -445,6 +445,7 @@ export default function DayDetailScreen({ route, navigation, trips, setTrips }) 
 const s = StyleSheet.create({
   container:{flex:1,backgroundColor:'#0D0D0D'},
   scroll:{padding:24,paddingBottom:100},
+  expandedScroll:{width:'100%',maxWidth:1168,alignSelf:'center'},
   backRow:{marginBottom:20},
   backText:{color:'#D4AF37',fontSize:15},
   dayHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-start',marginBottom:24},
@@ -475,8 +476,8 @@ const s = StyleSheet.create({
   memoUtilityText:{fontSize:11,color:'#4ECDC4'},
   memoToolbar:{flexDirection:'row',alignItems:'center',marginBottom:12},
   photoGrid:{flexDirection:'row',flexWrap:'wrap',gap:4,marginBottom:24},
-  photoThumb:{width:PHOTO_SIZE,height:PHOTO_SIZE,borderRadius:8,backgroundColor:'#1A1A1A'},
-  addPhotoBtn:{width:PHOTO_SIZE,height:PHOTO_SIZE,borderRadius:8,backgroundColor:'#1A1A1A',borderWidth:1,borderColor:'#2A2A2A',alignItems:'center',justifyContent:'center'},
+  photoThumb:{borderRadius:8,backgroundColor:'#1A1A1A'},
+  addPhotoBtn:{borderRadius:8,backgroundColor:'#1A1A1A',borderWidth:1,borderColor:'#2A2A2A',alignItems:'center',justifyContent:'center'},
   addPhotoBtnText:{fontSize:28,color:'#444'},
   memoCard:{backgroundColor:'#161616',borderRadius:14,padding:16,marginBottom:10,borderWidth:1,borderColor:'#2A2A2A'},
   memoFilterScroll:{marginBottom:12},
@@ -502,7 +503,9 @@ const s = StyleSheet.create({
   photoDeleteBtn:{position:'absolute',bottom:60,backgroundColor:'#FF4444',paddingHorizontal:24,paddingVertical:12,borderRadius:24},
   photoDeleteText:{color:'#FFF',fontSize:15},
   overlay:{flex:1,justifyContent:'flex-end',backgroundColor:'#000000BB'},
+  expandedOverlay:{justifyContent:'center',alignItems:'center',padding:24},
   sheet:{backgroundColor:'#111',borderTopLeftRadius:24,borderTopRightRadius:24,padding:24,paddingBottom:48,borderTopWidth:1,borderColor:'#2A2A2A'},
+  expandedSheet:{width:'100%',maxWidth:620,alignSelf:'center',borderRadius:20,borderWidth:1,borderColor:'#2A2A2A'},
   sheetHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:20},
   sheetTitle:{fontSize:20,color:'#F0EDE8',fontWeight:'300'},
   closeBtn:{fontSize:18,color:'#555'},

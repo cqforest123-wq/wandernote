@@ -13,6 +13,8 @@ observed evidence; source compilation alone is not a pass.
   the output is presented as a template/draft, not online AI output.
 - [ ] Test city search, geocoding, weather, map, and navigation online and graceful errors offline.
 - [ ] Confirm local storage warning is understandable and remains discoverable in Profile.
+- [ ] Export an archive to Files, import it on a clean test device, verify photos/videos/checklists, and confirm the replacement warning, size limits, and damaged-file failure behavior.
+- [ ] Confirm imported data is not merged with existing records, and a failed import leaves existing records intact.
 - [ ] Clear local data and confirm the destructive confirmation and resulting empty state.
 - [ ] Verify settings, language changes, privacy link, support contact, and current version label.
 - [ ] Check portrait layouts and keyboard behavior on supported iPhone sizes.
@@ -30,7 +32,7 @@ observed evidence; source compilation alone is not a pass.
 ## Store Submission
 
 - [ ] Build and archive from the final reviewed commit using an unused build number.
-- [ ] Confirm App Store metadata does not promise accounts, sync, backup, AI, or features absent
+- [ ] Confirm App Store metadata does not promise accounts, cloud sync, encrypted backup, online AI, or features absent
   from the submitted binary.
 - [ ] Verify published privacy policy and App Store Connect privacy disclosures.
 - [ ] Upload current iPhone screenshots and required Watch screenshots; remove personal data.

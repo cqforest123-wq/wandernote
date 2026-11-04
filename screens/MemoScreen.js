@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput,
-  TouchableOpacity, View, Modal, KeyboardAvoidingView, Platform, Alert
+  TouchableOpacity, View, Modal, KeyboardAvoidingView, Platform, Alert, Share
 } from 'react-native';
 import { loadLocalMemos, saveLocalMemos } from '../lib/localData';
 import { createMemo } from '../lib/models';
 import { useTranslation } from 'react-i18next';
 import { GLOBAL_PACKING_TEMPLATES } from '../lib/globalPackingTemplates';
 import { buildLocalPackingGroups } from '../lib/travelStoryFallback';
+import { buildPackingListShareText } from '../lib/packingListShare';
 
 const CATEGORIES = [
   { key: 'travel',  labelKey: 'memo_cat_travel',  color: '#D4AF37' },
@@ -374,6 +375,26 @@ export default function MemoScreen({ route, navigation, trips = [] }) {
     ));
   };
 
+  const sharePackingList = async memo => {
+    try {
+      const items = Array.isArray(memo.items) ? memo.items : [];
+      const trip = trips.find(item => String(item.id) === String(memo.tripId));
+      const message = buildPackingListShareText({
+        memo,
+        tripName: trip?.city,
+        labels: {
+          progress: (done, total) => t('memo_share_progress', { done, total }),
+          later: t('memo_later'),
+          source: 'WanderNote',
+          untitled: t('memo_default_packing_title'),
+        },
+      });
+      await Share.share({ title: memo.title || t('memo_default_packing_title'), message });
+    } catch {
+      Alert.alert(t('memo_share_list'), t('day_share_failed'));
+    }
+  };
+
   const addItem = () => setItems([...items, { id: Date.now(), text: '', checked: false, remind: false }]);
   const updateItem = (id, text) => setItems(items.map(i => i.id === id ? { ...i, text } : i));
   const removeItem = (id) => { if (items.length > 1) setItems(items.filter(i => i.id !== id)); };
@@ -414,7 +435,12 @@ export default function MemoScreen({ route, navigation, trips = [] }) {
         {/* 顶部行 */}
         <View style={s.packCardTop}>
           <Text style={s.packCardTitle}>{memo.title}</Text>
-          <Text style={s.packCardDate}>{memo.updatedAt}</Text>
+          <View style={s.packCardActions}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('memo_share_list')} onPress={event => { event?.stopPropagation?.(); sharePackingList(memo); }} style={s.shareListButton}>
+              <Text style={s.shareListText}>↗</Text>
+            </TouchableOpacity>
+            <Text style={s.packCardDate}>{memo.updatedAt}</Text>
+          </View>
         </View>
 
         {/* 总进度条 */}
@@ -874,6 +900,9 @@ const s = StyleSheet.create({
   packCard:         { backgroundColor: '#161616', borderRadius: 18, padding: 18, marginBottom: 14, borderWidth: 1, borderColor: '#242424' },
   packCardTop:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 },
   packCardTitle:    { fontSize: 17, color: '#F0EDE8', fontWeight: '400', flex: 1 },
+  packCardActions:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shareListButton:  { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  shareListText:    { fontSize: 20, color: '#4ECDC4' },
   packCardDate:     { fontSize: 11, color: '#444', marginLeft: 8 },
   bigBarWrap:       { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   bigBarBg:         { flex: 1, height: 5, backgroundColor: '#2A2A2A', borderRadius: 3, overflow: 'hidden' },

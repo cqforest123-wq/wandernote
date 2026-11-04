@@ -8,8 +8,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { STORAGE_KEYS } from './lib/storageKeys';
 import * as SplashScreen from 'expo-splash-screen';
-import { clearLocalData, loadLocalTrips, saveLocalTrips } from './lib/localData';
-import { preserveTripMedia, removeUnusedTripMedia } from './lib/localMedia';
+import { clearLocalData, loadLocalTrips, replaceLocalRecords, saveLocalTrips } from './lib/localData';
+import { deleteLocalMedia, preserveTripMedia, removeUnusedTripMedia } from './lib/localMedia';
 import { geocodeCity } from './lib/geocoding';
 import OutdoorGlanceSync from './lib/watch/OutdoorGlanceSync';
 import OnboardingScreen from './screens/OnboardingScreen';
@@ -157,6 +157,29 @@ function MainApp() {
     }
   };
 
+  const restoreLocalRecords = async archive => {
+    if (resettingRef.current) return false;
+    resettingRef.current = true;
+    setResetting(true);
+    const previousTrips = tripsRef.current;
+    try {
+      const previousAvatarUri = await AsyncStorage.getItem('@wn_avatar');
+      await replaceLocalRecords(archive);
+      tripsRef.current = archive.trips;
+      savedTripsRef.current = archive.trips;
+      setTripsState(archive.trips);
+      await removeUnusedTripMedia(previousTrips, archive.trips, archive.avatarUri).catch(() => {});
+      const retainedMedia = archive.trips.flatMap(trip => (trip.days || []).flatMap(day =>
+        ['photos', 'videos'].flatMap(kind => (day[kind] || []).map(item => typeof item === 'string' ? item : item?.uri).filter(Boolean))
+      ));
+      await deleteLocalMedia([previousAvatarUri], [archive.avatarUri, ...retainedMedia]).catch(() => {});
+      return true;
+    } finally {
+      resettingRef.current = false;
+      setResetting(false);
+    }
+  };
+
   const tabs = [
     {key:'home', icon:'🗺', label:t('tab_home')},
     {key:'map', icon:'📍', label:t('tab_map')},
@@ -191,7 +214,7 @@ function MainApp() {
             <Stack.Screen key={langKey+'AI'} name="AI">{()=><AIScreen trips={trips}/>}</Stack.Screen>
           )}
           {activeTab==='profile' && <>
-            <Stack.Screen key={langKey+'Profile'} name="Profile">{props=><ProfileScreen {...props} trips={trips} clearLocalRecords={clearLocalRecords}/>}</Stack.Screen>
+            <Stack.Screen key={langKey+'Profile'} name="Profile">{props=><ProfileScreen {...props} trips={trips} clearLocalRecords={clearLocalRecords} restoreLocalRecords={restoreLocalRecords}/>}</Stack.Screen>
             <Stack.Screen key={langKey+'YearReport'} name="YearReport">{props=><YearReportScreen {...props} trips={trips}/>}</Stack.Screen>
           </>}
           <Stack.Screen name="TripDetail">{props=><TripDetailScreen {...props} trips={trips} setTrips={setTrips}/>}</Stack.Screen>

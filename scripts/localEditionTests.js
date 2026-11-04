@@ -50,6 +50,11 @@ async function localStore(initial = {}, options = {}) {
   const writes = [];
   const storage = {
     async getItem(key) { return disk.get(key) ?? null; },
+    async multiGet(keys) { return keys.map(key => [key, disk.get(key) ?? null]); },
+    async multiSet(entries) {
+      if (options.beforeMultiSet) await options.beforeMultiSet(entries);
+      for (const [key, value] of entries) disk.set(key, value);
+    },
     async setItem(key, value) {
       if (options.beforeWrite) await options.beforeWrite(key, value);
       writes.push([key, value]);
@@ -118,6 +123,26 @@ test('failed saves reject, preserve disk contents and allow retry', async () => 
   fail = false;
   await data.saveLocalTrips([{ id: 2 }]);
   assert.deepEqual(plain(await data.loadLocalTrips()), [{ id: 2 }]);
+});
+
+test('local archive replacement saves trips, lists, and profile together and rolls back on failure', async () => {
+  let fail = true;
+  const initial = {
+    '@wandernote_trips': '[{"id":1}]',
+    '@wandernote_memos': '[{"id":2}]',
+    '@wn_nickname': 'Old name',
+    '@wn_avatar': 'file:///old-avatar.jpg',
+  };
+  const { data, disk } = await localStore(initial, {
+    beforeMultiSet: () => { if (fail) { fail = false; throw new Error('Storage unavailable'); } },
+  });
+  await assert.rejects(data.replaceLocalRecords({ trips: [{ id: 3 }], memos: [], nickname: 'New name', avatarUri: null }), /Storage unavailable/);
+  assert.deepEqual(Object.fromEntries(disk), initial);
+  await data.replaceLocalRecords({ trips: [{ id: 3 }], memos: [], nickname: 'New name', avatarUri: null });
+  assert.equal(disk.get('@wandernote_trips'), '[{"id":3}]');
+  assert.equal(disk.get('@wandernote_memos'), '[]');
+  assert.equal(disk.get('@wn_nickname'), 'New name');
+  assert.equal(disk.get('@wn_avatar'), '');
 });
 
 test('malformed saved data is not silently reset or overwritten', async () => {
@@ -220,6 +245,32 @@ test('all local draft modes, including empty trips, produce usable offline text'
   assert.ok(drafts.buildLocalItinerary().length > 50);
   assert.equal(Object.keys(drafts.buildLocalPackingGroups('Kyoto', '3').groups).length, 6);
   assert.match(drafts.buildLocalTravelStory({ trip: { city: 'Kyoto', days: [{ memos: [{ text: 'Legacy note', tag: 'custom-tag' }] }] } }), /custom-tag: Legacy note/);
+});
+
+test('packing list share text preserves groups, checked state, reminders, and omits headers', async () => {
+  const { buildPackingListShareText } = await loadModule('lib/packingListShare.js');
+  const message = buildPackingListShareText({
+    memo: {
+      title: 'Kyoto essentials',
+      items: [
+        { text: 'Passport', groupKey: 'Documents', checked: true },
+        { text: 'Adapter', groupKey: 'Electronics', remind: true },
+        { text: 'Snacks', checked: false },
+        { text: 'Documents', groupKey: 'Documents', isHeader: true },
+        { text: '  ', groupKey: 'Documents' },
+      ],
+    },
+    tripName: 'Kyoto',
+    labels: {
+      progress: (done, total) => `${done}/${total} packed`,
+      later: 'Later', source: 'WanderNote', untitled: 'Packing list',
+    },
+  });
+  assert.equal(message, [
+    'Kyoto essentials', '1/3 packed', 'Kyoto', '', 'Documents', '☑ Passport',
+    '', 'Electronics', '☐ Adapter (Later)', '', '☐ Snacks', '', '— WanderNote',
+  ].join('\n'));
+  assert.doesNotMatch(message, /file:|https?:/);
 });
 
 test('local drafts and generated packing lists use every selected UI language', async () => {
@@ -503,13 +554,191 @@ test('day memo filters include all tags and normalize legacy Chinese tags', asyn
 test('trip journal search and content filters combine and keep requested date order', async () => {
   const { filterTripDays } = await loadModule('lib/tripTimeline.js');
   const days = [
-    { date: '2026.05.03', memos: [{ text: 'Museum visit' }], photos: [] },
+    { date: '2026.05.03', memos: [{ text: 'Museum visit', tag: 'sightseeing', isFavorite: true }], photos: [], videos: [{ uri: 'local-video' }] },
     { date: '2026.05.01', memos: [], photos: [{ uri: 'local' }] },
-    { date: '2026.05.02', memos: [{ text: 'Museum cafe' }], photos: [{ uri: 'local' }] },
+    { date: '2026.05.02', memos: [{ text: 'Museum cafe', tag: 'food' }], photos: [{ uri: 'local' }] },
   ];
   assert.deepEqual(plain(filterTripDays(days, { query: 'MUSEUM', content: 'notes', order: 'oldest' }).map(day => day.date)), ['2026.05.02', '2026.05.03']);
   assert.deepEqual(plain(filterTripDays(days, { content: 'photos', order: 'newest' }).map(day => day.date)), ['2026.05.02', '2026.05.01']);
+  assert.deepEqual(plain(filterTripDays(days, { content: 'videos' }).map(day => day.date)), ['2026.05.03']);
+  assert.deepEqual(plain(filterTripDays(days, { content: 'favorites' }).map(day => day.date)), ['2026.05.03']);
+  assert.deepEqual(plain(filterTripDays(days, { query: 'FOOD' }).map(day => day.date)), ['2026.05.02']);
+  assert.deepEqual(plain(filterTripDays(days, { query: 'sightseeing', content: 'favorites' }).map(day => day.date)), ['2026.05.03']);
   assert.deepEqual(days.map(day => day.date), ['2026.05.03', '2026.05.01', '2026.05.02']);
+});
+
+test('responsive layout adapts phone, Duo inner display, and wider windows without runaway widths', async () => {
+  const { getResponsiveLayout, getContentWidth } = await loadModule('lib/responsiveLayout.js');
+  for (const width of [320, 375, 390, 402, 430]) {
+    const layout = getResponsiveLayout(width);
+    assert.equal(layout.isExpanded, false, `compact iPhone width ${width}`);
+    assert.equal(layout.tripColumns, 1, `compact iPhone trip cards at ${width}`);
+    assert.equal(layout.reportColumns, 3, `compact iPhone report cards at ${width}`);
+    assert.equal(layout.photoColumns, 3, `compact iPhone photos at ${width}`);
+    assert.ok(getContentWidth(width, layout.contentMaxWidth) > 0);
+  }
+  assert.equal(getResponsiveLayout(670).tripColumns, 2);
+  assert.equal(getResponsiveLayout(670).photoColumns, 4);
+  for (const width of [667, 744, 852]) {
+    const layout = getResponsiveLayout(width);
+    assert.equal(layout.isExpanded, true, `expanded or landscape width ${width}`);
+    assert.equal(layout.tripColumns, 2, `expanded trip cards at ${width}`);
+    assert.ok(getContentWidth(width, layout.contentMaxWidth) > 0);
+  }
+  assert.equal(getResponsiveLayout(820).reportColumns, 4);
+  assert.equal(getResponsiveLayout(1200).tripColumns, 3);
+  assert.equal(getContentWidth(1200, 1120), 1072);
+  assert.equal(getContentWidth(Number.NaN), 0);
+});
+
+test('trip photo album orders by travel date, keeps legacy URI photos, and skips invalid media', async () => {
+  const { buildTripPhotoGalleryItems } = await loadModule('lib/tripPhotoGallery.js');
+  const trip = {
+    id: 7,
+    days: [
+      { date: '2026.05.03', photos: [{ id: 'c', uri: 'file:///c.jpg' }, { id: 'bad', uri: '' }] },
+      { date: '2026.05.01', photos: ['file:///a.jpg'] },
+      { date: '2026.05.02', photos: [{ id: 'b', uri: 'file:///b.jpg' }] },
+      { date: '2026.05.04', photos: [null, {}] },
+    ],
+  };
+  const items = plain(buildTripPhotoGalleryItems(trip));
+  assert.deepEqual(items.map(item => [item.uri, item.date, item.dayNumber]), [
+    ['file:///a.jpg', '2026.05.01', 1],
+    ['file:///b.jpg', '2026.05.02', 2],
+    ['file:///c.jpg', '2026.05.03', 3],
+  ]);
+  assert.equal(new Set(items.map(item => item.key)).size, items.length);
+  assert.equal(trip.days[0].photos.length, 2, 'gallery building does not mutate the trip');
+});
+
+test('photo imports group only valid EXIF capture dates and keep undated assets visible', async () => {
+  const { groupPhotoAssetsByDate, photoCaptureDate } = await loadModule('lib/photoImportGrouping.js');
+  assert.equal(photoCaptureDate({ exif: { DateTimeOriginal: '2026:04:09 18:34:12' } }), '2026.04.09');
+  assert.equal(photoCaptureDate({ exif: { DateTimeOriginal: '2026:02:30 12:00:00' } }), null);
+  const groups = groupPhotoAssetsByDate([
+    { id: 'late', exif: { DateTimeOriginal: '2026:04:10 09:00:00' } },
+    { id: 'missing' },
+    { id: 'early', exif: { DateTimeOriginal: '2026:04:09 12:00:00' } },
+  ]);
+  assert.deepEqual(plain(groups.map(group => ({ date: group.date, ids: group.photos.map(photo => photo.id) }))), [
+    { date: '2026.04.09', ids: ['early'] },
+    { date: '2026.04.10', ids: ['late'] },
+    { date: null, ids: ['missing'] },
+  ]);
+});
+
+test('on-this-day chooses the newest past dated memory and ignores empty or future days', async () => {
+  const { findOnThisDayMemory } = await loadModule('lib/onThisDay.js');
+  const trips = [
+    { id: 1, city: 'Kyoto', days: [{ date: '2025.04.09', memos: [{ text: 'Spring walk' }], photos: [{ uri: 'local' }] }] },
+    { id: 2, city: 'Paris', days: [{ date: '2024.04.09', memos: [], photos: [{ uri: 'local' }] }] },
+    { id: 3, city: 'Future', days: [{ date: '2027.04.09', memos: [{ text: 'Future note' }] }] },
+    { id: 4, city: 'Empty', days: [{ date: '2023.04.09', memos: [], photos: [] }] },
+    { id: 5, city: 'Invalid', days: [{ date: '2025.02.30', memos: [{ text: 'Bad date' }] }] },
+  ];
+  assert.deepEqual(plain(findOnThisDayMemory(trips, new Date(2026, 3, 9))), {
+    tripId: 1, city: 'Kyoto', emoji: '🌍', date: '2025.04.09', year: 2025,
+    yearsAgo: 1, note: 'Spring walk', photoCount: 1, videoCount: 0, contentCount: 2,
+  });
+  assert.equal(findOnThisDayMemory(trips, new Date(2026, 3, 10)), null);
+});
+
+test('trip book HTML orders days, embeds supplied images, and escapes user text', async () => {
+  const { buildTripBookHtml } = await loadModule('lib/tripBookHtml.js');
+  const html = buildTripBookHtml({
+    trip: { city: 'Kyoto <script>', country: 'Japan & Korea', emoji: '🌸' },
+    days: [
+      { date: '2026.04.10', memos: [{ text: 'Tea & gardens' }], bookPhotos: [{ base64: 'YWJj' }], videos: [{}] },
+      { date: '2026.04.09', memos: [{ text: '<img src=x onerror=alert(1)>' }], bookPhotos: [{ base64: 'bad data' }] },
+    ],
+    labels: {
+      language: 'en', title: city => `${city} Book`, untitled: 'Untitled', day: number => `Day ${number}`,
+      notes: 'Notes', photos: 'Photos', videoCount: count => `${count} videos`,
+      photoAlt: (city, date) => `${city} ${date}`, footer: 'WanderNote',
+    },
+  });
+  assert.ok(html.indexOf('2026.04.09') < html.indexOf('2026.04.10'));
+  assert.match(html, /data:image\/jpeg;base64,YWJj/);
+  assert.doesNotMatch(html, /<script>|<img src=x/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
+  assert.match(html, /1 videos/);
+  assert.doesNotMatch(html, /file:\/\//);
+});
+
+test('local archive round-trips media references and rejects incompatible or broken archives', async () => {
+  const archive = await loadModule('lib/localArchiveFormat.js');
+  const trips = [{ id: 1, city: 'Kyoto', days: [{ date: '2026.01.01', memos: [], photos: ['file:///photo.jpg'], videos: [{ id: 2, uri: 'file:///clip.mp4' }] }] }];
+  const media = [
+    { uri: 'file:///photo.jpg', name: 'photo.jpg', size: 3, md5: '0123456789abcdef0123456789abcdef', base64: 'YWJj' },
+    { uri: 'file:///clip.mp4', name: 'clip.mp4', size: 1, md5: 'abcdef0123456789abcdef0123456789', base64: 'eA==' },
+  ];
+  const document = archive.createLocalArchiveDocument({ trips, memos: [{ id: 8, items: [] }], nickname: 'Traveler', avatarUri: null, media, createdAt: '2026-10-29T00:00:00.000Z' });
+  const preview = archive.validateLocalArchiveDocument(document);
+  assert.equal(preview.trips[0].days[0].photos[0], 'wnarchive-media://media-1');
+  assert.equal(preview.trips[0].days[0].videos[0].uri, 'wnarchive-media://media-2');
+  assert.equal(preview.nickname, 'Traveler');
+  assert.deepEqual(plain(archive.restoreArchiveMediaUris(preview.trips, { 'media-1': 'file:///new-photo.jpg', 'media-2': 'file:///new-clip.mp4' }))[0].days[0].photos, ['file:///new-photo.jpg']);
+  assert.deepEqual(trips[0].days[0].photos, ['file:///photo.jpg']);
+  assert.throws(() => archive.validateLocalArchiveDocument({ ...document, schemaVersion: 2 }), /Unsupported archive/);
+  assert.throws(() => archive.validateLocalArchiveDocument({ ...document, trips: [{ id: 1, city: 'Kyoto', days: [{ date: '2026.01.01', memos: [], photos: ['file:///old-device.jpg'] }] }] }), /unsupported media/);
+});
+
+test('local archive errors distinguish invalid format, unavailable media, and size limits', async () => {
+  const { localArchiveErrorKey } = await loadModule('lib/localArchiveErrors.js');
+  assert.equal(localArchiveErrorKey(new Error('Unsupported archive format')), 'profile_archive_invalid');
+  assert.equal(localArchiveErrorKey(new Error('Archive media is unavailable')), 'profile_archive_media_unavailable');
+  assert.equal(localArchiveErrorKey(new Error('Archive media exceeds supported size')), 'profile_archive_media_too_large');
+  assert.equal(localArchiveErrorKey(new Error('Archive exceeds supported size')), 'profile_archive_too_large');
+  assert.equal(localArchiveErrorKey(new Error('Unexpected file provider error')), 'profile_archive_failed');
+});
+
+test('local archive file flow packages media, shares one file, and stages imported media', async () => {
+  const written = [];
+  const stagedWrites = [];
+  let shared;
+  let pickedDocument;
+  let checksumMismatch = false;
+  class MockFile {
+    constructor(...parts) { this.uri = parts.map(part => part.uri || String(part)).join('/'); }
+    create() {}
+    write(value) { written.push(value); }
+    info() { return { size: written.at(-1)?.length || 0 }; }
+    static async pickFileAsync() {
+      return { info: () => ({ size: pickedDocument.length }), text: async () => pickedDocument };
+    }
+  }
+  const { shareLocalArchive, pickLocalArchive, stageArchiveMedia, resolveArchiveMediaReferences, deleteStagedArchiveMedia } = await loadModule('lib/localArchiveFiles.js', {
+    'expo-file-system': { File: MockFile, Paths: { cache: { uri: 'file:///cache' } } },
+    'expo-file-system/legacy': {
+      documentDirectory: 'file:///documents/',
+      EncodingType: { Base64: 'base64' },
+      async getInfoAsync() { return { exists: true, isDirectory: false, size: 3, md5: checksumMismatch ? 'ffffffffffffffffffffffffffffffff' : '0123456789abcdef0123456789abcdef' }; },
+      async readAsStringAsync() { return 'YWJj'; },
+      async makeDirectoryAsync() {},
+      async writeAsStringAsync(uri, value) { stagedWrites.push([uri, value]); },
+      async deleteAsync(uri) { stagedWrites.push(['deleted', uri]); },
+    },
+    'react-native': { Share: { async share(value) { shared = value; } } },
+  });
+  const trip = { id: 1, city: 'Kyoto', days: [{ date: '2026.01.01', memos: [], photos: [{ id: 7, uri: 'file:///documents/photo.jpg' }], videos: [] }] };
+  await shareLocalArchive({ trips: [trip], memos: [{ id: 2, items: [] }], nickname: 'T', avatarUri: null, title: 'Archive' });
+  assert.equal(shared.title, 'Archive');
+  assert.match(shared.url, /wandernote-local-archive\.json$/);
+  const document = JSON.parse(written[0]);
+  assert.equal(document.trips[0].days[0].photos[0].uri, 'wnarchive-media://media-1');
+  pickedDocument = written[0];
+  const preview = await pickLocalArchive();
+  assert.equal(preview.media.length, 1);
+  const mediaStage = await stageArchiveMedia(preview.media);
+  assert.equal(stagedWrites[0][1], 'YWJj');
+  assert.equal(resolveArchiveMediaReferences(preview.trips, mediaStage.idToUri)[0].days[0].photos[0].uri, mediaStage.created[0]);
+  await deleteStagedArchiveMedia(mediaStage.created);
+  assert.deepEqual(stagedWrites.at(-1), ['deleted', mediaStage.created[0]]);
+  checksumMismatch = true;
+  await assert.rejects(stageArchiveMedia(preview.media), /integrity check/);
+  assert.equal(stagedWrites.at(-1)[0], 'deleted', 'failed integrity checks remove staged media');
 });
 
 test('year report summary counts destinations and shares totals without exposing media paths', async () => {
@@ -535,6 +764,9 @@ test('year report summary counts destinations and shares totals without exposing
   assert.match(message, /Japan: 2/);
   assert.match(message, /Taiwan: 1/);
   assert.doesNotMatch(message, /file:|private\/photo/);
+  assert.deepEqual(plain(summarizeYearTrips([null, { country: 'Japan', days: [null, { memos: null, photos: null }] }])), {
+    tripCount: 1, dayCount: 1, memoCount: 0, photoCount: 0, countries: [['Japan', 1]],
+  });
 });
 
 test('trip expenses validate, normalize localized amounts, filter, sort, and total by currency', async () => {
@@ -557,6 +789,22 @@ test('trip expenses validate, normalize localized amounts, filter, sort, and tot
   assert.throws(() => createTripExpense({ amount: '0', currency: 'USD', category: 'food', date: '2026.08.03' }), /greater than zero/);
 });
 
+test('daily expense summaries group by date and currency without converting currencies', async () => {
+  const { summarizeExpensesByDay } = await loadModule('lib/tripExpenses.js');
+  const summary = summarizeExpensesByDay([
+    { date: '2026.08.02', amount: 12.5, currency: 'EUR' },
+    { date: '2026.08.01', amount: 2000, currency: 'JPY' },
+    { date: '2026.08.02', amount: 22.5, currency: 'EUR' },
+    { date: '2026.08.02', amount: 10, currency: 'USD' },
+    { date: 'invalid', amount: 99, currency: 'USD' },
+    { date: '2026.08.02', amount: Infinity, currency: 'USD' },
+  ]);
+  assert.deepEqual(plain(summary), [
+    { date: '2026.08.02', count: 3, totals: { EUR: 35, USD: 10 } },
+    { date: '2026.08.01', count: 1, totals: { JPY: 2000 } },
+  ]);
+});
+
 test('expense validation rejects rounded-zero, malformed, unsafe, and invalid-date values', async () => {
   const { createTripExpense, parseExpenseAmount } = await loadModule('lib/tripExpenses.js');
   const base = { currency: 'USD', category: 'food', date: '2026.10.28' };
@@ -569,6 +817,23 @@ test('expense validation rejects rounded-zero, malformed, unsafe, and invalid-da
   assert.equal(parseExpenseAmount('12 345,67'), 12345.67);
   assert.throws(() => createTripExpense({ ...base, amount: 10, date: '2026.02.30' }), /date/);
   assert.throws(() => createTripExpense({ ...base, amount: 10, category: 'invalid' }), /category/);
+});
+
+test('expense CSV preserves localized text, escapes cells, and neutralizes spreadsheet formulas', async () => {
+  const { buildExpenseCsv } = await loadModule('lib/expenseCsv.js');
+  const csv = buildExpenseCsv({
+    tripName: 'Kyoto, Japan',
+    headers: { trip: 'Trip', date: 'Date', category: 'Category', amount: 'Amount', currency: 'Currency', note: 'Note' },
+    categoryLabels: { food: 'Food' },
+    expenses: [
+      { date: '2026.08.03', category: 'food', amount: 12.5, currency: 'EUR', note: 'Lunch, "special"' },
+      { date: '2026.08.04', category: 'food', amount: 1, currency: 'USD', note: '=HYPERLINK("https://example.com")' },
+    ],
+  });
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.match(csv, /"Kyoto, Japan","2026\.08\.03","Food","12\.50","EUR","Lunch, ""special"""/);
+  assert.match(csv, /"Kyoto, Japan","2026\.08\.04","Food","1\.00","USD","'=HYPERLINK\(""https:\/\/example\.com""\)"/);
+  assert.equal(csv.split('\r\n').length, 3);
 });
 
 test('day share summary contains localized notes and counts but never local media paths', async () => {
@@ -681,6 +946,16 @@ function appGraph() {
 test('runtime graph cannot reach login, backend, online AI, purchases or ad SDKs', () => {
   const { visited, translations } = appGraph();
   assert.ok(visited.has('lib/localData.js'));
+  const reportScreen = read('screens/YearReportScreen.js');
+  const reportAst = parse(reportScreen, { sourceType: 'module', plugins: ['jsx'] });
+  const reportText = [];
+  visit(reportAst, node => { if (node.type === 'JSXText') reportText.push(node.value.trim()); });
+  assert.ok(reportText.every(text => !/[\u3400-\u9fff]/.test(text)), 'year report user-facing copy must be localized');
+  assert.doesNotMatch(read('screens/ProfileScreen.js'), /ENABLE_YEAR_REPORT/);
+  const manifest = JSON.parse(read('package.json'));
+  assert.equal(manifest.dependencies?.['@supabase/supabase-js'], undefined);
+  assert.equal(fs.existsSync(path.join(root, 'lib/supabase.js')), false);
+  assert.equal(fs.existsSync(path.join(root, 'supabase/config.toml')), false);
   for (const key of translations) assert.doesNotMatch(key, /^paywall_|profile_(?:pro|upgrade)|alert_pro_limit|memo_free_packing_limit/);
   for (const file of ['App.js', 'screens/HomeScreen.js', 'screens/MemoScreen.js', 'screens/ProfileScreen.js']) {
     assert.doesNotMatch(read(file), /FREE_TRIP_LIMIT|FREE_PACKING_LIMIT|isPro|freeTripLimit/);
@@ -699,7 +974,7 @@ test('every locale has unique keys, local notices, and no online-AI promises in 
       assert.ok(!dictionary.has(key), `${locale}: duplicate ${key}`);
       dictionary.set(key, p.value.value);
     }
-    for (const key of ['local_storage_title', 'local_storage_notice', 'local_save_failed_desc', 'local_load_failed', 'local_media_failed']) {
+    for (const key of ['local_storage_title', 'local_storage_notice', 'local_save_failed_desc', 'local_load_failed', 'local_media_failed', 'home_on_this_day', 'home_on_this_day_years', 'home_on_this_day_photos', 'home_on_this_day_open', 'trip_photo_album', 'trip_album_count', 'trip_album_photo_count', 'trip_album_day_caption', 'trip_photo_import', 'trip_photo_import_desc', 'trip_photo_import_review', 'trip_photo_import_undated', 'trip_photo_import_undated_date', 'trip_photo_import_note', 'trip_photo_import_confirm', 'trip_photo_import_done', 'trip_photo_import_count', 'trip_photo_importing', 'trip_photo_import_failed', 'trip_book_export', 'trip_book_export_desc', 'trip_book_export_title', 'trip_book_exporting', 'trip_book_export_failed', 'trip_book_no_content', 'trip_book_title', 'trip_book_day', 'trip_book_notes', 'trip_book_photos', 'trip_book_videos', 'trip_book_footer', 'trip_timeline_videos', 'trip_timeline_favorites', 'trip_timeline_video_count', 'expense_export', 'expense_export_title', 'expense_export_trip', 'expense_export_failed', 'expense_by_day', 'expense_day_records', 'profile_local_archive', 'profile_archive_title', 'profile_archive_description', 'profile_archive_export', 'profile_archive_import', 'profile_archive_preview', 'profile_archive_replace_warning', 'profile_archive_confirm', 'profile_archive_done_title', 'profile_archive_done_message', 'profile_archive_failed', 'profile_archive_invalid', 'profile_archive_too_large', 'profile_archive_media_too_large', 'profile_archive_media_unavailable', 'report_screen_title', 'report_hero_title', 'report_hero_summary', 'report_empty', 'report_stat_trips', 'report_stat_countries', 'report_stat_days', 'report_stat_notes', 'report_stat_photos', 'report_stat_videos', 'report_destinations', 'report_trips', 'report_trip_meta_days', 'report_trip_meta_notes', 'report_months', 'report_busiest_month', 'report_tag_analysis', 'report_tag_count', 'report_quote_empty', 'report_quote_few', 'report_quote_some', 'report_quote_many', 'report_year_footer', 'memo_share_list', 'memo_share_progress', 'memo_share_later']) {
       assert.ok(dictionary.get(key)?.length > 0, `${locale}: ${key}`);
     }
     for (const key of translations) {

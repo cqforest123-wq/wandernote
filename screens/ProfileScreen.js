@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View, Alert, Modal, Image, TextInput, Linking } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View, Alert, Modal, Image, TextInput, Linking, Platform, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { preserveExistingMedia, storeLocalMedia, listLocalMedia, deleteLocalMedia } from '../lib/localMedia';
+import { loadLocalMemos } from '../lib/localData';
+import { deleteStagedArchiveMedia, pickLocalArchive, resolveArchiveMediaReferences, shareLocalArchive, stageArchiveMedia } from '../lib/localArchiveFiles';
+import { localArchiveErrorKey } from '../lib/localArchiveErrors';
 import appConfig from '../app.json';
 
-export default function ProfileScreen({ trips, clearLocalRecords, navigation }) {
+export default function ProfileScreen({ trips, clearLocalRecords, restoreLocalRecords, navigation }) {
   const { t, i18n } = useTranslation();
   const [currentLang, setCurrentLang] = useState(i18n.language);
 
@@ -20,7 +24,6 @@ export default function ProfileScreen({ trips, clearLocalRecords, navigation }) 
     { code: 'th', label: 'ภาษาไทย' },
   ];
 
-  const ENABLE_YEAR_REPORT = false;
   const [showLangModal, setShowLangModal] = useState(false);
   const currentLangLabel = LANGS.find(l => currentLang.startsWith(l.code))?.label || 'English';
   const selectLanguage = async (code) => {
@@ -36,7 +39,11 @@ export default function ProfileScreen({ trips, clearLocalRecords, navigation }) 
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [nickname, setNickname] = useState('');
   const [avatarUri, setAvatarUri] = useState(null);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
+  const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [archivePreview, setArchivePreview] = useState(null);
+  const [archiveBusy, setArchiveBusy] = useState(false);
 
   React.useEffect(() => {
     const loadProfile = async () => {
@@ -50,7 +57,10 @@ export default function ProfileScreen({ trips, clearLocalRecords, navigation }) 
           setAvatarUri(preserved);
           if (preserved !== localAvatar) await AsyncStorage.setItem('@wn_avatar', preserved);
         }
-      } catch (e) {}
+      } catch (e) {
+      } finally {
+        setProfileLoaded(true);
+      }
     };
 
     loadProfile();
@@ -84,6 +94,68 @@ export default function ProfileScreen({ trips, clearLocalRecords, navigation }) 
       } catch {
         Alert.alert(t('local_save_failed'), t('local_media_failed'));
       }
+    }
+  };
+
+  const showArchiveError = error => {
+    const message = String(error?.message || error || '');
+    if (/cancel/i.test(message)) return;
+    Alert.alert(t('profile_archive_title'), t(localArchiveErrorKey(error)));
+  };
+
+  const exportArchive = async () => {
+    if (archiveBusy || !profileLoaded) return;
+    setArchiveBusy(true);
+    try {
+      const memos = await loadLocalMemos();
+      await shareLocalArchive({ trips, memos, nickname, avatarUri, title: t('profile_archive_title') });
+    } catch (error) {
+      showArchiveError(error);
+    } finally {
+      setArchiveBusy(false);
+    }
+  };
+
+  const selectArchive = async () => {
+    if (archiveBusy) return;
+    setArchiveBusy(true);
+    try {
+      const archive = await pickLocalArchive();
+      setArchivePreview(archive);
+    } catch (error) {
+      showArchiveError(error);
+    } finally {
+      setArchiveBusy(false);
+    }
+  };
+
+  const confirmArchiveImport = async () => {
+    if (!archivePreview || archiveBusy) return;
+    setArchiveBusy(true);
+    let staged = [];
+    try {
+      const mediaStage = await stageArchiveMedia(archivePreview.media);
+      staged = mediaStage.created;
+      const restored = {
+        trips: resolveArchiveMediaReferences(archivePreview.trips, mediaStage.idToUri),
+        memos: archivePreview.memos,
+        nickname: archivePreview.nickname,
+        avatarUri: archivePreview.avatarUri
+          ? resolveArchiveMediaReferences(archivePreview.avatarUri, mediaStage.idToUri)
+          : null,
+      };
+      const saved = await restoreLocalRecords(restored);
+      if (!saved) throw new Error('Archive restore did not complete');
+      setNickname(restored.nickname);
+      setAvatarUri(restored.avatarUri);
+      setArchivePreview(null);
+      setShowArchiveModal(false);
+      Alert.alert(t('profile_archive_done_title'), t('profile_archive_done_message'));
+    } catch (error) {
+      await deleteStagedArchiveMedia(staged);
+      showArchiveError(error);
+    } finally {
+      setArchiveBusy(false);
     }
   };
 
@@ -168,19 +240,29 @@ export default function ProfileScreen({ trips, clearLocalRecords, navigation }) 
           ))}
         </View>
 
-        {ENABLE_YEAR_REPORT && (
-          <TouchableOpacity style={s.reportCard} onPress={()=>navigation.navigate('YearReport')}>
+        <TouchableOpacity style={s.reportCard} onPress={()=>navigation.navigate('YearReport')}>
           <View>
             <Text style={s.reportTitle}>📊 {t('profile_year_report')}</Text>
             <Text style={s.reportDesc}>{t('profile_year_report_desc')}</Text>
           </View>
           <Text style={s.reportArrow}>→</Text>
-          </TouchableOpacity>
-        )}
+        </TouchableOpacity>
 
 
         <Text style={s.sectionTitle}>{t('local_storage_title')}</Text>
         <Text style={s.localNotice}>{t('local_storage_notice')}</Text>
+        {Platform.OS === 'ios' && (
+          <>
+            <Text style={s.sectionTitle}>{t('profile_local_archive')}</Text>
+            <View style={s.settingList}>
+              <TouchableOpacity accessibilityRole="button" style={s.settingRow} onPress={() => { setArchivePreview(null); setShowArchiveModal(true); }}>
+                <Text style={s.settingIcon}>⇄</Text>
+                <Text style={s.settingLabel}>{t('profile_archive_title')}</Text>
+                <Text style={s.settingArrow}>→</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
         <Text style={s.sectionTitle}>{t('profile_account_settings')}</Text>
         <View style={s.settingList}>
           <TouchableOpacity style={s.settingRow} onPress={()=>setShowLangModal(true)}>
@@ -261,6 +343,42 @@ export default function ProfileScreen({ trips, clearLocalRecords, navigation }) 
           </View>
         </View>
       </Modal>
+
+      <Modal visible={showArchiveModal} animationType="slide" transparent onRequestClose={() => { if (!archiveBusy) { setShowArchiveModal(false); setArchivePreview(null); } }}>
+        <View style={s.overlay}>
+          <TouchableOpacity disabled={archiveBusy} style={{flex:1}} onPress={() => { setShowArchiveModal(false); setArchivePreview(null); }}/>
+          <View style={s.archiveSheet}>
+            <View style={s.archiveHeader}>
+              <Text style={s.archiveTitle}>{t(archivePreview ? 'profile_archive_import' : 'profile_archive_title')}</Text>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('close')} disabled={archiveBusy} onPress={() => { setShowArchiveModal(false); setArchivePreview(null); }}><Text style={s.close}>×</Text></TouchableOpacity>
+            </View>
+            <Text style={s.archiveDescription}>{t(archivePreview ? 'profile_archive_replace_warning' : 'profile_archive_description')}</Text>
+            {archivePreview ? (
+              <>
+                <Text style={s.archivePreview}>{t('profile_archive_preview', {
+                  trips: archivePreview.trips.length,
+                  days: archivePreview.trips.reduce((sum, trip) => sum + (trip.days || []).length, 0),
+                  memos: archivePreview.memos.length,
+                  photos: archivePreview.trips.reduce((sum, trip) => sum + (trip.days || []).reduce((daySum, day) => daySum + (day.photos || []).length, 0), 0),
+                  videos: archivePreview.trips.reduce((sum, trip) => sum + (trip.days || []).reduce((daySum, day) => daySum + (day.videos || []).length, 0), 0),
+                })}</Text>
+                <TouchableOpacity accessibilityRole="button" disabled={archiveBusy} onPress={confirmArchiveImport} style={s.archivePrimary}>
+                  {archiveBusy ? <ActivityIndicator color="#0D0D0D"/> : <Text style={s.archivePrimaryText}>{t('profile_archive_confirm')}</Text>}
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity accessibilityRole="button" disabled={archiveBusy || !profileLoaded} onPress={exportArchive} style={s.archivePrimary}>
+                  {archiveBusy || !profileLoaded ? <ActivityIndicator color="#0D0D0D"/> : <Text style={s.archivePrimaryText}>{t('profile_archive_export')}</Text>}
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" disabled={archiveBusy} onPress={selectArchive} style={s.archiveSecondary}>
+                  {archiveBusy ? <ActivityIndicator color="#AAA"/> : <Text style={s.archiveSecondaryText}>{t('profile_archive_import')}</Text>}
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -300,4 +418,13 @@ const s = StyleSheet.create({
   settingArrow:{color:'#444',fontSize:14},
   version:{textAlign:'center',color:'#333',fontSize:11},
   overlay:{flex:1,backgroundColor:'#000000BB',justifyContent:'flex-end'},
+  archiveSheet:{backgroundColor:'#111',borderTopLeftRadius:16,borderTopRightRadius:16,padding:22,paddingBottom:36,borderTopWidth:1,borderColor:'#2A2A2A'},
+  archiveHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  archiveTitle:{fontSize:18,color:'#F0EDE8',flex:1},
+  archiveDescription:{fontSize:13,color:'#AAA',lineHeight:20,marginTop:8,marginBottom:16},
+  archivePreview:{fontSize:13,color:'#4ECDC4',lineHeight:20,marginBottom:18},
+  archivePrimary:{minHeight:48,borderRadius:8,backgroundColor:'#D4AF37',alignItems:'center',justifyContent:'center',paddingHorizontal:16,marginTop:8},
+  archivePrimaryText:{fontSize:14,color:'#111',fontWeight:'600'},
+  archiveSecondary:{minHeight:48,borderRadius:8,borderWidth:1,borderColor:'#3A3A3A',alignItems:'center',justifyContent:'center',paddingHorizontal:16,marginTop:10},
+  archiveSecondaryText:{fontSize:14,color:'#DDD'},
 });
