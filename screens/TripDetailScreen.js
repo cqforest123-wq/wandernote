@@ -15,6 +15,7 @@ import { buildTripPhotoGalleryItems } from '../lib/tripPhotoGallery';
 import { groupPhotoAssetsByDate } from '../lib/photoImportGrouping';
 import { deleteLocalMedia, storeLocalMedia } from '../lib/localMedia';
 import { buildTripBookHtml } from '../lib/tripBookHtml';
+import { formatTripDate, getTripDurationDays, isTripDateRangeValid, parseTripDate } from '../lib/tripDates';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 const WEEKDAY_KEYS = ['weekday_sun','weekday_mon','weekday_tue','weekday_wed','weekday_thu','weekday_fri','weekday_sat'];
@@ -38,6 +39,9 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
   const [editEmoji, setEditEmoji] = useState('');
   const [showEditDate, setShowEditDate] = useState(false);
   const [editDateObj, setEditDateObj] = useState(new Date(Date.now() + 7*24*60*60*1000));
+  const [editEndDateObj, setEditEndDateObj] = useState(new Date(Date.now() + 10*24*60*60*1000));
+  const [enableEditEndDate, setEnableEditEndDate] = useState(false);
+  const [editingDatePart, setEditingDatePart] = useState('start');
   const [distance, setDistance] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [weather, setWeather] = useState(null);
@@ -81,6 +85,8 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
 
   const today = new Date();
   today.setHours(23,59,59,999);
+  const plannedEndDate = isTripDateRangeValid(trip.plannedDate, trip.plannedEndDate) ? trip.plannedEndDate : null;
+  const plannedTripDuration = getTripDurationDays(trip.plannedDate, trip.plannedEndDate);
 
   const dateStr = `${selectedDate.getFullYear()}.${String(selectedDate.getMonth()+1).padStart(2,'0')}.${String(selectedDate.getDate()).padStart(2,'0')}`;
   const weekDay = t(WEEKDAY_KEYS[selectedDate.getDay()]);
@@ -246,9 +252,11 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
 
   const shareTrip = async () => {
     const message = buildTripShareText({
-      trip,
+      trip: { ...trip, date: trip.plannedDate || trip.date, plannedEndDate },
       labels: {
-        tripDate: date => t('trip_share_date', { date }),
+        tripDate: (date, endDate) => endDate
+          ? t('trip_date_range', { start: date, end: endDate })
+          : t('trip_share_date', { date }),
         summary: counts => t('trip_share_summary', counts),
         dayHeading: (number, date) => t('day_share_heading', { day: number, date }),
         photoCount: count => t('day_share_photo_count', { number: count }),
@@ -270,9 +278,11 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
 
   const shareTripHighlights = async () => {
     const message = buildTripHighlightsText({
-      trip,
+      trip: { ...trip, date: trip.plannedDate || trip.date, plannedEndDate },
       labels: {
-        tripDate: date => t('trip_share_date', { date }),
+        tripDate: (date, endDate) => endDate
+          ? t('trip_date_range', { start: date, end: endDate })
+          : t('trip_share_date', { date }),
         dayHeading: (number, date) => t('day_share_heading', { day: number, date }),
         highlightsHeading: t('trip_share_highlights'),
         noHighlights: t('trip_share_no_favorites'),
@@ -323,6 +333,29 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
     ]);
   };
 
+  const openTripDateEditor = () => {
+    const start = parseTripDate(trip.plannedDate) || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const end = parseTripDate(trip.plannedEndDate) || new Date(start.getFullYear(), start.getMonth(), start.getDate() + 3);
+    setEditDateObj(start);
+    setEditEndDateObj(end);
+    setEnableEditEndDate(Boolean(trip.plannedEndDate));
+    setEditingDatePart('start');
+    setShowEditDate(true);
+  };
+
+  const saveTripDates = () => {
+    const plannedDate = formatTripDate(editDateObj);
+    const plannedEndDate = enableEditEndDate ? formatTripDate(editEndDateObj) : null;
+    if (!isTripDateRangeValid(plannedDate, plannedEndDate)) {
+      Alert.alert(t('trip_dates_title'), t('trip_return_must_follow_departure'));
+      return;
+    }
+    setTrips(previous => previous.map(current => current.id === tripId
+      ? { ...current, plannedDate, plannedEndDate }
+      : current));
+    setShowEditDate(false);
+  };
+
   return (
     <SafeAreaView style={s.container}>
       <StatusBar barStyle="light-content" backgroundColor="#0D0D0D" />
@@ -348,16 +381,14 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
         </TouchableOpacity>
 
         {trip.plannedDate ? (
-          <TouchableOpacity onPress={()=>{
-            const parts = trip.plannedDate.split('.');
-            setEditDateObj(new Date(parseInt(parts[0]),parseInt(parts[1])-1,parseInt(parts[2])));
-            setShowEditDate(true);
-          }} style={{marginBottom:16,flexDirection:'row',alignItems:'center',gap:8}}>
-            <Text style={{fontSize:14,color:'#F0EDE8',fontWeight:'500'}}>✈️ {t('trip_departure')}: {trip.plannedDate}</Text>
+          <TouchableOpacity onPress={openTripDateEditor} style={{marginBottom:16,flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+            <Text style={{fontSize:14,color:'#F0EDE8',fontWeight:'500'}}>✈️ {t('trip_dates_title')}: {plannedEndDate
+              ? t('trip_date_range', { start: trip.plannedDate, end: plannedEndDate })
+              : trip.plannedDate}{plannedTripDuration ? ` · ${t('trip_duration_label', { days: plannedTripDuration })}` : ''}</Text>
             <Text style={{fontSize:12,color:'#4ECDC4'}}>{t('tap_to_edit')}</Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity onPress={()=>setShowEditDate(true)} style={{marginBottom:16}}>
+          <TouchableOpacity onPress={openTripDateEditor} style={{marginBottom:16}}>
             <Text style={{fontSize:14,color:'#F0EDE8',fontWeight:'500'}}>✈️ {t('new_trip_departure_countdown')}</Text>
           </TouchableOpacity>
         )}
@@ -759,17 +790,40 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
         <View style={{flex:1,justifyContent:'flex-end',backgroundColor:'#000000BB'}}>
           <View style={{backgroundColor:'#111',borderTopLeftRadius:24,borderTopRightRadius:24,padding:24,paddingBottom:48,borderTopWidth:1,borderColor:'#2A2A2A'}}>
             <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:16}}>
-              <Text style={{fontSize:20,color:'#F0EDE8',fontWeight:'300'}}>{t('trip_set_departure_date')}</Text>
+              <Text style={{fontSize:20,color:'#F0EDE8',fontWeight:'300'}}>{t('trip_dates_title')}</Text>
               <TouchableOpacity onPress={()=>setShowEditDate(false)}><Text style={{fontSize:18,color:'#555'}}>✕</Text></TouchableOpacity>
             </View>
+            <View style={{flexDirection:'row',gap:8,marginBottom:14}}>
+              <TouchableOpacity
+                accessibilityRole="tab"
+                accessibilityState={{ selected: editingDatePart === 'start' }}
+                style={{flex:1,padding:11,borderRadius:10,backgroundColor:editingDatePart === 'start' ? '#4ECDC4' : '#1A1A1A',alignItems:'center'}}
+                onPress={()=>setEditingDatePart('start')}
+              ><Text style={{color:editingDatePart === 'start' ? '#0D0D0D' : '#CCC'}}>{t('trip_departure')}</Text></TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="tab"
+                accessibilityState={{ selected: editingDatePart === 'end' }}
+                style={{flex:1,padding:11,borderRadius:10,backgroundColor:editingDatePart === 'end' ? '#4ECDC4' : '#1A1A1A',alignItems:'center'}}
+                onPress={()=>{setEnableEditEndDate(true);setEditingDatePart('end');}}
+              ><Text style={{color:editingDatePart === 'end' ? '#0D0D0D' : '#CCC'}}>{t('trip_return_date')}</Text></TouchableOpacity>
+            </View>
+            {enableEditEndDate && (
+              <TouchableOpacity style={{alignSelf:'flex-end',marginBottom:8}} onPress={()=>{setEnableEditEndDate(false);setEditingDatePart('start');}}>
+                <Text style={{color:'#D4AF37',fontSize:12}}>{t('trip_remove_return_date')}</Text>
+              </TouchableOpacity>
+            )}
             <View style={{backgroundColor:'#1A1A1A',borderRadius:14,overflow:'hidden',marginBottom:20}}>
               <DateTimePicker
-                value={editDateObj}
+                value={editingDatePart === 'end' ? editEndDateObj : editDateObj}
                 mode="date"
                 display="spinner"
+                minimumDate={editingDatePart === 'end' ? editDateObj : undefined}
                 maximumDate={new Date(2035,11,31)}
-                onChange={(_,date)=>{ if(date) setEditDateObj(date); }}
-                locale="zh-CN"
+                onChange={(_,date)=>{ if(date) {
+                  if (editingDatePart === 'end') setEditEndDateObj(date);
+                  else { setEditDateObj(date); if (editEndDateObj < date) setEditEndDateObj(date); }
+                } }}
+                locale={i18n.language?.startsWith('zh') ? 'zh-CN' : i18n.language}
                 style={{height:160}}
                 textColor="#F0EDE8"
               />
@@ -778,13 +832,7 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
               <TouchableOpacity style={{flex:1,padding:16,borderRadius:14,backgroundColor:'#1A1A1A',alignItems:'center'}} onPress={()=>setShowEditDate(false)}>
                 <Text style={{color:'#555',fontSize:15}}>{t('cancel')}</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={{flex:1,padding:16,borderRadius:14,backgroundColor:'#4ECDC4',alignItems:'center'}}
-                onPress={()=>{
-                  const d = editDateObj;
-                  const pd = `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
-                  setTrips(prev=>prev.map(t=>t.id===tripId?{...t,plannedDate:pd}:t));
-                  setShowEditDate(false);
-                }}>
+              <TouchableOpacity style={{flex:1,padding:16,borderRadius:14,backgroundColor:'#4ECDC4',alignItems:'center'}} onPress={saveTripDates}>
                 <Text style={{color:'#0D0D0D',fontSize:15,fontWeight:'700'}}>{t('save')}</Text>
               </TouchableOpacity>
             </View>

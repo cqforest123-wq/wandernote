@@ -520,7 +520,7 @@ test('AI trip picker keeps the translation function unshadowed in trip rows', ()
 test('local search finds trips and dated journal notes without a backend', async () => {
   const { searchLocalTravelData } = await loadModule('lib/localSearch.js');
   const trips = [
-    { id: 1, city: 'Kyoto', country: 'Japan', date: '2026.04', days: [
+    { id: 1, city: 'Kyoto', country: 'Japan', date: '2026.04', plannedEndDate: '2026.04.15', days: [
       { date: '2026.04.10', memos: [{ id: 2, text: 'Quiet walk through the bamboo grove', tag: '景色' }] },
     ] },
     { id: 3, city: 'Taipei', country: 'Taiwan', days: [] },
@@ -531,7 +531,23 @@ test('local search finds trips and dated journal notes without a backend', async
   assert.equal(noteResults.notes[0].memo.id, 2);
   assert.deepEqual(plain(searchLocalTravelData(trips, 'japan').trips.map(trip => trip.id)), [1]);
   assert.deepEqual(plain(searchLocalTravelData(trips, '2026.04.10').trips.map(trip => trip.id)), [1]);
+  assert.deepEqual(plain(searchLocalTravelData(trips, '2026.04.15').trips.map(trip => trip.id)), [1]);
   assert.deepEqual(plain(searchLocalTravelData(trips, '').trips.map(trip => trip.id)), [1, 3]);
+});
+
+test('trip date ranges validate real calendar dates and count inclusive days', async () => {
+  const { formatTripDate, parseTripDate, isTripDateRangeValid, getTripDurationDays } = await loadModule('lib/tripDates.js');
+  assert.equal(formatTripDate(new Date(2028, 1, 29)), '2028.02.29');
+  assert.equal(parseTripDate('2028.02.29').getDate(), 29);
+  assert.equal(parseTripDate('2027.02.29'), null);
+  assert.equal(isTripDateRangeValid(null, null), true);
+  assert.equal(isTripDateRangeValid('2027.02.29', null), false);
+  assert.equal(isTripDateRangeValid('2026.12.31', '2027.01.02'), true);
+  assert.equal(isTripDateRangeValid('2026.12.31', '2026.12.30'), false);
+  assert.equal(getTripDurationDays('2026.12.31', '2027.01.02'), 3);
+  assert.equal(getTripDurationDays('2026.12.31', null), null);
+  const { createTrip } = await loadModule('lib/models.js');
+  assert.equal(createTrip({ city: 'Kyoto' }).plannedEndDate, null);
 });
 
 test('day memo filters include all tags and normalize legacy Chinese tags', async () => {
@@ -647,7 +663,7 @@ test('on-this-day chooses the newest past dated memory and ignores empty or futu
 test('trip book HTML orders days, embeds supplied images, and escapes user text', async () => {
   const { buildTripBookHtml } = await loadModule('lib/tripBookHtml.js');
   const html = buildTripBookHtml({
-    trip: { city: 'Kyoto <script>', country: 'Japan & Korea', emoji: '🌸' },
+    trip: { city: 'Kyoto <script>', country: 'Japan & Korea', emoji: '🌸', plannedDate: '2026.04.08', plannedEndDate: '2026.04.12' },
     days: [
       { date: '2026.04.10', memos: [{ text: 'Tea & gardens' }], bookPhotos: [{ base64: 'YWJj' }], videos: [{}] },
       { date: '2026.04.09', memos: [{ text: '<img src=x onerror=alert(1)>' }], bookPhotos: [{ base64: 'bad data' }] },
@@ -659,6 +675,7 @@ test('trip book HTML orders days, embeds supplied images, and escapes user text'
     },
   });
   assert.ok(html.indexOf('2026.04.09') < html.indexOf('2026.04.10'));
+  assert.match(html, /2026\.04\.08 — 2026\.04\.12/);
   assert.match(html, /data:image\/jpeg;base64,YWJj/);
   assert.doesNotMatch(html, /<script>|<img src=x/);
   assert.match(html, /&lt;script&gt;/);
@@ -882,14 +899,14 @@ test('trip share starts with a local recap, includes every dated note in order, 
   const { buildTripShareText } = await loadModule('lib/tripShareText.js');
   const message = buildTripShareText({
     trip: {
-      emoji: '🌸', city: 'Kyoto', country: 'Japan', date: '2026.04.10',
+      emoji: '🌸', city: 'Kyoto', country: 'Japan', date: '2026.04.10', plannedEndDate: '2026.04.12',
       days: [
         { date: '2026.04.11', memos: [{ text: 'Temple at dusk', tag: 'scenery' }], photos: [] },
         { date: '2026.04.10', memos: [{ text: 'Noodle shop', tag: '美食' }], photos: [{ uri: 'file:///private/photo.jpg' }] },
       ],
     },
     labels: {
-      tripDate: date => `Trip date: ${date}`,
+      tripDate: (date, endDate) => endDate ? `Trip date: ${date} – ${endDate}` : `Trip date: ${date}`,
       summary: counts => `Summary: ${counts.days} days · ${counts.notes} notes · ${counts.photos} photos · ${counts.videos} videos`,
       dayHeading: (number, date) => `Day ${number} · ${date}`,
       photoCount: count => `${count} photos`,
@@ -897,6 +914,7 @@ test('trip share starts with a local recap, includes every dated note in order, 
     },
   });
   assert.match(message, /Summary: 2 days · 2 notes · 1 photos · 0 videos/);
+  assert.match(message, /Trip date: 2026\.04\.10 – 2026\.04\.12/);
   assert.ok(message.indexOf('Day 1 · 2026.04.10') < message.indexOf('Day 2 · 2026.04.11'));
   assert.match(message, /Food: Noodle shop/);
   assert.match(message, /Scenery: Temple at dusk/);
@@ -1005,7 +1023,7 @@ test('every locale has unique keys, local notices, and no online-AI promises in 
       assert.ok(dictionary.get(key)?.length > 0, `${locale}: ${key}`);
     }
     assert.ok(dictionary.get('trip_share_summary')?.length > 0, `${locale}: trip_share_summary`);
-    for (const key of ['trip_share_highlights_desc', 'trip_share_no_favorites']) {
+    for (const key of ['trip_share_highlights_desc', 'trip_share_no_favorites', 'trip_dates_title', 'trip_return_date', 'trip_remove_return_date', 'trip_return_must_follow_departure', 'trip_date_range', 'trip_duration_label']) {
       assert.ok(dictionary.get(key)?.length > 0, `${locale}: ${key}`);
     }
     for (const key of translations) {

@@ -14,6 +14,7 @@ import { searchPlaces } from '../lib/placeSearch';
 import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, Modal, KeyboardAvoidingView, Platform, Alert, useWindowDimensions } from 'react-native';
 import { getContentWidth, getResponsiveLayout } from '../lib/responsiveLayout';
 import { findOnThisDayMemory } from '../lib/onThisDay';
+import { formatTripDate, isTripDateRangeValid, parseTripDate } from '../lib/tripDates';
 
 const CONTINENTS = [
   { name:'🌏 亚洲', countries:[
@@ -205,7 +206,7 @@ const EMOJIS = [
 ];
 
 
-function CountdownCard({ trips, daysLabel }) {
+function CountdownCard({ trips, daysLabel, t }) {
   const today = new Date();
   today.setHours(0,0,0,0);
 
@@ -213,11 +214,10 @@ function CountdownCard({ trips, daysLabel }) {
   const upcoming = trips
     .filter(t => t.plannedDate)
     .map(t => {
-      const parts = t.plannedDate.split('.');
-      const d = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
+      const d = parseTripDate(t.plannedDate);
       return { ...t, dateObj: d };
     })
-    .filter(t => t.dateObj >= today)
+    .filter(t => t.dateObj && t.dateObj >= today)
     .sort((a,b) => a.dateObj - b.dateObj)[0];
 
   if (!upcoming) return null;
@@ -233,7 +233,9 @@ function CountdownCard({ trips, daysLabel }) {
       <View style={cd.right}>
         <Text style={cd.emoji}>{upcoming.emoji}</Text>
         <Text style={cd.city}>{upcoming.city}</Text>
-        <Text style={cd.date}>{upcoming.plannedDate}</Text>
+        <Text style={cd.date} numberOfLines={1}>{upcoming.plannedEndDate && isTripDateRangeValid(upcoming.plannedDate, upcoming.plannedEndDate)
+          ? t('trip_date_range', { start: upcoming.plannedDate, end: upcoming.plannedEndDate })
+          : upcoming.plannedDate}</Text>
       </View>
       <View style={cd.glow}/>
     </View>
@@ -275,6 +277,8 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
   const [placeSearchFinished, setPlaceSearchFinished] = useState(false);
   const [plannedDate, setPlannedDate] = useState('');
   const [plannedDateObj, setPlannedDateObj] = useState(new Date(Date.now() + 7*24*60*60*1000));
+  const [plannedEndDateObj, setPlannedEndDateObj] = useState(new Date(Date.now() + 10*24*60*60*1000));
+  const [enableReturnDate, setEnableReturnDate] = useState(false);
   const [enableCountdown, setEnableCountdown] = useState(false);
   const [forecast, setForecast] = useState(null);
   const [forecastLoading, setForecastLoading] = useState(false);
@@ -372,6 +376,8 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
     setSearch('');
     setPlannedDate('');
     setPlannedDateObj(new Date(Date.now() + 7*24*60*60*1000));
+    setPlannedEndDateObj(new Date(Date.now() + 10*24*60*60*1000));
+    setEnableReturnDate(false);
     setEnableCountdown(false);
     setForecast(null);
   };
@@ -380,10 +386,12 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
     const emoji = selectedEmoji || '🌍';
     const cityName = customCity.trim() || selectedCities.join(' · ');
     if (!cityName) return;
-    const plannedDateValue = enableCountdown ? (() => {
-      const d = plannedDateObj;
-      return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
-    })() : null;
+    const plannedDateValue = enableCountdown ? formatTripDate(plannedDateObj) : null;
+    const plannedEndDateValue = enableCountdown && enableReturnDate ? formatTripDate(plannedEndDateObj) : null;
+    if (!isTripDateRangeValid(plannedDateValue, plannedEndDateValue)) {
+      Alert.alert(t('trip_dates_title'), t('trip_return_must_follow_departure'));
+      return;
+    }
     const initialCoords = selectedPlace?.coords || getFallbackCityCoords(cityName, selectedCountry?.name || '');
     const countryName = selectedPlace?.country || selectedCountry?.name || '';
 
@@ -392,6 +400,7 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
       country: countryName,
       emoji,
       plannedDate: plannedDateValue,
+      plannedEndDate: plannedEndDateValue,
       coords: initialCoords,
     });
     setTrips(prev => [newTrip, ...prev]);
@@ -476,7 +485,7 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
           </TouchableOpacity>
         </View>
 
-        <CountdownCard trips={trips} daysLabel={t('countdown_days')} />
+        <CountdownCard trips={trips} daysLabel={t('countdown_days')} t={t} />
         {onThisDayMemory && (
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('home_on_this_day_open', { city: onThisDayMemory.city, date: onThisDayMemory.date })} onPress={() => navigation.navigate('DayDetail', { tripId: onThisDayMemory.tripId, dayDate: onThisDayMemory.date })} style={s.memoryCard}>
               <View style={s.memoryTop}>
@@ -571,7 +580,9 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
               <Text style={s.cityName} numberOfLines={1} ellipsizeMode='tail'>{trip.city}</Text>
               <Text style={s.countryName} numberOfLines={responsive.isExpanded ? 2 : 1}>{trip.country} · {trip.days.length} {t('unit_days', { count: trip.days.length })} · {tripMemoCount} {t('unit_memos', { count: tripMemoCount })}</Text>
             </View>
-            <Text style={s.cardDate}>{trip.plannedDate || trip.date}</Text>
+            <Text style={s.cardDate} numberOfLines={1}>{trip.plannedDate && trip.plannedEndDate && isTripDateRangeValid(trip.plannedDate, trip.plannedEndDate)
+              ? t('trip_date_range', { start: trip.plannedDate, end: trip.plannedEndDate })
+              : trip.plannedDate || trip.date}</Text>
           </TouchableOpacity>
           );
         })}
@@ -760,12 +771,40 @@ export default function HomeScreen({ navigation, trips, setTrips }) {
                   mode="date"
                   display="spinner"
                   maximumDate={new Date(2035,11,31)}
-                  onChange={(_,date)=>{ if(date) setPlannedDateObj(date); }}
+                  onChange={(_,date)=>{ if(date) { setPlannedDateObj(date); if (plannedEndDateObj < date) setPlannedEndDateObj(date); } }}
                   locale={isZh ? 'zh-CN' : 'en-US'}
                   style={{height:130}}
                   textColor="#F0EDE8"
                 />
               </View>}
+              {enableCountdown && (
+                <>
+                  <TouchableOpacity
+                    accessibilityRole="switch"
+                    accessibilityState={{ checked: enableReturnDate }}
+                    onPress={() => setEnableReturnDate(value => !value)}
+                    style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', paddingVertical:10, marginBottom:8 }}
+                  >
+                    <Text style={{fontSize:14,color:'#F0EDE8'}}>{t('trip_return_date')}</Text>
+                    <Text style={{fontSize:13,color:enableReturnDate?'#4ECDC4':'#D4AF37'}}>{enableReturnDate?t('new_trip_enabled'):t('new_trip_enable')}</Text>
+                  </TouchableOpacity>
+                  {enableReturnDate && (
+                    <View style={{backgroundColor:'#1A1A1A',borderRadius:14,marginBottom:16,overflow:'hidden',borderWidth:1,borderColor:'#2A2A2A'}}>
+                      <DateTimePicker
+                        value={plannedEndDateObj < plannedDateObj ? plannedDateObj : plannedEndDateObj}
+                        mode="date"
+                        display="spinner"
+                        minimumDate={plannedDateObj}
+                        maximumDate={new Date(2035,11,31)}
+                        onChange={(_,date)=>{ if(date) setPlannedEndDateObj(date); }}
+                        locale={isZh ? 'zh-CN' : 'en-US'}
+                        style={{height:130}}
+                        textColor="#F0EDE8"
+                      />
+                    </View>
+                  )}
+                </>
+              )}
               <Text style={s.inputLabel}>
                 {t('new_trip_select_icon')} <Text style={{color:'#444',fontSize:10}}>{t('new_trip_icon_optional')}</Text>
               </Text>
