@@ -311,6 +311,7 @@ export default {
   trip_return_must_follow_departure: 'The return date must be on or after the departure date.',
   trip_date_range: '{{start}} – {{end}}',
   trip_duration_label: '{{days}}-day duration',
+  trip_day_of_total: 'of {{total}} days',
   trip_distance_to_destination: 'Distance to destination',
   trip_packing_list: 'Pre-trip Packing List',
   trip_packing_subtitle: 'View or create this trip’s packing list',

@@ -309,6 +309,7 @@ export default {
   trip_return_must_follow_departure: '返程日期不能早于出发日期。',
   trip_date_range: '{{start}} 至 {{end}}',
   trip_duration_label: '{{days}}天',
+  trip_day_of_total: '共{{total}}天',
   trip_distance_to_destination: '距离目的地',
   trip_packing_list: '行前打包清单',
   trip_packing_subtitle: '查看或创建该旅程的打包清单',

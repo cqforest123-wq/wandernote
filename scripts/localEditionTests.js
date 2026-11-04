@@ -536,7 +536,7 @@ test('local search finds trips and dated journal notes without a backend', async
 });
 
 test('trip date ranges validate real calendar dates and count inclusive days', async () => {
-  const { formatTripDate, parseTripDate, isTripDateRangeValid, getTripDurationDays } = await loadModule('lib/tripDates.js');
+  const { formatTripDate, parseTripDate, isTripDateRangeValid, getTripDurationDays, getTripDayNumber } = await loadModule('lib/tripDates.js');
   assert.equal(formatTripDate(new Date(2028, 1, 29)), '2028.02.29');
   assert.equal(parseTripDate('2028.02.29').getDate(), 29);
   assert.equal(parseTripDate('2027.02.29'), null);
@@ -546,6 +546,10 @@ test('trip date ranges validate real calendar dates and count inclusive days', a
   assert.equal(isTripDateRangeValid('2026.12.31', '2026.12.30'), false);
   assert.equal(getTripDurationDays('2026.12.31', '2027.01.02'), 3);
   assert.equal(getTripDurationDays('2026.12.31', null), null);
+  assert.equal(getTripDayNumber('2026.04.10', '2026.04.15', '2026.04.13'), 4);
+  assert.equal(getTripDayNumber('2026.04.10', '2026.04.15', '2026.04.09'), null);
+  assert.equal(getTripDayNumber('2026.04.10', '2026.04.15', '2026.04.16'), null);
+  assert.equal(getTripDayNumber('2026.04.10', null, '2026.04.11'), 2);
   const { createTrip } = await loadModule('lib/models.js');
   assert.equal(createTrip({ city: 'Kyoto' }).plannedEndDate, null);
 });
@@ -1023,7 +1027,7 @@ test('every locale has unique keys, local notices, and no online-AI promises in 
       assert.ok(dictionary.get(key)?.length > 0, `${locale}: ${key}`);
     }
     assert.ok(dictionary.get('trip_share_summary')?.length > 0, `${locale}: trip_share_summary`);
-    for (const key of ['trip_share_highlights_desc', 'trip_share_no_favorites', 'trip_dates_title', 'trip_return_date', 'trip_remove_return_date', 'trip_return_must_follow_departure', 'trip_date_range', 'trip_duration_label']) {
+    for (const key of ['trip_share_highlights_desc', 'trip_share_no_favorites', 'trip_dates_title', 'trip_return_date', 'trip_remove_return_date', 'trip_return_must_follow_departure', 'trip_date_range', 'trip_duration_label', 'trip_day_of_total']) {
       assert.ok(dictionary.get(key)?.length > 0, `${locale}: ${key}`);
     }
     for (const key of translations) {

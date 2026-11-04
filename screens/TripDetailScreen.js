@@ -15,7 +15,7 @@ import { buildTripPhotoGalleryItems } from '../lib/tripPhotoGallery';
 import { groupPhotoAssetsByDate } from '../lib/photoImportGrouping';
 import { deleteLocalMedia, storeLocalMedia } from '../lib/localMedia';
 import { buildTripBookHtml } from '../lib/tripBookHtml';
-import { formatTripDate, getTripDurationDays, isTripDateRangeValid, parseTripDate } from '../lib/tripDates';
+import { formatTripDate, getTripDayNumber, getTripDurationDays, isTripDateRangeValid, parseTripDate } from '../lib/tripDates';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 const WEEKDAY_KEYS = ['weekday_sun','weekday_mon','weekday_tue','weekday_wed','weekday_thu','weekday_fri','weekday_sat'];
@@ -562,6 +562,8 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
               ? <Text style={s.timelineEmpty}>{t('trip_timeline_empty')}</Text>
               : timelineDays.map(day=>{
               const chronologicalIndex = [...trip.days].sort((a,b)=>a.date.localeCompare(b.date)).findIndex(item=>item.date===day.date);
+              const tripDayNumber = getTripDayNumber(trip.plannedDate, plannedEndDate, day.date);
+              const displayDayNumber = tripDayNumber || chronologicalIndex + 1;
               const photos = day.photos||[];
               const videos = Array.isArray(day.videos) ? day.videos : [];
               const memos = Array.isArray(day.memos) ? day.memos : [];
@@ -571,8 +573,10 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
                   onLongPress={()=>deleteDay(day.date)}>
                   <View style={s.dayLeft}>
                     <Text style={s.dayNumLabel}>DAY</Text>
-                    <Text style={s.dayNumBig}>{chronologicalIndex+1}</Text>
-                    <Text style={s.dayWeekText}>{day.weekDay}</Text>
+                    <Text style={s.dayNumBig}>{displayDayNumber}</Text>
+                    <Text style={s.dayWeekText}>{tripDayNumber && plannedTripDuration
+                      ? `${day.weekDay} · ${t('trip_day_of_total', { total: plannedTripDuration })}`
+                      : day.weekDay}</Text>
                   </View>
                   <View style={s.dayRight}>
                     <Text style={s.dayDateText}>{day.date}</Text>
