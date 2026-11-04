@@ -878,7 +878,7 @@ test('day navigation sorts dates and returns adjacent records without mutating i
   assert.deepEqual(days.map(day => day.date), ['2026.04.12', '2026.04.10', '2026.04.11']);
 });
 
-test('trip share includes every day and note in date order without leaking local media paths', async () => {
+test('trip share starts with a local recap, includes every dated note in order, and hides media paths', async () => {
   const { buildTripShareText } = await loadModule('lib/tripShareText.js');
   const message = buildTripShareText({
     trip: {
@@ -890,11 +890,13 @@ test('trip share includes every day and note in date order without leaking local
     },
     labels: {
       tripDate: date => `Trip date: ${date}`,
+      summary: counts => `Summary: ${counts.days} days · ${counts.notes} notes · ${counts.photos} photos · ${counts.videos} videos`,
       dayHeading: (number, date) => `Day ${number} · ${date}`,
       photoCount: count => `${count} photos`,
       source: 'From WanderNote', note: 'Note', tags: { food: 'Food', scenery: 'Scenery' },
     },
   });
+  assert.match(message, /Summary: 2 days · 2 notes · 1 photos · 0 videos/);
   assert.ok(message.indexOf('Day 1 · 2026.04.10') < message.indexOf('Day 2 · 2026.04.11'));
   assert.match(message, /Food: Noodle shop/);
   assert.match(message, /Scenery: Temple at dusk/);
@@ -977,6 +979,7 @@ test('every locale has unique keys, local notices, and no online-AI promises in 
     for (const key of ['local_storage_title', 'local_storage_notice', 'local_save_failed_desc', 'local_load_failed', 'local_media_failed', 'home_on_this_day', 'home_on_this_day_years', 'home_on_this_day_photos', 'home_on_this_day_open', 'trip_photo_album', 'trip_album_count', 'trip_album_photo_count', 'trip_album_day_caption', 'trip_photo_import', 'trip_photo_import_desc', 'trip_photo_import_review', 'trip_photo_import_undated', 'trip_photo_import_undated_date', 'trip_photo_import_note', 'trip_photo_import_confirm', 'trip_photo_import_done', 'trip_photo_import_count', 'trip_photo_importing', 'trip_photo_import_failed', 'trip_book_export', 'trip_book_export_desc', 'trip_book_export_title', 'trip_book_exporting', 'trip_book_export_failed', 'trip_book_no_content', 'trip_book_title', 'trip_book_day', 'trip_book_notes', 'trip_book_photos', 'trip_book_videos', 'trip_book_footer', 'trip_timeline_videos', 'trip_timeline_favorites', 'trip_timeline_video_count', 'expense_export', 'expense_export_title', 'expense_export_trip', 'expense_export_failed', 'expense_by_day', 'expense_day_records', 'profile_local_archive', 'profile_archive_title', 'profile_archive_description', 'profile_archive_export', 'profile_archive_import', 'profile_archive_preview', 'profile_archive_replace_warning', 'profile_archive_confirm', 'profile_archive_done_title', 'profile_archive_done_message', 'profile_archive_failed', 'profile_archive_invalid', 'profile_archive_too_large', 'profile_archive_media_too_large', 'profile_archive_media_unavailable', 'report_screen_title', 'report_hero_title', 'report_hero_summary', 'report_empty', 'report_stat_trips', 'report_stat_countries', 'report_stat_days', 'report_stat_notes', 'report_stat_photos', 'report_stat_videos', 'report_destinations', 'report_trips', 'report_trip_meta_days', 'report_trip_meta_notes', 'report_months', 'report_busiest_month', 'report_tag_analysis', 'report_tag_count', 'report_quote_empty', 'report_quote_few', 'report_quote_some', 'report_quote_many', 'report_year_footer', 'memo_share_list', 'memo_share_progress', 'memo_share_later']) {
       assert.ok(dictionary.get(key)?.length > 0, `${locale}: ${key}`);
     }
+    assert.ok(dictionary.get('trip_share_summary')?.length > 0, `${locale}: trip_share_summary`);
     for (const key of translations) {
       if (/^ai_|^memo_ai_|^onboarding_[34]_/.test(key)) {
         assert.doesNotMatch(dictionary.get(key) || '', /\bAI\b|人工智能|人工智慧|인공지능|ปัญญาประดิษฐ์/i, `${locale}: ${key}`);

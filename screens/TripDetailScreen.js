@@ -249,6 +249,7 @@ export default function TripDetailScreen({ route, navigation, trips, setTrips })
       trip,
       labels: {
         tripDate: date => t('trip_share_date', { date }),
+        summary: counts => t('trip_share_summary', counts),
         dayHeading: (number, date) => t('day_share_heading', { day: number, date }),
         photoCount: count => t('day_share_photo_count', { number: count }),
         source: t('trip_share_from'),

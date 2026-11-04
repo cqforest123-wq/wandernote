@@ -340,6 +340,7 @@ export default {
   trip_share_from: '来自 WanderNote 旅行笔记',
   trip_share_title: '旅行回忆',
   trip_share_date: '旅程日期：{{date}}',
+  trip_share_summary: '{{days}}天有记录 · {{notes}}条笔记 · {{photos}}张照片 · {{videos}}段视频',
   trip_jump_today: '今天',
   trip_timeline_search: '搜索本次旅程',
   trip_timeline_all: '全部',
