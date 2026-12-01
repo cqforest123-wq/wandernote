@@ -156,11 +156,10 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 - 已实现（本地，不上传）：PDF（`expo-print` 渲染同款 HTML）、
   SVG（地图区矢量）、HTML（整图版式，可在浏览器打开/截图）。5 套风格下
   导出与预览用同一套风格配置。
-- **PNG 高清导出未实现**：现有依赖里没有能把照片 + 线稿 + 文字合成 PNG
-  的工具。`expo-image-manipulator` 只能单图变换，`react-native-svg`
-  不能转栅格图。需要 `react-native-view-shot` 或
-  `@shopify/react-native-skia`（原生依赖，需 `pod install` + 重编
-  Development Build，不能走 Expo Go / OTA）。这一步故意没装，等用户定。
+- **PNG 高清导出已实现（v4，见下）**：用 `react-native-view-shot`
+  4.0.3 抓预览区，3 倍分辨率。之前“未实现”是因为现有依赖里没有能把
+  照片 + 线稿 + 文字合成 PNG 的工具（`expo-image-manipulator` 只能单图
+  变换，`react-native-svg` 不能转栅格图）。
 
 ## 入口与开关
 
@@ -237,3 +236,56 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
   ② 或走 EAS 云构建（Development Build），云端工具链版本可能不同；
   ③ 不要为修模拟器构建去降 Xcode 或改 fmt——超出本次试用范围。
 - PNG 导出本身只在 JS 层改动（captureRef 3x），等真机跑通一次即算验证完成。
+
+## 本轮进展（v5，2026-12-02）
+
+### 仓库与备份
+
+- 远程仓库已存在：`github.com/cqforest123-wq/wandernote`（origin，HTTPS），
+  不要另建新库——该仓库有完整历史和几十个分支，另建一个
+  `wandernote-map-photo` 会分裂历史。备份目标就是这个仓库的
+  `feature/map-photo-trial` 分支。
+- 本地提交 `1c5a77d`（44 文件，2338 行）：试用版全部代码 + Watch 图标修复
+  + `.gitignore` 加项（`supabase/.temp/`、`.env` 不进仓库）。审计过：
+  无密钥、无 `.env`、无证书、无 `node_modules`、`ios/build`、`Pods`。
+- 推送被 GitHub 认证挡住：Air 上 gh token 已失效（`gh auth status` 报
+  token invalid，`git push --dry-run` 报 `could not read Username`）。
+  用户在 Air 终端跑 `gh auth login -h github.com` 重新授权后，一条命令
+  即可推：`git push origin feature/map-photo-trial`。SSH 推也走不通
+  （`git@github.com` 报 Permission denied，没配 SSH key）。
+- 未提交的仍只有 `.vscode/settings.json`、`project.pbxproj`（经核对只是
+  Xcode 重新排序 Watch 分组，无功能改动）、8 个 `supabase/.temp` 删除——
+  故意没动、没提交。
+
+### 验证堵点（重大进展：Release 构建走通了）
+
+- Release 模拟器构建 **BUILD SUCCEEDED**（`xcodebuild -configuration Release`，
+  iPhone 17，iOS 26.5）。Debug 的 VTT 链接失败在 Release 下不出现——
+  绕过去了，以后验证走 Release，不再死磕 Debug。
+- Release 包已装到模拟器 iPhone 17 上启动，进程正常，35 秒控制台无崩溃、
+  无 JS 报错，启动后仍在运行。Info.plist 两条 background-mode 警告是原有
+  的，与地图照片无关。
+- 仍未在 App 内点开验证：没有 Simulator.app，`simctl` 无法点按导航到
+  地图照片页；PNG 导出与 5 套风格的屏内效果，等真机 Development Build
+  或用户回家点开确认。
+- `tsc --noEmit` 零报错，`npx expo export --platform ios` 通过。
+
+### 编辑器打磨（v5）
+
+- 导出默认高清 PNG：PNG 按钮排第一并标成主按钮（蓝色），标题改为
+  “导出（默认高清 PNG，本地，不上传）”。
+- 照片按比例裁剪：新增“按 3:4 / 4:3 / 1:1 裁剪照片（居中）”，用
+  ImageManipulator 真裁，不只是预览 cover 遮罩。
+- 红点微调：↑↓←→ 四个按钮，每次约 50 米，拖动太粗时用。
+- 取数失败自动切预设：OSM + Overpass 都失败时，若有内置预设覆盖该点，
+  自动换地图（红点和文字不动），并告诉用户换到了哪个预设；没有覆盖的
+  预设时才保留旧地图 + 提示。
+- 采集待办一键同步：编辑器里能看到待办列表（只在手机本地），“导出待办
+  JSON”写到 App 本地 `wandernote-map-photo/map-requests-export.json`；
+  电脑端 `scripts/build-requested-regions.py` 读这个文件，按坐标找
+  Geofabrik 分包（先 HEAD 校验 URL 存在）、下包、osmium 切块、写
+  `lib/mapPhoto/data/<id>.js`，并把要粘进 `presets.js` 的条目写到
+  `scripts/presets-to-add.md`。`--dry-run` 可先看不下。
+  `extract_region.py` / `build_region.py` 已拷进仓库 `scripts/`，仓库自包含。
+- 脚本 dry-run 实测：巴黎测试请求正确映射到
+  `europe/france/ile-de-france-latest.osm.pbf`。

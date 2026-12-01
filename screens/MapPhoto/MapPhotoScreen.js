@@ -23,8 +23,8 @@ import { filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPol
 import { gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
 import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
 import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../lib/mapPhoto/styles';
-import { fetchMapDataForCenter, requestRegion } from '../../lib/mapPhoto/downloader';
-import { cacheStats, clearCache, getCachedMapData, saveMapData } from '../../lib/mapPhoto/cache';
+import { fetchMapDataForCenter, listPendingRequests, requestRegion } from '../../lib/mapPhoto/downloader';
+import { cacheStats, clearCache, clearPendingRequests, getCachedMapData, saveMapData } from '../../lib/mapPhoto/cache';
 import { pointInBbox } from '../../lib/mapPhoto/osm';
 
 const RATIOS = [
@@ -61,6 +61,9 @@ export default function MapPhotoScreen({ navigation }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
   const [cacheInfo, setCacheInfo] = useState(null);
+  const [photoSize, setPhotoSize] = useState(null);
+  const [pendingRequests, setPendingRequests] = useState([]);
+  const [requestsStatus, setRequestsStatus] = useState('');
   const style = getStyle(styleId);
   const presetGroups = useMemo(() => {
     const groups = {};
@@ -90,6 +93,14 @@ export default function MapPhotoScreen({ navigation }) {
   const scalePx = bbox ? scaleBarWidthPx(scale.km, bbox, preset.center.lat, layoutW) : 100;
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
 
+  const refreshPendingRequests = async () => {
+    try {
+      setPendingRequests(await listPendingRequests());
+    } catch (e) {
+      // Pending list is informational only.
+    }
+  };
+
   useEffect(() => {
     let alive = true;
     cacheStats()
@@ -97,6 +108,7 @@ export default function MapPhotoScreen({ navigation }) {
         if (alive) setCacheInfo(st);
       })
       .catch(() => {});
+    refreshPendingRequests();
     return () => {
       alive = false;
     };
@@ -126,6 +138,7 @@ export default function MapPhotoScreen({ navigation }) {
     try {
       const r = await requestRegion(pin, locationName);
       setDownloadStatus(r.added ? `已记录采集申请：${locationName}（${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}），下次在电脑上同步时补上。待办共 ${r.total} 个。` : '这个地方已经在采集待办里了。');
+      refreshPendingRequests();
     } catch (e) {
       setDownloadStatus(`记录申请失败：${e?.message || e}`);
     }
@@ -182,6 +195,20 @@ export default function MapPhotoScreen({ navigation }) {
       return true;
     } catch (e) {
       const msg = e?.message || String(e);
+      // Auto-fallback: if a bundled preset covers this spot, switch the
+      // map (not the pin or the text) to it instead of leaving the user
+      // with a stale map. Dense downtowns are exactly where the phone
+      // download fails and the presets exist.
+      const fallback = MAP_PHOTO_PRESETS.find(
+        (p) => p.data?.properties?.bbox && pointInBbox(coords.lng, coords.lat, p.data.properties.bbox),
+      );
+      if (fallback && fallback.id !== presetId) {
+        setPresetId(fallback.id);
+        setMapData(fallback.data);
+        setMapSource('preset');
+        setDownloadStatus(`下载失败：${msg}。已自动切换到最近的离线预设（${fallback.cityCn}·${fallback.short}），红点和文字没动，不用等下载。`);
+        return false;
+      }
       setDownloadStatus(`下载失败：${msg}（仍显示原来的地图）`);
       Alert.alert('地图下载失败', `${msg}\n\n已保留原来的地图，换个位置或检查网络后重试。`);
       return false;
@@ -198,11 +225,75 @@ export default function MapPhotoScreen({ navigation }) {
     }
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
     if (res.canceled || !res.assets?.[0]?.uri) return;
+    setPhotoSize({ w: res.assets[0].width || 0, h: res.assets[0].height || 0 });
     try {
       const stored = await storeLocalMedia(res.assets[0].uri);
       setPhotoUri(stored);
     } catch (e) {
       setPhotoUri(res.assets[0].uri);
+    }
+  };
+
+  // Crop the picked photo to the current ratio (centred). The preview
+  // already shows it with resizeMode="cover", so this makes the stored
+  // photo match what the user sees instead of only faking it on screen.
+  const cropPhotoToRatio = async () => {
+    if (!photoUri || !photoSize?.w || !photoSize?.h) {
+      Alert.alert('先选照片', '选一张照片后才能按比例裁剪。');
+      return;
+    }
+    const target = ratio.w / ratio.h;
+    const src = photoSize.w / photoSize.h;
+    let crop;
+    if (src > target) {
+      const w = Math.round(photoSize.h * target);
+      crop = { originX: Math.round((photoSize.w - w) / 2), originY: 0, width: w, height: photoSize.h };
+    } else {
+      const h = Math.round(photoSize.w / target);
+      crop = { originX: 0, originY: Math.round((photoSize.h - h) / 2), width: photoSize.w, height: h };
+    }
+    try {
+      const r = await ImageManipulator.manipulateAsync(photoUri, [{ crop }], { compress: 0.9, format: ImageManipulator.SaveFormat.JPEG });
+      setPhotoUri(await storeLocalMedia(r.uri));
+      setPhotoSize({ w: crop.width, h: crop.height });
+      setExportStatus(`照片已按 ${ratioId} 居中裁剪。`);
+    } catch (e) {
+      Alert.alert('裁剪失败', `${e?.message || e}`);
+    }
+  };
+
+  // Fine pin nudges: ~50 m per tap, for when dragging is too coarse.
+  const movePinBy = (dLat, dLng) => {
+    setPin((p) => ({ lat: p.lat + dLat, lng: p.lng + dLng }));
+  };
+
+  // Export the pending region requests as one JSON file in the app's
+  // export folder, so the build machine can pick it up with
+  // scripts/build-requested-regions.py. Nothing is uploaded.
+  const doExportRequests = async () => {
+    try {
+      const list = await listPendingRequests();
+      if (!list.length) {
+        setRequestsStatus('采集待办是空的，没有可导出的。');
+        return;
+      }
+      const dir = `${FileSystem.documentDirectory}wandernote-map-photo/`;
+      await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+      const uri = `${dir}map-requests-export.json`;
+      await FileSystem.writeAsStringAsync(uri, JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), requests: list }, null, 2));
+      setRequestsStatus(`待办已导出到 App 本地：${uri}（共 ${list.length} 个）。在电脑上跑 scripts/build-requested-regions.py 一键采集。`);
+    } catch (e) {
+      setRequestsStatus(`导出待办失败：${e?.message || e}`);
+    }
+  };
+
+  const doClearRequests = async () => {
+    try {
+      await clearPendingRequests();
+      setPendingRequests([]);
+      setRequestsStatus('采集待办已清空。');
+    } catch (e) {
+      setRequestsStatus(`清空待办失败：${e?.message || e}`);
     }
   };
 
@@ -458,6 +549,12 @@ export default function MapPhotoScreen({ navigation }) {
             </TouchableOpacity>
             <Text style={s.miniText}>{mapHeightPct}%</Text>
           </View>
+          <View style={s.row}>
+            <TouchableOpacity style={s.chip} onPress={cropPhotoToRatio}>
+              <Text style={s.chipText}>按 {ratioId} 裁剪照片（居中）</Text>
+            </TouchableOpacity>
+            <Text style={s.miniText}>只裁照片，不动地图</Text>
+          </View>
           <Text style={s.sectionTitle}>3 · 风格（同一份线稿，秒切）</Text>
           <View style={s.row}>
             {MAP_PHOTO_STYLES.map((st) => (
@@ -479,6 +576,14 @@ export default function MapPhotoScreen({ navigation }) {
           </View>
           <Text style={s.miniText}>红点现在：{pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}（国内系统编码已做 GCJ-02 → WGS-84 纠偏）</Text>
           <View style={s.row}>
+            <Text style={s.miniText}>微调红点：</Text>
+            <TouchableOpacity style={s.chip} onPress={() => movePinBy(0.0005, 0)}><Text style={s.chipText}>↑</Text></TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={() => movePinBy(-0.0005, 0)}><Text style={s.chipText}>↓</Text></TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={() => movePinBy(0, -0.0005)}><Text style={s.chipText}>←</Text></TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={() => movePinBy(0, 0.0005)}><Text style={s.chipText}>→</Text></TouchableOpacity>
+            <Text style={s.miniText}>每次约 50 米</Text>
+          </View>
+          <View style={s.row}>
             <TouchableOpacity style={s.btn} onPress={() => ensureMapForPin(pin, locationName, true)} disabled={downloading}>
               <Text style={s.btnText}>{downloading ? '下载中…' : '下载此地地图'}</Text>
             </TouchableOpacity>
@@ -498,7 +603,24 @@ export default function MapPhotoScreen({ navigation }) {
               <Text style={s.chipText}>清空缓存</Text>
             </TouchableOpacity>
           </View>
-          <Text style={s.miniText}>申请采集：这地方手机上取不到时，记到本地待办里，下次在电脑上同步时从 Geofabrik 采集补上，不发到任何服务器。</Text>
+          {pendingRequests.length ? (
+            <View>
+              <Text style={s.miniText}>采集待办（{pendingRequests.length} 个，只在手机本地，没发到服务器）：</Text>
+              {pendingRequests.map((r) => (
+                <Text key={r.id} style={s.miniText}>· {r.label || '未命名'}（{r.center.lat.toFixed(4)}, {r.center.lng.toFixed(4)}）</Text>
+              ))}
+            </View>
+          ) : null}
+          <View style={s.row}>
+            <TouchableOpacity style={s.chip} onPress={doExportRequests}>
+              <Text style={s.chipText}>导出待办 JSON</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={doClearRequests}>
+              <Text style={s.chipText}>清空待办</Text>
+            </TouchableOpacity>
+          </View>
+          {requestsStatus ? <Text style={s.status}>{requestsStatus}</Text> : null}
+          <Text style={s.miniText}>申请采集：这地方手机上取不到时，记到本地待办里，下次在电脑上同步时从 Geofabrik 采集补上，不发到任何服务器。导出的 JSON 在 App 本地 wandernote-map-photo/map-requests-export.json，电脑上跑 scripts/build-requested-regions.py 一键采集。</Text>
           <TouchableOpacity style={s.linkBtn} onPress={() => setShowSystemMap(!showSystemMap)}>
             <Text style={s.linkText}>{showSystemMap ? '收起系统地图' : '在系统地图（Apple MapKit）上确认位置 ›'}</Text>
           </TouchableOpacity>
@@ -520,9 +642,9 @@ export default function MapPhotoScreen({ navigation }) {
                 }} />
             </MapView>
           ) : null}
-          <Text style={s.sectionTitle}>6 · 导出（本地，不上传）</Text>
+          <Text style={s.sectionTitle}>6 · 导出（默认高清 PNG，本地，不上传）</Text>
           <View style={s.row}>
-            <TouchableOpacity style={s.btn} onPress={doExportPng} disabled={exporting}>
+            <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={doExportPng} disabled={exporting}>
               <Text style={s.btnText}>导出 PNG（高清）</Text>
             </TouchableOpacity>
             <TouchableOpacity style={s.btn} onPress={doExportPdf} disabled={exporting}>
@@ -574,6 +696,7 @@ const s = StyleSheet.create({
   groupRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%', marginBottom: 6 },
   groupLabel: { color: '#888', fontSize: 12, width: 44 },
   btn: { backgroundColor: '#2E7D32', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 },
+  btnPrimary: { backgroundColor: '#1565C0' },
   btnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   chip: { borderWidth: 1, borderColor: '#555', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
   chipOn: { backgroundColor: '#fff', borderColor: '#fff' },
