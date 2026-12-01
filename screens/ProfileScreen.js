@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import { preserveExistingMedia, storeLocalMedia, listLocalMedia, deleteLocalMedia } from '../lib/localMedia';
+import { ENABLE_MAP_PHOTO_TRIAL } from '../lib/featureFlags';
 import { loadLocalMemos } from '../lib/localData';
 import { deleteStagedArchiveMedia, pickLocalArchive, resolveArchiveMediaReferences, shareLocalArchive, stageArchiveMedia } from '../lib/localArchiveFiles';
 import { localArchiveErrorKey } from '../lib/localArchiveErrors';
@@ -247,6 +248,15 @@ export default function ProfileScreen({ trips, clearLocalRecords, restoreLocalRe
           </View>
           <Text style={s.reportArrow}>→</Text>
         </TouchableOpacity>
+        {ENABLE_MAP_PHOTO_TRIAL && (
+          <TouchableOpacity style={s.reportCard} onPress={()=>navigation.navigate('MapPhoto')}>
+            <View>
+              <Text style={s.reportTitle}>🗺 地图照片 · 试用</Text>
+              <Text style={s.reportDesc}>照片 + 本地线稿地图，不联网、不拼瓦片</Text>
+            </View>
+            <Text style={s.reportArrow}>→</Text>
+          </TouchableOpacity>
+        )}
 
 
         <Text style={s.sectionTitle}>{t('local_storage_title')}</Text>

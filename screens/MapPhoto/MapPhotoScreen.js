@@ -1,0 +1,590 @@
+// Map Photo editor (trial, feature-flagged).
+// Local-first: photo from the device library, map lines from bundled
+// GeoJSON (lib/mapPhoto/data/*) or from on-demand downloads cached locally
+// (lib/mapPhoto/cache.js, wandernote-map-photo-cache/). Position from the
+// system geocoder. No tiles, no account, no network database.
+// See lib/mapPhoto/README.md.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import * as FileSystem from 'expo-file-system/legacy';
+import MapView, { Marker } from 'react-native-maps';
+import { captureRef } from 'react-native-view-shot';
+import * as MediaLibrary from 'expo-media-library';
+import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Stop } from 'react-native-svg';
+import { storeLocalMedia } from '../../lib/localMedia';
+import { searchPlaces } from '../../lib/placeSearch';
+import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
+import { filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines } from '../../lib/mapPhoto/render';
+import { gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
+import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
+import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../lib/mapPhoto/styles';
+import { fetchMapDataForCenter, requestRegion } from '../../lib/mapPhoto/downloader';
+import { cacheStats, clearCache, getCachedMapData, saveMapData } from '../../lib/mapPhoto/cache';
+import { pointInBbox } from '../../lib/mapPhoto/osm';
+
+const RATIOS = [
+  { id: '3:4', label: '3:4 竖版', w: 3, h: 4 },
+  { id: '4:3', label: '4:3 横版', w: 4, h: 3 },
+  { id: '1:1', label: '1:1 方版', w: 1, h: 1 },
+];
+
+const CONTINENT_CN = { Asia: '亚洲', Europe: '欧洲', 'North America': '北美洲', 'South America': '南美洲', Africa: '非洲', Oceania: '大洋洲' };
+const CONTINENT_ORDER = ['Asia', 'Europe', 'North America', 'South America', 'Africa', 'Oceania'];
+
+export default function MapPhotoScreen({ navigation }) {
+  const [presetId, setPresetId] = useState('shenzhen-dapeng');
+  const preset = getPreset(presetId);
+  const [photoUri, setPhotoUri] = useState(null);
+  const [cityEn, setCityEn] = useState(preset.cityEn);
+  const [subtitle, setSubtitle] = useState(preset.subtitle);
+  const [locationName, setLocationName] = useState(preset.locationName);
+  const [pin, setPin] = useState(preset.pin);
+  const [ratioId, setRatioId] = useState('3:4');
+  const [mapHeightPct, setMapHeightPct] = useState(38);
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [showSystemMap, setShowSystemMap] = useState(false);
+  const [exportStatus, setExportStatus] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [layoutW, setLayoutW] = useState(360);
+  const previewRef = useRef(null);
+  // Global on-demand + multi-style (v2): mapData starts as the preset's
+  // bundled GeoJSON; after a download it becomes the cached/downloaded one.
+  const [mapData, setMapData] = useState(preset.data);
+  const [mapSource, setMapSource] = useState('preset');
+  const [styleId, setStyleId] = useState(DEFAULT_MAP_PHOTO_STYLE_ID);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadStatus, setDownloadStatus] = useState('');
+  const [cacheInfo, setCacheInfo] = useState(null);
+  const style = getStyle(styleId);
+  const presetGroups = useMemo(() => {
+    const groups = {};
+    for (const pr of MAP_PHOTO_PRESETS) {
+      const key = pr.continent || 'Other';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(pr);
+    }
+    return CONTINENT_ORDER.filter((c) => groups[c]).map((c) => ({ continent: c, items: groups[c] }))
+      .concat(Object.keys(groups).filter((c) => !CONTINENT_ORDER.includes(c)).map((c) => ({ continent: c, items: groups[c] })));
+  }, []);
+
+  const ratio = RATIOS.find((r) => r.id === ratioId) || RATIOS[0];
+  const totalHeight = Math.round((layoutW * ratio.h) / ratio.w);
+  const mapHeightPx = Math.round((totalHeight * mapHeightPct) / 100);
+  const bbox = mapData?.properties?.bbox;
+  const rawPolylines = useMemo(
+    () => (bbox ? linesToPolylines(mapData, layoutW, mapHeightPx) : []),
+    [mapData, layoutW, mapHeightPx],
+  );
+  const polylines = useMemo(() => filterPolylines(rawPolylines, style), [rawPolylines, styleId]);
+  const pinPx = useMemo(
+    () => (bbox ? project(pin.lng, pin.lat, bbox, layoutW, mapHeightPx) : { x: layoutW / 2, y: mapHeightPx / 2 }),
+    [pin, bbox, layoutW, mapHeightPx],
+  );
+  const scale = bbox ? niceScaleKm(bbox, preset.center.lat) : { km: 5, widthKm: 20 };
+  const scalePx = bbox ? scaleBarWidthPx(scale.km, bbox, preset.center.lat, layoutW) : 100;
+  const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
+
+  useEffect(() => {
+    let alive = true;
+    cacheStats()
+      .then((st) => {
+        if (alive) setCacheInfo(st);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Single-current rule (user decision 2026-12-01): the downloaded
+  // region lives only while the editor is open. Leaving the screen
+  // deletes it - bundled presets are untouched, they ship with the app.
+  useEffect(() => () => {
+    clearCache().catch(() => {});
+  }, []);
+
+  const applyPreset = (id) => {
+    const p = getPreset(id);
+    setPresetId(id);
+    setCityEn(p.cityEn);
+    setSubtitle(p.subtitle);
+    setLocationName(p.locationName);
+    setPin(p.pin);
+    setMapData(p.data);
+    setMapSource('preset');
+    setDownloadStatus('');
+    setExportStatus('');
+  };
+
+  const doRequestRegion = async () => {
+    try {
+      const r = await requestRegion(pin, locationName);
+      setDownloadStatus(r.added ? `已记录采集申请：${locationName}（${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}），下次在电脑上同步时补上。待办共 ${r.total} 个。` : '这个地方已经在采集待办里了。');
+    } catch (e) {
+      setDownloadStatus(`记录申请失败：${e?.message || e}`);
+    }
+  };
+
+  const doClearCache = async () => {
+    try {
+      const r = await clearCache();
+      setDownloadStatus(`已清空本地缓存（删了 ${r.deleted} 个地区），离线预设不受影响。`);
+      await refreshCacheInfo();
+    } catch (e) {
+      setDownloadStatus(`清空缓存失败：${e?.message || e}`);
+    }
+  };
+
+  const refreshCacheInfo = async () => {
+    try {
+      setCacheInfo(await cacheStats());
+    } catch (e) {
+      // Cache stats are informational only.
+    }
+  };
+
+  // Ensure the current map covers `coords`: keep the bundled/cached map
+  // when the pin is inside it; otherwise try the local cache first, then
+  // download once from the public OSM API and cache it. A failure keeps
+  // the old map on screen and shows a clear message - never a blank map.
+  const ensureMapForPin = async (coords, label, force) => {
+    if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return false;
+    if (!force && bbox && pointInBbox(coords.lng, coords.lat, bbox) && mapData) return true;
+    if (downloading) return false;
+    setDownloading(true);
+    setDownloadStatus('正在找本地缓存…');
+    try {
+      const cached = await getCachedMapData(coords);
+      if (cached && !force) {
+        setMapData(cached.data);
+        setMapSource('cache');
+        setDownloadStatus(`已用本地缓存：${cached.entry.label || '该地区'}（离线可用）`);
+        await refreshCacheInfo();
+        return true;
+      }
+      setDownloadStatus('本地没有，正在按需下载该地区线稿…（公共免费接口，不用注册）');
+      const res = await fetchMapDataForCenter(coords, label || locationName);
+      await saveMapData(res.data, label || locationName);
+      setMapData(res.data);
+      setMapSource('download');
+      setDownloadStatus(
+        `已下载当前地图：${res.total} 条线，${Math.round(res.bytes / 1024)} KB，本次取数 ${(res.fetchMs / 1000).toFixed(1)} 秒（只留这一张，离开或导出后删除）${
+          res.partial ? '；注意：该地区中心太密，有部分小块没取到，线稿可能有缺口' : ''
+        }`,
+      );
+      await refreshCacheInfo();
+      return true;
+    } catch (e) {
+      const msg = e?.message || String(e);
+      setDownloadStatus(`下载失败：${msg}（仍显示原来的地图）`);
+      Alert.alert('地图下载失败', `${msg}\n\n已保留原来的地图，换个位置或检查网络后重试。`);
+      return false;
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const pickPhoto = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('需要相册权限', '请在系统设置里允许 WanderNote 访问照片。');
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+    if (res.canceled || !res.assets?.[0]?.uri) return;
+    try {
+      const stored = await storeLocalMedia(res.assets[0].uri);
+      setPhotoUri(stored);
+    } catch (e) {
+      setPhotoUri(res.assets[0].uri);
+    }
+  };
+
+  const movePinToPx = (x, y) => {
+    if (!bbox) return;
+    const cx = Math.max(0, Math.min(layoutW, x));
+    const cy = Math.max(0, Math.min(mapHeightPx, y));
+    setPin(unproject(cx, cy, bbox, layoutW, mapHeightPx));
+  };
+
+  const mapResponder = useRef({
+    onStartShouldSetResponder: () => true,
+    onMoveShouldSetResponder: () => true,
+    onResponderMove: (e) => movePinToPx(e.nativeEvent.locationX, e.nativeEvent.locationY),
+    onResponderRelease: (e) => movePinToPx(e.nativeEvent.locationX, e.nativeEvent.locationY),
+  }).current;
+
+  const searchPlace = async () => {
+    const q = query.trim();
+    if (q.length < 2) {
+      Alert.alert('请输入地名', '例如：深圳天文台、深圳湾、解放碑');
+      return;
+    }
+    setSearching(true);
+    try {
+      const results = await searchPlaces(q);
+      if (!results?.[0]?.coords) {
+        Alert.alert('没找到', '系统地理编码没找到这个地方，试试只输城市名，或直接在地图上点红点位置。');
+        return;
+      }
+      // System geocoding in mainland China returns GCJ-02; convert to WGS-84
+      // so the pin lines up with the OSM (WGS-84) linework.
+      const fixed = gcj02ToWgs84(results[0].coords.lng, results[0].coords.lat);
+      setPin(fixed);
+      setLocationName(q);
+      setExportStatus('');
+      await ensureMapForPin(fixed, q, false);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const exportState = async () => {
+    let photoDataUri = null;
+    let resizedUri = photoUri;
+    try {
+      if (photoUri) {
+        const r = await ImageManipulator.manipulateAsync(photoUri, [{ resize: { width: 1200 } }], { compress: 0.85, format: ImageManipulator.SaveFormat.JPEG });
+        resizedUri = r.uri;
+        const b64 = await FileSystem.readAsStringAsync(resizedUri, { encoding: FileSystem.EncodingType.Base64 });
+        photoDataUri = `data:image/jpeg;base64,${b64}`;
+      }
+    } catch (e) {
+      photoDataUri = null;
+    }
+    return {
+      preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
+      pinPx, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
+      photoDataUri, totalWidth: layoutW, totalHeight, mapHeightPx,
+    };
+  };
+
+  const doExportPdf = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportStatus('正在本地生成…');
+    try {
+      const uri = await exportPdf(await exportState());
+      await clearCache().catch(() => {});
+      await refreshCacheInfo();
+      setExportStatus(`PDF 已保存到本地：${uri}
+本地临时地图已删除（只留当前一张）。`);
+    } catch (e) {
+      setExportStatus(`PDF 导出失败：${e?.message || e}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const doExportFiles = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportStatus('正在本地生成…');
+    try {
+      const { svgUri, htmlUri } = await exportSvgAndHtml(await exportState());
+      await clearCache().catch(() => {});
+      await refreshCacheInfo();
+      setExportStatus(`已保存到本地：\n${svgUri}\n${htmlUri}\n本地临时地图已删除（只留当前一张）。`);
+    } catch (e) {
+      setExportStatus(`保存失败：${e?.message || e}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // High-resolution PNG: capture the on-screen preview (photo + SVG lines
+  // + text, exactly as previewed) with react-native-view-shot at 3x.
+  // No server, no tiles: the capture is the same local composite the user
+  // sees. Saved to Photos and to the local export dir, then the single
+  // current downloaded map is deleted, same as the other export paths.
+  const doExportPng = async () => {
+    if (exporting) return;
+    if (!previewRef.current) {
+      setExportStatus('PNG 导出失败：预览还没准备好，稍等一下再点。');
+      return;
+    }
+    setExporting(true);
+    setExportStatus('正在本地生成高清 PNG…');
+    try {
+      const uri = await captureRef(previewRef, {
+        format: 'png',
+        quality: 1,
+        result: 'tmpfile',
+        pixelRatio: 3,
+      });
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const fileName = `map-photo-${stamp}.png`;
+      let savedUri = uri;
+      try {
+        const dir = `${FileSystem.documentDirectory}wandernote-map-photo/`;
+        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+        savedUri = `${dir}${fileName}`;
+        await FileSystem.copyAsync({ from: uri, to: savedUri });
+      } catch (e) {
+        savedUri = uri;
+      }
+      let photosNote = '';
+      try {
+        const perm = await MediaLibrary.requestPermissionsAsync();
+        if (perm.granted) {
+          await MediaLibrary.saveToLibraryAsync(uri);
+          photosNote = '，已存到系统相册';
+        } else {
+          photosNote = '（未给相册权限，只存到 App 本地目录）';
+        }
+      } catch (e) {
+        photosNote = '（存相册失败，只存到 App 本地目录）';
+      }
+      await clearCache().catch(() => {});
+      await refreshCacheInfo();
+      setExportStatus(
+        `高清 PNG 已保存${photosNote}：\n${savedUri}\n约 ${layoutW * 3}×${totalHeight * 3} 像素（3 倍）\n本地临时地图已删除（只留当前一张）。`,
+      );
+    } catch (e) {
+      setExportStatus(`PNG 导出失败：${e?.message || e}（可改用下面的 PDF / SVG 导出）`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const mapSourceLabel = mapSource === 'preset' ? '离线预设包' : mapSource === 'cache' ? '本地缓存（离线）' : '刚下载已缓存';
+
+  return (
+    <SafeAreaView style={s.container}>
+      <ScrollView>
+        <View style={s.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
+            <Text style={s.back}>‹ 返回</Text>
+          </TouchableOpacity>
+          <Text style={s.title}>地图照片 · 试用</Text>
+          <Text style={s.subtitle}>本地线稿，不联网、不拼瓦片、不注册</Text>
+        </View>
+
+        {/* Preview */}
+        <View
+          ref={previewRef}
+          collapsable={false}
+          style={[s.preview, { height: totalHeight }]}
+          onLayout={(e) => setLayoutW(Math.round(e.nativeEvent.layout.width))}
+        >
+          {photoUri ? (
+            <Image source={{ uri: photoUri }} style={[s.photo, { height: totalHeight - mapHeightPx + 48 }]} resizeMode="cover" />
+          ) : (
+            <View style={[s.photoPlaceholder, { height: totalHeight - mapHeightPx + 48 }]}>
+              <Text style={s.photoPlaceholderText}>先选一张照片（下面点“选照片”）</Text>
+            </View>
+          )}
+          <View style={[s.mapArea, { height: mapHeightPx + 48 }]} {...mapResponder}>
+            <Svg width={layoutW} height={mapHeightPx + 48}>
+              <Defs>
+                <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={preset.skyColor} stopOpacity="0.94" />
+                  <Stop offset="0.75" stopColor={preset.skyColor} stopOpacity="0.55" />
+                  <Stop offset="1" stopColor={preset.skyColor} stopOpacity="0" />
+                </LinearGradient>
+              </Defs>
+              {style.background ? (
+                <Rect x="0" y="0" width={layoutW} height={mapHeightPx + 48} fill={style.background} />
+              ) : (
+                <Rect x="0" y="0" width={layoutW} height={mapHeightPx + 48} fill="url(#fade)" />
+              )}
+              {polylines.map((l, i) => (
+                <Polyline key={i} points={l.points} fill="none" stroke={lineColorFor(style, l.kind)}
+                  strokeWidth={lineWidthFor(style, l.kind)} strokeOpacity={lineOpacityFor(style, l.kind)}
+                  strokeLinejoin="round" strokeLinecap="round" />
+              ))}
+              {(preset.waters || []).map((w, i) => (
+                <SvgText key={`w${i}`} x={w.relX * layoutW} y={w.relY * mapHeightPx} fill={style.textColor} fillOpacity="0.8"
+                  fontSize="12" fontStyle="italic" textAnchor="middle">{w.label}</SvgText>
+              ))}
+              {preset.peak ? (
+                <SvgText x={preset.peak.relX * layoutW} y={preset.peak.relY * mapHeightPx} fill={style.textColor}
+                  fontSize="12" textAnchor="middle">{preset.peak.label}</SvgText>
+              ) : null}
+              <Circle cx={pinPx.x} cy={pinPx.y} r="7" fill="#FF2D2D" stroke="#FFFFFF" strokeWidth="2" />
+              <SvgText x={pinPx.x + 13} y={pinPx.y + 5} fill={style.textColor} fontSize="13" fontWeight="bold">
+                {locationName}
+              </SvgText>
+              <SvgText x="10" y={mapHeightPx + 34} fill={style.textColor} fillOpacity="0.7" fontSize="9">
+                {MAP_PHOTO_ATTRIBUTION}
+              </SvgText>
+            </Svg>
+            <View style={s.titleBlock} pointerEvents="none">
+              <Text style={[s.cityEn, { color: style.textColor }]}>{cityEn}</Text>
+              <Text style={[s.citySub, { color: style.textColor }]}>{subtitle}</Text>
+            </View>
+            <View style={s.scaleBar} pointerEvents="none">
+              <View style={[s.scaleLine, { width: scalePx, backgroundColor: style.textColor }]} />
+              <Text style={[s.scaleText, { color: style.textColor }]}>0 — {scale.km} km</Text>
+            </View>
+          </View>
+        </View>
+        <Text style={s.belowHint}>点按 / 拖动地图可移动红点 · 地图：{mapSourceLabel}{pinInsideMap ? '' : ' · 红点已超出当前地图范围，点下面“下载此地地图”'}</Text>
+
+        {/* Controls */}
+        <View style={s.section}>
+          <Text style={s.sectionTitle}>1 · 照片与预设</Text>
+          <View style={s.row}>
+            <TouchableOpacity style={s.btn} onPress={pickPhoto}><Text style={s.btnText}>选照片</Text></TouchableOpacity>
+            {presetGroups.map((g) => (
+              <View key={g.continent} style={s.groupRow}>
+                <Text style={s.groupLabel}>{CONTINENT_CN[g.continent] || g.continent}</Text>
+                {g.items.map((p) => (
+                  <TouchableOpacity key={p.id} style={[s.chip, presetId === p.id && s.chipOn]} onPress={() => applyPreset(p.id)}>
+                    <Text style={[s.chipText, presetId === p.id && s.chipTextOn]}>{p.cityCn}·{p.short || ''}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ))}
+          </View>
+          <Text style={s.sectionTitle}>2 · 比例与地图高度</Text>
+          <View style={s.row}>
+            {RATIOS.map((r) => (
+              <TouchableOpacity key={r.id} style={[s.chip, ratioId === r.id && s.chipOn]} onPress={() => setRatioId(r.id)}>
+                <Text style={[s.chipText, ratioId === r.id && s.chipTextOn]}>{r.label}</Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity style={s.chip} onPress={() => setMapHeightPct(Math.max(25, mapHeightPct - 5))}>
+              <Text style={s.chipText}>地图 −</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={() => setMapHeightPct(Math.min(55, mapHeightPct + 5))}>
+              <Text style={s.chipText}>地图 ＋</Text>
+            </TouchableOpacity>
+            <Text style={s.miniText}>{mapHeightPct}%</Text>
+          </View>
+          <Text style={s.sectionTitle}>3 · 风格（同一份线稿，秒切）</Text>
+          <View style={s.row}>
+            {MAP_PHOTO_STYLES.map((st) => (
+              <TouchableOpacity key={st.id} style={[s.chip, styleId === st.id && s.chipOn]} onPress={() => setStyleId(st.id)}>
+                <Text style={[s.chipText, styleId === st.id && s.chipTextOn]}>{st.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.sectionTitle}>4 · 文字</Text>
+          <TextInput style={s.input} value={cityEn} onChangeText={setCityEn} placeholder="城市英文名，如 SHENZHEN" autoCapitalize="characters" />
+          <TextInput style={s.input} value={subtitle} onChangeText={setSubtitle} placeholder="副标题，如 GUANGDONG · CHINA" autoCapitalize="characters" />
+          <TextInput style={s.input} value={locationName} onChangeText={setLocationName} placeholder="地点名，如 Shenzhen Talent Park" />
+          <Text style={s.sectionTitle}>5 · 搜地名 / 拖红点（系统地理编码，不联网查库）</Text>
+          <View style={s.row}>
+            <TextInput style={[s.input, s.flex]} value={query} onChangeText={setQuery} placeholder="输入地名，如 巴黎铁塔、东京塔" returnKeyType="search" onSubmitEditing={searchPlace} />
+            <TouchableOpacity style={s.btn} onPress={searchPlace} disabled={searching || downloading}>
+              <Text style={s.btnText}>{searching ? '搜索中…' : '定位'}</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={s.miniText}>红点现在：{pin.lat.toFixed(4)}, {pin.lng.toFixed(4)}（国内系统编码已做 GCJ-02 → WGS-84 纠偏）</Text>
+          <View style={s.row}>
+            <TouchableOpacity style={s.btn} onPress={() => ensureMapForPin(pin, locationName, true)} disabled={downloading}>
+              <Text style={s.btnText}>{downloading ? '下载中…' : '下载此地地图'}</Text>
+            </TouchableOpacity>
+          </View>
+          {downloadStatus ? <Text style={s.status}>{downloadStatus}</Text> : null}
+          {cacheInfo ? (
+            <Text style={s.miniText}>本地临时地图：{cacheInfo.entries} 张，共 {Math.round(cacheInfo.totalBytes / 1024)} KB（只留当前一张，离开或导出后删除；离线预设不受影响）</Text>
+          ) : null}
+          {cacheInfo?.byCountry?.length ? (
+            <Text style={s.miniText}>按国家：{cacheInfo.byCountry.map((g) => `${g.country} ${g.entries.length} 个`).join(' · ')}</Text>
+          ) : null}
+          <View style={s.row}>
+            <TouchableOpacity style={s.chip} onPress={doRequestRegion}>
+              <Text style={s.chipText}>申请采集此地</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={doClearCache}>
+              <Text style={s.chipText}>清空缓存</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={s.miniText}>申请采集：这地方手机上取不到时，记到本地待办里，下次在电脑上同步时从 Geofabrik 采集补上，不发到任何服务器。</Text>
+          <TouchableOpacity style={s.linkBtn} onPress={() => setShowSystemMap(!showSystemMap)}>
+            <Text style={s.linkText}>{showSystemMap ? '收起系统地图' : '在系统地图（Apple MapKit）上确认位置 ›'}</Text>
+          </TouchableOpacity>
+          {showSystemMap ? (
+            <MapView
+              style={s.systemMap}
+              initialRegion={{ latitude: pin.lat, longitude: pin.lng, latitudeDelta: 0.08, longitudeDelta: 0.08 }}
+              onPress={(e) => {
+                const c = { lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude };
+                setPin(c);
+                ensureMapForPin(c, locationName, false);
+              }}
+            >
+              <Marker coordinate={{ latitude: pin.lat, longitude: pin.lng }} draggable
+                onDragEnd={(e) => {
+                  const c = { lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude };
+                  setPin(c);
+                  ensureMapForPin(c, locationName, false);
+                }} />
+            </MapView>
+          ) : null}
+          <Text style={s.sectionTitle}>6 · 导出（本地，不上传）</Text>
+          <View style={s.row}>
+            <TouchableOpacity style={s.btn} onPress={doExportPng} disabled={exporting}>
+              <Text style={s.btnText}>导出 PNG（高清）</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.btn} onPress={doExportPdf} disabled={exporting}>
+              <Text style={s.btnText}>导出 PDF</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.btn} onPress={doExportFiles} disabled={exporting}>
+              <Text style={s.btnText}>保存 SVG / HTML</Text>
+            </TouchableOpacity>
+          </View>
+          {exportStatus ? <Text style={s.status}>{exportStatus}</Text> : null}
+          <Text style={s.note}>
+            用完就删：每次只取当前一个 0.08×0.06 度的窗口，渲染、导出完就删，不长期存。离线预设按洲分组，只当示例。搜到新地方时先看本地有没有当前这张，没有再去公共免费 OSM 接口取一次；市区太密取不到时，点“申请采集此地”，电脑端会从 Geofabrik 分省包里切出来补上。
+          </Text>
+          <Text style={s.note}>
+            高清 PNG 导出：点“导出 PNG（高清）”，直接抓当前预览（照片 + 线稿 + 文字，
+            3 倍分辨率，约 {layoutW * 3}×{totalHeight * 3} 像素），存到系统相册和 App 本地目录，
+            全程本地、不上传。PDF / SVG / HTML 导出仍可用，是同一套版式。
+          </Text>
+          <Text style={s.note}>数据：海岸线与道路为 OpenStreetMap 简化矢量（{MAP_PHOTO_ATTRIBUTION}，ODbL），
+            海岸线另与 Natural Earth 10m（公共领域）核对；线稿仅作照片装饰，不作导航。</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const s = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0D0D0D' },
+  header: { padding: 16, paddingBottom: 8 },
+  back: { color: '#8AB4F8', fontSize: 15, marginBottom: 8 },
+  title: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  subtitle: { color: '#aaa', fontSize: 13, marginTop: 4 },
+  preview: { width: '100%', backgroundColor: '#222', overflow: 'hidden', position: 'relative' },
+  photo: { position: 'absolute', left: 0, bottom: 0, width: '100%' },
+  photoPlaceholder: { position: 'absolute', left: 0, bottom: 0, width: '100%', backgroundColor: '#2A4A66', alignItems: 'center', justifyContent: 'center' },
+  photoPlaceholderText: { color: '#fff', fontSize: 14 },
+  mapArea: { position: 'absolute', left: 0, top: 0, width: '100%' },
+  titleBlock: { position: 'absolute', left: 16, top: 14 },
+  cityEn: { color: '#fff', fontSize: 26, letterSpacing: 6, fontWeight: '600' },
+  citySub: { color: '#fff', fontSize: 11, letterSpacing: 4, marginTop: 4, opacity: 0.9 },
+  scaleBar: { position: 'absolute', left: 16, bottom: 10 },
+  scaleLine: { height: 2, backgroundColor: '#fff', marginBottom: 3 },
+  scaleText: { color: '#fff', fontSize: 10 },
+  hint: { color: '#999', fontSize: 11, textAlign: 'center' },
+  belowHint: { color: '#999', fontSize: 11, textAlign: 'center', paddingVertical: 6 },
+  section: { padding: 16 },
+  sectionTitle: { color: '#fff', fontSize: 15, fontWeight: '700', marginTop: 14, marginBottom: 8 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  groupRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%', marginBottom: 6 },
+  groupLabel: { color: '#888', fontSize: 12, width: 44 },
+  btn: { backgroundColor: '#2E7D32', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 },
+  btnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  chip: { borderWidth: 1, borderColor: '#555', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
+  chipOn: { backgroundColor: '#fff', borderColor: '#fff' },
+  chipText: { color: '#ddd', fontSize: 13 },
+  chipTextOn: { color: '#000' },
+  miniText: { color: '#aaa', fontSize: 12 },
+  input: { backgroundColor: '#1E1E1E', color: '#fff', borderWidth: 1, borderColor: '#444', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8, fontSize: 14 },
+  flex: { flex: 1 },
+  linkBtn: { paddingVertical: 8 },
+  linkText: { color: '#8AB4F8', fontSize: 14 },
+  systemMap: { width: '100%', height: 180, borderRadius: 8, marginTop: 8 },
+  status: { color: '#A5D6A7', fontSize: 12, marginTop: 8, lineHeight: 18 },
+  note: { color: '#999', fontSize: 12, lineHeight: 18, marginTop: 10 },
+});

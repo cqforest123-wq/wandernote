@@ -1,14 +1,92 @@
 {
-  "images" : [
+  "images": [
     {
-      "filename" : "App-Icon-1024x1024@1x.png",
-      "idiom" : "universal",
-      "platform" : "watchos",
-      "size" : "1024x1024"
+      "size": "24x24",
+      "idiom": "watch",
+      "filename": "App-Icon-48x48@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "27.5x27.5",
+      "idiom": "watch",
+      "filename": "App-Icon-55x55@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "29x29",
+      "idiom": "watch",
+      "filename": "App-Icon-58x58@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "29x29",
+      "idiom": "watch",
+      "filename": "App-Icon-87x87@3x.png",
+      "scale": "3x"
+    },
+    {
+      "size": "40x40",
+      "idiom": "watch",
+      "filename": "App-Icon-80x80@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "40x40",
+      "idiom": "watch",
+      "filename": "App-Icon-120x120@3x.png",
+      "scale": "3x"
+    },
+    {
+      "size": "44x44",
+      "idiom": "watch",
+      "filename": "App-Icon-88x88@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "44x44",
+      "idiom": "watch",
+      "filename": "App-Icon-132x132@3x.png",
+      "scale": "3x"
+    },
+    {
+      "size": "50x50",
+      "idiom": "watch",
+      "filename": "App-Icon-100x100@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "50x50",
+      "idiom": "watch",
+      "filename": "App-Icon-150x150@3x.png",
+      "scale": "3x"
+    },
+    {
+      "size": "86x86",
+      "idiom": "watch",
+      "filename": "App-Icon-172x172@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "98x98",
+      "idiom": "watch",
+      "filename": "App-Icon-196x196@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "108x108",
+      "idiom": "watch",
+      "filename": "App-Icon-216x216@2x.png",
+      "scale": "2x"
+    },
+    {
+      "size": "1024x1024",
+      "idiom": "watch",
+      "filename": "App-Icon-1024x1024@1x.png",
+      "scale": "1x"
     }
   ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
+  "info": {
+    "author": "xcode",
+    "version": 1
   }
 }

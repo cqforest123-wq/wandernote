@@ -1,0 +1,239 @@
+# 地图照片 · 试用版（WanderNote 内）
+
+本地优先，无账号、无瓦片、无网络数据库。
+
+## 怎么做
+
+- 照片：本机相册选图，`expo-image-picker` + `lib/localMedia.js` 存到 `wandernote-media/`。
+- 地图线稿：本机画。`lib/mapPhoto/data/*.js` 是打包进 App 的三城离线预设；
+  其他地方按需下载（见下），运行时用 `lib/mapPhoto/render.js`（墨卡托投影）
+  转成 `react-native-svg` 的 Polyline，底色透出照片天空。预览和导出用同一套
+  投影 / 线宽 / 风格配置。
+- 定位：系统地理编码（`expo-location` 的 `geocodeAsync`，经 `lib/geocoding.js` /
+  `placeSearch.js`），国内系统编码返回 GCJ-02 坐标时用
+  `lib/mapPhoto/projection.js` 的 `gcj02ToWgs84` 纠偏到 WGS-84 再落点。
+  系统地图（`react-native-maps` 默认 Apple MapKit）只用来确认红点位置，
+  不做成图底图。
+- 比例尺：按纬度 + 地图跨度实时换算，取 1 / 2 / 5 / 10 km 中最接近的整数。
+
+## 全球覆盖（v3，用户 2026-12-01 晚改方向：用完就删）
+
+**不要预装全球，不要长期缓存。** 每次进编辑器，只按当前中心点 +
+缩放取一个 0.08×0.06 度窗口的矢量数据，渲染完、导出完就删。
+缓存只留当前一张：离开编辑器或导出完成后自动清掉。手机和 Air 都
+不会被全球数据塞满，也不用再算 planet 60-80GB 怎么放。
+离线预设（原 6 城 + 六大洲 6 城示例）只是示例，每份 100-300KB，
+不是全球预装；清缓存永远不删预设。
+
+### 三条取数路线实测结论（2026-12-01，VM + Air 都测过）
+
+| 路线 | 结果 | 单次取数 | 要不要 Key/注册 | 版权 |
+| --- | --- | --- | --- | --- |
+| ① Overpass 带过滤的精确查询 | overpass-api.de 一律 406；kumi.systems 通，但太慢 | 巴黎 0.01° 框 140 秒 / 1.7MB 原始，解析后 27KB；巴黎主干道 0.16° 框 250 秒后断连 | 不用 | OSM ODbL，留署名 |
+| ② 公共免费矢量瓦片端点 | 全灭：MapLibre demo 瓦片 maxzoom 6，只有国家轮廓、无道路；Protomaps 要 Key（403）；Stadia 要 Key（401） | — | 要 Key，不符合“不注册” | — |
+| ③ Geofabrik 分省包 + osmium 本地切 | **选定：唯一能稳定出密集市区数据的路**，但只在电脑端构建示例预设时用，手机上不用 | 每城切块 1-2 秒；包本身 179MB-865MB，下到 VM（aria2c 8 线程约 1.3MB/s，单线约 0.7MB/s），用完即删 | 不用 | OSM ODbL，留署名 |
+
+选定组合：**手机上：OSM API 单窗取数（低密度）+ Overpass kumi 兜底
+（只取主干道、半窗、90 秒超时）+ 取不到就明确提示并可“申请采集
+此地”（只记本地待办，不发服务器）；电脑端：Geofabrik 分省包 +
+osmium 切示例预设。** 密集市区不要在手机上硬取——实测会失败，
+失败信息会直接告诉用户原因，而不是转圈或变空白。
+
+### 单次取数实测（2026-12-01，OSM API，0.04°×0.03° 单片）
+
+- 皇后镇郊区：374KB 原始，2.3 秒，1804 个节点；整窗 0.08×0.06（4 片）
+  约 1.5MB 原始 / 约 10 秒，解析后约 100-300KB。
+- 大鹏海岸：1269KB 原始，4.6 秒，5432 个节点；整窗约 5MB 原始 /
+  约 20 秒，解析后约 100-300KB。
+- 巴黎市中心：0.01°×0.01° 单片就约 14MB，0.04°×0.03° 直接 400，
+  连串请求还触发 429——手机上取不到是已知结论，提示里会写明。
+- Overpass kumi 小框（巴黎 0.01°）：140 秒 / 1.7MB 原始，解析后 27KB——
+  能出，但慢，只作兜底。
+
+### 删完后磁盘占用（实测口径）
+
+- 手机：编辑器打开时本地临时地图 1 张，约 100-400KB；离开或导出后
+  清掉，占用回到 0。离线预设 12 城合计约 4MB，随 App 安装包走，
+  不占缓存。
+- Air：构建时分省包一次下一个、用完即删，不长期存；/tmp 里只留
+  新西兰包 388MB、法罗包 8MB（历史遗留，可删）。欧洲等大包不要
+  直接往 Air 上下——Air 只剩约 11GB，构建放在 VM（128GB 空闲）
+  上做，只把每城 100-400KB 的 .js 传回 Air。
+- Planet PBF 60-80GB、矢量瓦片 planet 级 100GB+：手机和 Air 都装
+  不下，也不需要装——全球覆盖靠“单次取数 + 示例预设”，不是靠
+  预装全球。
+
+### 手机端按需（lib/mapPhoto/downloader.js + cache.js）
+
+- 搜地名或把红点拖出当前地图范围时，先读本地缓存，缓存没有再下载。
+- 下载走公共免费接口 `api.openstreetmap.org/api/0.6/map?bbox=…`（ODbL，
+  (c) OpenStreetMap contributors），不用注册、不用 Key。Overpass 在 VM 与
+  Air 上均不通（overpass-api.de 一律 406，连 /api/status 都 406；镜像
+  超时），所以只能用 OSM API，与预设构建脚本同源。
+- 窗口：中心 ±0.04° 经度 × ±0.03° 纬度（约 7 × 6.5 km），再切成
+  ≤0.04° × 0.03° 的分片逐片拉；OSM API 返回 400（节点太多）时自动四分
+  再试，最多 2 层；太密的分片跳过不致命，整窗仍能出图并提示“部分缺口”；
+  429 限流按 Retry-After 退避重试最多 3 次。
+- 缓存（v3，只留当前一张）：`wandernote-map-photo-cache/`（`expo-file-system`
+  文档目录），按 bbox 命名，上限 1 个地区 / 2MB。存新地区时旧的当场删掉；
+  离开编辑器（unmount）或导出完成后也自动清掉。下载失败会明确提示并
+  保留原来的地图，不会变空白；失败时可点“申请采集此地”，只记本地待办，
+  不发到任何服务器。
+- 实现：`lib/mapPhoto/osm.js`（纯函数：切分、RDP、OSM XML 解析、建 GeoJSON，
+  可在纯 Node 里测）、`lib/mapPhoto/downloader.js`（fetch + 400 分片重试 +
+  429 退避）、`lib/mapPhoto/cache.js`（读 / 存 / LRU）。
+
+### 实测：手机端按需的边界（2026-12-01，诚实记录）
+
+- OSM API 的 map 接口返回框内**所有**节点（建筑、POI、地址，不只是道路）：
+  基督城市区 0.02° × 0.015° 的分片就有 ~15 MB 原始 XML，0.04° × 0.03°
+  直接 400；巴黎市中心 0.01° × 0.01° 的分片 ~14 MB。一次按需下载要
+  几十个请求、几百 MB 原始数据，还会触发 429——皇后镇（小镇）按需下载
+  10 分钟没跑完，已中止。**结论：手机端按需只适合乡镇 / 郊区 / 乡村 /
+  海岸等低密度地区；市区不要走这条路。**
+- 所以 App 里保留了按需下载（低密度地区能用），但“全球”真正靠的是下面
+  的本地采集。
+
+### 本地采集二次加工（v2 新增，全球真正靠它）
+
+Geofabrik 国家提取包一次下载到 Air，任意城市本地切块，秒级，不调任何 API：
+
+```sh
+# 1. 下提取包（一次，Air 上；新西兰约 388 MB，法罗约 7.4 MB）
+curl -L -o /tmp/nz-latest.osm.pbf \
+  https://download.geofabrik.de/australia-oceania/new-zealand/new-zealand-latest.osm.pbf
+# 2. 装 osmium（一次）
+brew install osmium-tool
+# 3. 切任意城市（秒级），脚本在 VM 的 workspace/map-photo-v2/extract_region.py
+python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
+    --id queenstown --label "Queenstown" --center=-45.03,168.66 \
+    --span 0.16,0.12 --outdir lib/mapPhoto/data
+# 4. 在 lib/mapPhoto/presets.js 里加一行预设即可
+```
+
+实测 2026-12-01：托尔斯港 1.2 秒（1102 条线，201 KB）、皇后镇 2.2 秒
+（694 条线，130 KB）；基督城用老办法（OSM API 逐片拉）花了 ~55 分钟、
+拉了 ~470 MB 原始数据才建成 974 KB——两者差距就是本地采集的意义。
+ dense 城市一律走本地采集，不要走手机端按需。
+
+## 多风格（v2 新增）
+
+`lib/mapPhoto/styles.js`，同一份矢量数据秒切，预览与导出用同一套：
+
+| 风格 | 底 | 线 |
+| --- | --- | --- |
+| 网格线稿（默认） | 透明，天空透出 | 细白线 0.5–1px |
+| 蓝图 | 深蓝 #0F4C81 | 白线稍粗 |
+| 极简黑白 | 白底 | 黑线，只留主干道 |
+| 夜光 | 黑底 #050510 | 荧光蓝 / 紫线 |
+| 复古纸质 | 米色 #F3E9D2 | 棕色细线 |
+
+风格只是线色 / 线宽 / 过滤规则的配置，不重新下载数据。
+
+## 数据来源与大小
+
+- 道路 + 海岸线：OpenStreetMap 数据，(c) OpenStreetMap contributors，ODbL，
+  构建时从 `api.openstreetmap.org` 分片拉取，只保留 `highway=motorway/trunk/primary/secondary/tertiary/
+  unclassified/residential/living_street` 与 `natural=coastline`，
+  Douglas-Peucker 简化，次干道按长度取前 1200 条。构建脚本：`build_geojson.py`（不在 App 内）。
+- 海岸线另与 Natural Earth 10m coastline（公共领域）核对。
+- 离线预设（构建时本地采集，只当示例，不是全球预装）：原 6 城——
+  深圳大鹏 101 KB（516 条线）、深圳湾 281 KB（1516 条线）、重庆
+  282 KB（1500 条线）、基督城 974 KB（5282 条线）、托尔斯港 201 KB
+  （1102 条线）、皇后镇 130 KB（694 条线），合计约 2.0 MB；v3 新增
+  六大洲 6 城示例——巴黎 2.0MB（10819 条线）、东京 1.2MB（6666 条）、
+  纽约 1.4MB（7366 条）、里约 1.0MB（5182 条）、开罗 722KB（3605 条）、
+  悉尼 1.7MB（9134 条），合计约 8.0MB。12 城合计约 10MB，随 App 安装包
+  走。注意：密集市区的预设比原来三城大得多（巴黎 2MB），因为 OSM
+  的路在每个路口都断成一段，主干道就有 9619 段；想要再瘦，可以把
+  主干道也按长度取前 4000 条（改 build_global.py 一行），但网格会
+  变稀。单次按需取数的地区一般 100–400 KB 一份，导出后删除。
+  署名只留一行 `(c) OpenStreetMap contributors`，成图角落可见。
+- 线稿仅作照片装饰，不作导航；简化后道路位置为示意级。
+
+## 导出（试用版实测结论）
+
+- 已实现（本地，不上传）：PDF（`expo-print` 渲染同款 HTML）、
+  SVG（地图区矢量）、HTML（整图版式，可在浏览器打开/截图）。5 套风格下
+  导出与预览用同一套风格配置。
+- **PNG 高清导出未实现**：现有依赖里没有能把照片 + 线稿 + 文字合成 PNG
+  的工具。`expo-image-manipulator` 只能单图变换，`react-native-svg`
+  不能转栅格图。需要 `react-native-view-shot` 或
+  `@shopify/react-native-skia`（原生依赖，需 `pod install` + 重编
+  Development Build，不能走 Expo Go / OTA）。这一步故意没装，等用户定。
+
+## 入口与开关
+
+- `lib/featureFlags.js`：`ENABLE_MAP_PHOTO_TRIAL = true`（试用分支默认开）。
+- 入口：Profile 设置页，年报卡片下方一行，flag 关时整行不渲染。
+- 导航：`App.js` 的 Stack 里加 `MapPhoto` 一行（flag 包住），其余全是新文件。
+- 不碰 P0 文件，不改版本号，不提交 App Store。
+
+## 高清 PNG 导出（v4，2026-12-02）
+
+- 装了 `react-native-view-shot@4.0.3`（`npx expo install`，SDK 54 兼容版），
+  只装了这一个，没装 Skia。
+- 实现：`screens/MapPhoto/MapPhotoScreen.js` 的 `doExportPng`，用
+  `captureRef(previewRef, { format: 'png', quality: 1, result: 'tmpfile', pixelRatio: 3 })`
+  直接抓预览区（照片 + SVG 线稿 + 文字，所见即所得），约 3 倍分辨率
+  （360 宽预览约 1080×1440）。存两份：系统相册（`expo-media-library`，
+  没给权限时只存 App 本地目录，不报错）+ App 本地 `wandernote-map-photo/*.png`。
+  导出成功后按“只留当前一张”规矩清缓存。
+- 预览 View 加了 `ref={previewRef} collapsable={false}`，captureRef 才能找到它。
+- 注意：view-shot 是原生依赖，改完要 `pod install` + 重编 Development Build，
+  Expo Go 跑不了。这是预期的，不是故障。
+
+## 验证路径（2026-12-02，Air）
+
+- `npm run check`（tsc --noEmit）：零报错。
+- `npx expo export --platform ios`：通过。
+- 模拟器构建命令（不要加 `-sdk iphonesimulator`，会强制所有 target 用 iOS SDK，
+  Watch App 会报 `no such module 'WatchKit'`；也不要用 `-project`，Pods 的
+  module map 找不到；正确的是 workspace + scheme + destination，让 Xcode
+  按 target 自己选 SDK）：
+  `xcodebuild -workspace ios/WanderNote.xcworkspace -scheme WanderNote -destination "platform=iOS Simulator,name=iPhone 17,OS=26.5" build`
+- Watch 图标修复：`ios/TravelWatchCompanion Watch App/Assets.xcassets/AppIcon.appiconset/`
+  原来只有一张 1024 图，模拟器构建报 `AppIcon did not have any applicable content`。
+  已用 `sips` 从 1024 图生成 13 张（48/55/58/87/80/120/88/132/100/150/172/196/216），
+  Contents.json 改成 14 项（watch idiom）。只动了图标资源，没动 Watch 功能。
+- 模拟器构建曾在链接期失败（`VTT for facebook::react::Props` 等符号找不到，
+  `WanderNote.debug.dylib` 链接失败），疑似 DerivedData 陈旧与 pod 变更混用；
+  处理：删 `~/Library/Developer/Xcode/DerivedData/WanderNote-*` 与 `ios/build`
+  后重新全量构建。结果见下次汇报——如果清理后仍失败，改走 Release 构建
+  （`xcodebuild -configuration Release`）或 EAS 云构建验证，不再原地死磕 Debug。
+- PNG 导出与 5 套风格在 App 里的实际效果，最终以真机 / Development Build
+  实测为准；模拟器上能看到预览即算通过第一步。
+
+## 原生构建调查记录（2026-12-02，结论：模拟器 Debug 构建暂时走不通，不是地图照片代码的问题）
+
+按时间顺序，全部在 Air 上实测：
+
+1. **Watch AppIcon**：原来只有一张 1024 图，报 `AppIcon did not have any applicable content`。
+   已修：`sips` 从 1024 图生成 13 张（48/55/58/87/80/120/88/132/100/150/172/196/216），
+   Contents.json 补到 14 项。只动图标资源，没动 Watch 功能。修完这条报错消失。
+2. **不要加 `-sdk iphonesimulator`**：会强制所有 target 用 iOS SDK，Watch App 报
+   `no such module 'WatchKit'`；也不要用 `-project`（Pods 的 module map 找不到）。
+   正确命令见上节（workspace + scheme + destination）。
+3. **链接期失败（预编译 React）**：`VTT for facebook::react::Props / BaseViewProps /
+   YogaStylableProps` 找不到。根因已查实：`ios/Pods/React-Core-prebuilt/`
+   的预编译框架里这些 VTT 符号是本地符号（`nm` 显示 `s`，不是全局导出），
+   从源码编译的 ExpoModulesCore / RNSVG 链接时解析不到。清理 DerivedData
+   后重建，错误一模一样——不是缓存问题。
+4. **改源码编译 React 也走不通**：临时把 `ios.buildReactNativeFromSource`
+   设成 `true` 后，`fmt` 库在 Xcode 27 的 Clang 下报 consteval 错误
+   （`fmt/format-inl.h` 多处 `call to consteval function ... is not a constant
+   expression`），源码编译此路不通。已把该开关撤掉、恢复预编译，
+   `ios/Podfile.properties.json` 现在与原来一字不差，`pod install` 已重跑。
+   教训：不要删 `ios/build/`——里面是 codegen 生成文件，删了要重跑
+   `pod install` 才能补回（已补回）。
+
+**现状与建议的验证路径**：
+- JS 层全部通过：`tsc --noEmit` 零报错、`npx expo export --platform ios` 通过、
+  view-shot 已进 Podfile.lock（100→95 个 pod 来回一次后恢复）。
+- 模拟器 Debug 构建在 Air + Xcode 27.2 上暂时走不通，是工具链问题，
+  与地图照片的 JS 代码无关（链接失败的符号全在 React/Expo 的 C++ 层）。
+- 下一步验证建议（按顺序）：① 用户回家后用真机 Development Build
+  （`npx expo run:ios --device`，连 iPhone）实测 PNG 导出与 5 套风格；
+  ② 或走 EAS 云构建（Development Build），云端工具链版本可能不同；
+  ③ 不要为修模拟器构建去降 Xcode 或改 fmt——超出本次试用范围。
+- PNG 导出本身只在 JS 层改动（captureRef 3x），等真机跑通一次即算验证完成。

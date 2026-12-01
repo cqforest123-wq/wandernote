@@ -21,6 +21,8 @@ import AIScreen from './screens/AIScreen';
 import MapScreen from './screens/MapScreen';
 import MemoScreen from './screens/MemoScreen';
 import YearReportScreen from './screens/YearReportScreen';
+import MapPhotoScreen from './screens/MapPhoto/MapPhotoScreen';
+import { ENABLE_MAP_PHOTO_TRIAL } from './lib/featureFlags';
 import TripBudgetScreen from './screens/TripBudgetScreen';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -216,6 +218,7 @@ function MainApp() {
           {activeTab==='profile' && <>
             <Stack.Screen key={langKey+'Profile'} name="Profile">{props=><ProfileScreen {...props} trips={trips} clearLocalRecords={clearLocalRecords} restoreLocalRecords={restoreLocalRecords}/>}</Stack.Screen>
             <Stack.Screen key={langKey+'YearReport'} name="YearReport">{props=><YearReportScreen {...props} trips={trips}/>}</Stack.Screen>
+            {ENABLE_MAP_PHOTO_TRIAL && <Stack.Screen name="MapPhoto">{props=><MapPhotoScreen {...props}/>}</Stack.Screen>}
           </>}
           <Stack.Screen name="TripDetail">{props=><TripDetailScreen {...props} trips={trips} setTrips={setTrips}/>}</Stack.Screen>
           <Stack.Screen name="DayDetail">{props=><DayDetailScreen {...props} trips={trips} setTrips={setTrips}/>}</Stack.Screen>
