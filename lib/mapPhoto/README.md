@@ -156,8 +156,8 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 - 已实现（本地，不上传）：PDF（`expo-print` 渲染同款 HTML）、
   SVG（地图区矢量）、HTML（整图版式，可在浏览器打开/截图）。5 套风格下
   导出与预览用同一套风格配置。
-- **PNG 高清导出已实现（v4，见下）**：用 `react-native-view-shot`
-  4.0.3 抓预览区，3 倍分辨率。之前“未实现”是因为现有依赖里没有能把
+- **PNG 高清导出已实现（v4，4K 见 v7 下）**：用 `react-native-view-shot`
+  4.0.3 抓预览区，v7 起按比例 4K 导出。之前“未实现”是因为现有依赖里没有能把
   照片 + 线稿 + 文字合成 PNG 的工具（`expo-image-manipulator` 只能单图
   变换，`react-native-svg` 不能转栅格图）。
 
@@ -350,6 +350,53 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
   下次汇报”已过期——Release 构建已走通（见 v5），以后验证走 Release，
   不再死磕 Debug；源码编译 React（Xcode 27 fmt 不兼容）那条路也不用再试。
 
+## 本轮进展（v7，2026-12-02 晚，4K 导出）
+
+### 4K PNG 导出（已实现，待真机验证）
+
+- 实现：`doExportPng` 改成先按比例 4K 抓：3:4 约 2880×3840、4:3 约
+  3840×2880、1:1 约 3840×3840；`pixelRatio = 目标宽 / 预览宽`（真机预览宽
+  约 390，约 7.4–9.8 倍）。4K 抓取失败时自动降到 2K 再试一次，再失败降
+  到 3 倍；界面如实告诉实际导出的尺寸和用时。
+- 原照片分辨率：导出前用 `Image.getSize` 读原照片尺寸；原照片宽低于
+  目标宽时，界面会写“原照片约 W×H，低于 4K，本次为插值放大（线稿和文字
+  仍锐利）”。线稿和文字是矢量重绘，放大后依然锐利；照片清晰度上限是
+  原照片本身的分辨率，不能说成真 4K。
+- 用户口径（2026-12-02 晚）：App 可以大一点没关系，不是一定要 500MB，
+  不用为了省体积过度砍数据，优先保证清晰。
+- 验证（Air 实测）：`npm run check` 零报错；`npx expo export
+  --platform ios` 通过，bundle 14.3MB（与之前一致）；Release 构建见下。
+- 未验证：4K PNG 实际导出的文件大小、耗时、内存占用——没有可点按的
+  模拟器/真机，无法实测；等用户回家用真机 Development Build 按清单
+  第 8 条跑。
+
+### Release 构建与模拟器（2026-12-02 晚新情况）
+
+- 模拟器目的地不可用：`xcrun simctl list devices` 里 iOS 26.5 / 27.2
+  运行时全部 unavailable，`runtimes` 为空——之前能用的 iPhone 17
+  （iOS 26.5）模拟器已不在，很可能是用户清理磁盘时删掉了运行时。
+  以后模拟器验证要先重装运行时，或直接走真机。
+- 通用设备 Release 构建因签名失败：provisioning profile 不含本机开发
+  证书“Apple Development: TAO LI (97Y56P9KYX)”（App 与 Watch App 两个
+  target 都报），与代码无关；加 `CODE_SIGNING_ALLOWED=NO` 后
+  BUILD SUCCEEDED，编译链接没问题。真机安装前可能要在 Xcode 里刷新
+  证书/描述文件，等用户回家再看。
+
+### 地图取数速度重测（2026-12-02 晚，Air，全部失败——不是地区太密，是接口不通）
+
+- 方法：Node 直接跑仓库里的 `fetchMapDataForCenter`（0.08°×0.06° 整窗），
+  三处：皇后镇、深圳大鹏、托尔斯港。
+- 结果：三处全部失败，各约 73 秒后放弃，报错都是“OSM 接口 fetch
+  failed；Overpass 兜底 429”。随后 curl 核实：Air 上
+  api.openstreetmap.org（连 /api/capabilities）30 秒超时（000），
+  overpass.kumi.systems 也 30 秒超时；VM 上 OSM API 是通的（200，
+  2.3 秒），Overpass 同样超时。结论：Air 当前网络（成都）到 OSM API
+  不通，Overpass 目前两边都不通；不是这三个地方太密。
+- 2026-12-01 的成功数字仍为最后一次成功实测（皇后镇郊区整窗约
+  1.5MB / 约 10 秒；大鹏海岸约 5MB / 约 20 秒），本次不改写，只记下
+  本次失败。手机端按需取数本来就依赖用户当时网络，预设备用 + 自动切
+  预设的兜底更重要；全球真正靠 Geofabrik 本地切的路线不变。
+
 ### 真机手动验证清单（等用户回家，Development Build）
 
 前置：Air 上 `npx expo run:ios --device` 装 Development Build 到真机；
@@ -370,10 +417,11 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 7. 按需取数（低密度地区才试）：搜一个乡镇/郊区地名，点“下载此地地图”，
    应提示取数大小和耗时；市区（巴黎/基督城市区）应走兜底——自动切到
    最近离线预设并提示，不卡死。
-8. 导出 PNG（默认）：点“导出（默认高清 PNG，本地，不上传）”，相册里
-   应多一张约 1080×1440 的图（照片+线稿+文字都在上面），App 本地
+8. 导出 PNG（默认 4K）：点“导出 PNG（4K）”，相册里应多一张 4K 图
+   （3:4 约 2880×3840、4:3 约 3840×2880、1:1 约 3840×3840），界面会写
+   实际尺寸和用时；若原照片低于 4K，界面应写明是插值放大；App 本地
    `wandernote-map-photo/*.png` 里也应有一份；导出后界面应提示
-   “本地临时地图已删除”。
+   “本地临时地图已删除”。记下实际文件大小和用时。
 9. 缓存：离开地图照片页再回来，之前下载的临时地图应已清空（删完占用为 0），
    内置预设不受影响。
 10. iPhone Duo（如果用 Duo 测）：留意铰链附近的安全区，地图和文字

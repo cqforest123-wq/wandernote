@@ -33,6 +33,30 @@ const RATIOS = [
   { id: '1:1', label: '1:1 方版', w: 1, h: 1 },
 ];
 
+// 4K export targets (v7, 2026-12-02; user: App 可以大一点没关系，优先保证清晰，
+// 不一定非要 500MB，不用为了省体积过度砍数据）。view-shot captures the
+// on-screen preview, so the output size is preview size x pixelRatio.
+// Target long edge 3840: 3:4 -> 2880x3840, 4:3 -> 3840x2880,
+// 1:1 -> 3840x3840. pixelRatio = target width / preview width
+// (preview ~360-390 on a phone, so ~7.4-9.8x). A 3840x3840 frame is
+// ~14.7M pixels, ~59MB RGBA buffer plus the decoded photo, so a real
+// phone can run out of memory: if the 4K capture fails, retry once at
+// 2K (half the long edge), then at 3x, and tell the user the size that
+// was actually exported. Honest note: lines and text are vector redraws
+// and stay sharp at any size; the photo is sampled from the original,
+// so if the original photo is below 4K the output is an upscale,
+// not true 4K.
+const EXPORT_4K = {
+  '3:4': { w: 2880, h: 3840 },
+  '4:3': { w: 3840, h: 2880 },
+  '1:1': { w: 3840, h: 3840 },
+};
+const EXPORT_2K = {
+  '3:4': { w: 1440, h: 1920 },
+  '4:3': { w: 1920, h: 1440 },
+  '1:1': { w: 1920, h: 1920 },
+};
+
 const CONTINENT_CN = { Asia: '亚洲', Europe: '欧洲', 'North America': '北美洲', 'South America': '南美洲', Africa: '非洲', Oceania: '大洋洲' };
 const CONTINENT_ORDER = ['Asia', 'Europe', 'North America', 'South America', 'Africa', 'Oceania'];
 
@@ -389,11 +413,12 @@ export default function MapPhotoScreen({ navigation }) {
     }
   };
 
-  // High-resolution PNG: capture the on-screen preview (photo + SVG lines
-  // + text, exactly as previewed) with react-native-view-shot at 3x.
-  // No server, no tiles: the capture is the same local composite the user
-  // sees. Saved to Photos and to the local export dir, then the single
-  // current downloaded map is deleted, same as the other export paths.
+  // 4K PNG: capture the on-screen preview (photo + SVG lines + text,
+  // exactly as previewed) with react-native-view-shot at 4K pixelRatio,
+  // falling back to 2K then 3x if the capture fails (memory on a real
+  // phone). No server, no tiles: the capture is the same local composite
+  // the user sees. Saved to Photos and to the local export dir, then the
+  // single current downloaded map is deleted, same as the other paths.
   const doExportPng = async () => {
     if (exporting) return;
     if (!previewRef.current) {
@@ -401,14 +426,50 @@ export default function MapPhotoScreen({ navigation }) {
       return;
     }
     setExporting(true);
-    setExportStatus('正在本地生成高清 PNG…');
+    setExportStatus('正在本地生成 4K PNG…');
+    const startedAt = Date.now();
+    // Source photo resolution, for the honest upscaling note. getSize
+    // failure must never block the export.
+    let photoSize = null;
+    if (photoUri) {
+      try {
+        photoSize = await new Promise((resolve) => {
+          Image.getSize(photoUri, (w, h) => resolve({ w, h }), () => resolve(null));
+        });
+      } catch (e) {
+        photoSize = null;
+      }
+    }
+    const target4k = EXPORT_4K[ratioId] || EXPORT_4K['3:4'];
+    const target2k = EXPORT_2K[ratioId] || EXPORT_2K['3:4'];
+    const levels = [
+      { label: '4K', target: target4k, pixelRatio: target4k.w / layoutW },
+      { label: '2K', target: target2k, pixelRatio: target2k.w / layoutW },
+      { label: '3 倍', target: { w: layoutW * 3, h: totalHeight * 3 }, pixelRatio: 3 },
+    ];
+    let uri = null;
+    let level = null;
+    let lastErr = null;
+    for (const lv of levels) {
+      try {
+        uri = await captureRef(previewRef, {
+          format: 'png',
+          quality: 1,
+          result: 'tmpfile',
+          pixelRatio: lv.pixelRatio,
+        });
+        level = lv;
+        break;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    if (!uri || !level) {
+      setExportStatus(`PNG 导出失败：${lastErr?.message || lastErr}（可改用下面的 PDF / SVG 导出）`);
+      setExporting(false);
+      return;
+    }
     try {
-      const uri = await captureRef(previewRef, {
-        format: 'png',
-        quality: 1,
-        result: 'tmpfile',
-        pixelRatio: 3,
-      });
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
       const fileName = `map-photo-${stamp}.png`;
       let savedUri = uri;
@@ -434,8 +495,13 @@ export default function MapPhotoScreen({ navigation }) {
       }
       await clearCache().catch(() => {});
       await refreshCacheInfo();
+      const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
+      const fellBack = level.label !== '4K' ? `4K 抓取失败，已自动降到 ${level.label} 导出；` : '';
+      const upscaled = photoSize && photoSize.w < level.target.w
+        ? `原照片约 ${photoSize.w}×${photoSize.h}，低于 ${level.label}，本次为插值放大（线稿和文字仍锐利）；`
+        : '';
       setExportStatus(
-        `高清 PNG 已保存${photosNote}：\n${savedUri}\n约 ${layoutW * 3}×${totalHeight * 3} 像素（3 倍）\n本地临时地图已删除（只留当前一张）。`,
+        `高清 PNG 已保存${photosNote}：\n${savedUri}\n${level.label}，约 ${level.target.w}×${level.target.h} 像素，用时 ${secs} 秒\n${fellBack}${upscaled}本地临时地图已删除（只留当前一张）。`,
       );
     } catch (e) {
       setExportStatus(`PNG 导出失败：${e?.message || e}（可改用下面的 PDF / SVG 导出）`);
@@ -645,7 +711,7 @@ export default function MapPhotoScreen({ navigation }) {
           <Text style={s.sectionTitle}>6 · 导出（默认高清 PNG，本地，不上传）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={doExportPng} disabled={exporting}>
-              <Text style={s.btnText}>导出 PNG（高清）</Text>
+              <Text style={s.btnText}>导出 PNG（4K）</Text>
             </TouchableOpacity>
             <TouchableOpacity style={s.btn} onPress={doExportPdf} disabled={exporting}>
               <Text style={s.btnText}>导出 PDF</Text>
@@ -659,9 +725,13 @@ export default function MapPhotoScreen({ navigation }) {
             用完就删：每次只取当前一个 0.08×0.06 度的窗口，渲染、导出完就删，不长期存。离线预设按洲分组，只当示例。搜到新地方时先看本地有没有当前这张，没有再去公共免费 OSM 接口取一次；市区太密取不到时，点“申请采集此地”，电脑端会从 Geofabrik 分省包里切出来补上。
           </Text>
           <Text style={s.note}>
-            高清 PNG 导出：点“导出 PNG（高清）”，直接抓当前预览（照片 + 线稿 + 文字，
-            3 倍分辨率，约 {layoutW * 3}×{totalHeight * 3} 像素），存到系统相册和 App 本地目录，
-            全程本地、不上传。PDF / SVG / HTML 导出仍可用，是同一套版式。
+            高清 PNG 导出：点“导出 PNG（4K）”，直接抓当前预览（照片 + 线稿 + 文字，
+            按比例 4K：3:4 约 2880×3840、4:3 约 3840×2880、1:1 约 3840×3840），
+            存到系统相册和 App 本地目录，全程本地、不上传。4K 抓取失败时自动
+            降到 2K 再试一次，界面会如实告诉你实际导出的尺寸。PDF / SVG / HTML
+            导出仍可用，是同一套版式。
+            线稿和文字是矢量重绘，放大后依然锐利；照片的清晰度上限是原照片
+            本身的分辨率——原照片低于 4K 时，输出是插值放大，不能说成真 4K。
           </Text>
           <Text style={s.note}>数据：海岸线与道路为 OpenStreetMap 简化矢量（{MAP_PHOTO_ATTRIBUTION}，ODbL），
             海岸线另与 Natural Earth 10m（公共领域）核对；线稿仅作照片装饰，不作导航。</Text>
