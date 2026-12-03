@@ -671,7 +671,7 @@ export default function MapPhotoScreen({ navigation }) {
             ) : null}
           </View>
           {titleStyle === 'magazine' ? (
-            <Text style={s.miniText}>杂志标题：衬线大写地名 + 斜体副标题 + 经纬度坐标（随红点自动更新：{pinCoords}）+ 地图细框；导出 PNG 时一起进图。</Text>
+            <Text style={s.miniText}>杂志标题：衬线大写地名 + 斜体副标题 + 经纬度坐标（随红点自动更新：{pinCoords}）+ 地图细框；导出 PNG / PDF / SVG 时一起进图。</Text>
           ) : null}
           {style.contour ? (
             <Text style={s.miniText}>地形等高线风格：图中等高线为示意线（装饰用，非实测高程数据）；海岸线画成蓝色，作水体示意；小路画得更细更密。</Text>
