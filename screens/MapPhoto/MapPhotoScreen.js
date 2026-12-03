@@ -597,7 +597,7 @@ export default function MapPhotoScreen({ navigation }) {
                 <Text style={[s.citySub, { color: style.textColor }]}>{subtitle}</Text>
               </View>
             )}
-            {titleStyle === 'magazine' ? <View style={s.mapFrame} pointerEvents="none" /> : null}
+            {titleStyle === 'magazine' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
             <View style={s.scaleBar} pointerEvents="none">
               <View style={[s.scaleLine, { width: scalePx, backgroundColor: style.textColor }]} />
               <Text style={[s.scaleText, { color: style.textColor }]}>0 — {scale.km} km</Text>
@@ -806,7 +806,11 @@ const s = StyleSheet.create({
   citySubMag: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 3, opacity: 0.95 },
   cityCoordMag: { color: '#fff', fontSize: 10, letterSpacing: 2, marginTop: 3, opacity: 0.9 },
   ruleMag: { height: 1, width: 120, marginTop: 6, opacity: 0.8 },
-  mapFrame: { position: 'absolute', left: 8, top: 8, right: 8, bottom: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
+  // mapFrame colour comes from the style textColor (inline override at the
+  // render site), so the preview frame matches the export frame (textColor
+  // at 0.7 opacity) on all six styles - previously fixed white, invisible
+  // on the light styles and different from PDF/SVG/HTML export.
+  mapFrame: { position: 'absolute', left: 8, top: 8, right: 8, bottom: 8, borderWidth: 1 },
   cityEn: { color: '#fff', fontSize: 26, letterSpacing: 6, fontWeight: '600' },
   citySub: { color: '#fff', fontSize: 11, letterSpacing: 4, marginTop: 4, opacity: 0.9 },
   scaleBar: { position: 'absolute', left: 16, bottom: 10 },

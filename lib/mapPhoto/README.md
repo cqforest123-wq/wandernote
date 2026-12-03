@@ -459,7 +459,7 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 
 - 新增 `magazineTitleSvg(state)`：`titleStyle === 'magazine'` 时返回标题块 + 地图细框的 SVG 片段，否则返回空串；`buildMapSvg` 默认把它画进独立 SVG 文件（画在线条/水域/山峰/红点之后、署名之后，标题在最上层）。几何与预览一致：标题块 top 14px，城市名 Georgia 24px / letterSpacing 4 / 600，副标题 11px 斜体，坐标 10px / letterSpacing 2，细横线 120x1（基线 38 / 52 / 65，横线 y=72）；右上为 `text-anchor="end"`、x = 宽-16，居中为 `text-anchor="middle"`、x = 宽/2、横线居中；坐标无值时（旧调用）不画坐标行。
 - `buildExportHtml`（PDF 走这条）：杂志标题时 SVG 不再自带标题块，改由 HTML 浮层画标题 + 细框（`.magFrame` / `.magTitleRight` / `.magTitleCenter`），细框罩住整个地图 div（含渐隐条，`mapHeightPx+40`，与预览 mapArea 一致）；经典标题保持原样（HTML 浮层 `.title` / `.sub`，SVG 里无标题），行为不变。
-- 细框颜色与预览有一处有意不同：预览的细框是固定白色，在浅色风格（极简黑白、复古纸质）下几乎看不见；导出细框改用当套风格的 `textColor`（0.7 透明），6 套风格下都可见。
+- 细框颜色：v11 时导出细框改用当套风格的 `textColor`（0.7 透明），预览仍是固定白色，在浅色风格（极简黑白、复古纸质）下几乎看不见；v12 已把预览也改成 `textColor`（0.7 透明），两者一致，PNG（抓预览）与 PDF/SVG/HTML 的细框不再有差别，见 v12。
 - `MapPhotoScreen.js` 屏上说明同步改成“导出 PNG / PDF / SVG 时一起进图”。
 
 ### 验证（2026-12-03 晚，Air）
@@ -467,6 +467,24 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 - `npx tsc --noEmit` 零报错；`npx expo export --platform ios` 通过（提交前在 Air 上复核）。
 - 导出文件本地检查（Node 测试脚本，未进仓库）：用深圳大鹏预设的真实数据跑 `buildMapSvg` / `buildExportHtml`，杂志标题（右上/居中）与经典标题各一套，核对：城市名/副标题/坐标字符串在输出里、右上为 `text-anchor="end"`、居中为 `middle`、细框 rect 在、横线在、坐标行只在杂志标题时出现、经典标题输出里无杂志标题块、无重复标题；HTML 里杂志标题只出现一次（SVG 内不重复画）。
 - 限定（诚实写明）：以上只是生成文件的文本级核对，不是真机/模拟器点开验证——PDF 在 expo-print 里的实际排版、Georgia 在 PDF/SVG 里的实际渲染、标题与红点/地点名是否重叠，仍待 P2 真机清单第 13 条。
+
+## 本轮进展（v12，2026-12-03 晚，预览细框一致性修复 + P5 新预设准备）
+
+### 预览细框一致性修复（P3 遗留）
+
+- 问题：预览细框是固定白色 `rgba(255,255,255,0.7)`，导出细框（SVG rect / HTML `.magFrame`）用当套风格的 `textColor`（0.7 透明）；浅色风格下预览里细框几乎看不见，而且 PNG 导出是抓预览，PNG 的框与 PDF/SVG/HTML 的框颜色不一样。
+- 改法：`MapPhotoScreen.js` 里杂志标题时的细框 View 改成 `style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]}`；`mapFrame` 基础样式去掉固定白色边框色，只留位置与 1px 边框宽；`exporter.js` 头注释里“预览与导出有意不同”那段改成两者一致的说明。6 套风格的 `textColor`：网格线稿 / 蓝图 / 地形等高线 `#FFFFFF`，极简黑白 `#111111`，夜光 `#E8F6FF`，复古纸质 `#5A3E1B`。
+- 验证：`npx tsc --noEmit` 零报错；`npx expo export --platform ios` 通过（提交前在 Air 上复核，等 Air 空闲后跑，不与视频剪辑的模拟器验证并行抢机器）。
+- 限定（诚实写明）：以上只是代码与构建核对，不是真机验证——细框在 6 套风格下真机上是否都清晰、与红点/地点名/标题是否协调，仍待 P2 真机清单第 13 条。
+
+### P5 新预设准备（只做准备，不下载、不切块）
+
+- 准备文件：`scripts/presets-to-add.md`（新建；README 之前引用过这个文件名，但文件实际不存在，这次才补上）。11 个预设、10 份数据文件、10 个地区：开普敦、桌山、吉萨金字塔、蒲甘、吴哥窟、马赛马拉、塞伦盖蒂、维多利亚瀑布、乞力马扎罗、帕洛莱姆海滩。
+- 开普敦与桌山定为两个预设、共用一份数据：两地相距约 4.3 km，一个 0.16° × 0.12° 窗口能同时框住，只下一份南非包、只切一次，产出 `data/cape-town.js`，`presets.js` 里写两个条目（不同 pin 与标题），import 一次。
+- 取数窗口口径的核实：简报里写的 0.08° × 0.06° 是手机端按需下载窗口（`osm.js` 的 `DEFAULT_SPAN`），12 个已有预设的数据文件实测跨度是 0.16° × 0.12°（皇后镇 0.1599 × 0.1189，巴黎 0.16 × 0.12），构建脚本示例也是 `--span 0.16,0.12`；准备文件里的 bbox 全部按 0.16° × 0.12° 算，执行时如主 Muse 另有决定以他的为准，不要混用两种口径。
+- Geofabrik 包清单已在准备文件里逐个核实（2026-12-03 在 VM 上 `curl -I` 查的 Content-Length，快照值）：南非 406 MiB、埃及 171 MiB、缅甸 276 MiB、柬埔寨 40 MiB、肯尼亚 337 MiB、坦桑尼亚 674 MiB（塞伦盖蒂与乞力马扎罗共用）、津巴布韦 174 MiB、赞比亚 241 MiB（维多利亚瀑布北岸用）、印度 western-zone 213 MiB（不要下 1.64 GiB 的印度全国包），合计约 2.5 GiB。
+- 两个执行时注意点已写进准备文件：维多利亚瀑布 bbox 横跨赞比西河国界，津巴布韦包与赞比亚包要各切一次再 `osmium merge`；马赛马拉 / 塞伦盖蒂 / 乞力马扎罗路网稀疏，切出来先看条数再定接受与否。
+- 执行（等 mini 回来后在构建机上做）：下包 → `scripts/extract_region.py --span 0.16,0.12` 切块 → 写 `lib/mapPhoto/data/<id>.js` → 注册进 `presets.js` → `tsc` + `expo export` → 真机视觉记进 P2。不在酒店 Wi-Fi 下包，不在 Air 上切块。
 
 ## 本轮进展（v10，2026-12-03 晚，downloader 快速失败）
 
@@ -568,4 +586,4 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 3. P2 真机验证：等用户回家用真机 Development Build 按上面 14 条跑（证书/描述文件可能要在 Xcode 里刷新，见 v7）。
 4. ~~P3 PDF/SVG 杂志标题导出~~ 已完成（v11，见上）。PDF/SVG 在真机上的实际排版与字体仍待 P2 清单第 13 条。
 5. P4 真等高线：SRTM DEM + gdal_contour 构建机管线，按地区生成等高线 GeoJSON 当新 kind 随预设打包（每地区 DEM 约 100MB，构建机上做，手机端不下 DEM）。
-6. P5 新预设：11 张风格素材里的地点（开普敦、吉萨金字塔、蒲甘、吴哥窟、马赛马拉、塞伦盖蒂、维多利亚瀑布、桌山、乞力马扎罗、帕洛莱姆海滩等），走 Geofabrik + osmium 本地切，按洲分组加进 presets.js。
+6. P5 新预设：准备已完成（v12，`scripts/presets-to-add.md`：11 个预设 / 10 份数据 / 10 个地区，Geofabrik 包清单已逐个核实约 2.5 GiB，开普敦与桌山共用一份数据，bbox 口径 0.16° × 0.12° 已按已有预设实测核对）；执行（下包 + osmium 切块 + 注册进 presets.js）等 mini 回来后在构建机上做，不在酒店 Wi-Fi 下包。
