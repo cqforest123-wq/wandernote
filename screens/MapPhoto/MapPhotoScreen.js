@@ -19,8 +19,8 @@ import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Sto
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
-import { filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines } from '../../lib/mapPhoto/render';
-import { gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
+import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines } from '../../lib/mapPhoto/render';
+import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
 import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
 import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../lib/mapPhoto/styles';
 import { fetchMapDataForCenter, listPendingRequests, requestRegion } from '../../lib/mapPhoto/downloader';
@@ -82,6 +82,8 @@ export default function MapPhotoScreen({ navigation }) {
   const [mapData, setMapData] = useState(preset.data);
   const [mapSource, setMapSource] = useState('preset');
   const [styleId, setStyleId] = useState(DEFAULT_MAP_PHOTO_STYLE_ID);
+  const [titleStyle, setTitleStyle] = useState('classic');
+  const [titlePos, setTitlePos] = useState('right');
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
   const [cacheInfo, setCacheInfo] = useState(null);
@@ -109,6 +111,11 @@ export default function MapPhotoScreen({ navigation }) {
     [mapData, layoutW, mapHeightPx],
   );
   const polylines = useMemo(() => filterPolylines(rawPolylines, style), [rawPolylines, styleId]);
+  const contours = useMemo(
+    () => (style.contour && bbox ? contourRings(layoutW, mapHeightPx, presetId) : []),
+    [style, bbox, layoutW, mapHeightPx, presetId],
+  );
+  const pinCoords = formatCoord(pin.lat, pin.lng);
   const pinPx = useMemo(
     () => (bbox ? project(pin.lng, pin.lat, bbox, layoutW, mapHeightPx) : { x: layoutW / 2, y: mapHeightPx / 2 }),
     [pin, bbox, layoutW, mapHeightPx],
@@ -376,6 +383,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
+      titleStyle, titlePos, pinCoords,
       photoDataUri, totalWidth: layoutW, totalHeight, mapHeightPx,
     };
   };
@@ -551,6 +559,10 @@ export default function MapPhotoScreen({ navigation }) {
               ) : (
                 <Rect x="0" y="0" width={layoutW} height={mapHeightPx + 48} fill="url(#fade)" />
               )}
+              {contours.map((pts, i) => (
+                <Polyline key={`c${i}`} points={pts} fill="none" stroke="#FFFFFF"
+                  strokeWidth="0.5" strokeOpacity="0.35" strokeLinejoin="round" strokeLinecap="round" />
+              ))}
               {polylines.map((l, i) => (
                 <Polyline key={i} points={l.points} fill="none" stroke={lineColorFor(style, l.kind)}
                   strokeWidth={lineWidthFor(style, l.kind)} strokeOpacity={lineOpacityFor(style, l.kind)}
@@ -572,10 +584,20 @@ export default function MapPhotoScreen({ navigation }) {
                 {MAP_PHOTO_ATTRIBUTION}
               </SvgText>
             </Svg>
-            <View style={s.titleBlock} pointerEvents="none">
-              <Text style={[s.cityEn, { color: style.textColor }]}>{cityEn}</Text>
-              <Text style={[s.citySub, { color: style.textColor }]}>{subtitle}</Text>
-            </View>
+            {titleStyle === 'magazine' ? (
+              <View style={titlePos === 'center' ? s.titleBlockMagCenter : s.titleBlockMagRight} pointerEvents="none">
+                <Text style={[s.cityEnMag, { color: style.textColor }]}>{cityEn}</Text>
+                <Text style={[s.citySubMag, { color: style.textColor }]}>{subtitle}</Text>
+                <Text style={[s.cityCoordMag, { color: style.textColor }]}>{pinCoords}</Text>
+                <View style={[s.ruleMag, { backgroundColor: style.textColor }]} />
+              </View>
+            ) : (
+              <View style={s.titleBlock} pointerEvents="none">
+                <Text style={[s.cityEn, { color: style.textColor }]}>{cityEn}</Text>
+                <Text style={[s.citySub, { color: style.textColor }]}>{subtitle}</Text>
+              </View>
+            )}
+            {titleStyle === 'magazine' ? <View style={s.mapFrame} pointerEvents="none" /> : null}
             <View style={s.scaleBar} pointerEvents="none">
               <View style={[s.scaleLine, { width: scalePx, backgroundColor: style.textColor }]} />
               <Text style={[s.scaleText, { color: style.textColor }]}>0 — {scale.km} km</Text>
@@ -629,11 +651,36 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.sectionTitle}>4 · 文字</Text>
+          <Text style={s.sectionTitle}>4 · 标题版式（杂志风）</Text>
+          <View style={s.row}>
+            <TouchableOpacity style={[s.chip, titleStyle === 'classic' && s.chipOn]} onPress={() => setTitleStyle('classic')}>
+              <Text style={[s.chipText, titleStyle === 'classic' && s.chipTextOn]}>经典标题</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[s.chip, titleStyle === 'magazine' && s.chipOn]} onPress={() => setTitleStyle('magazine')}>
+              <Text style={[s.chipText, titleStyle === 'magazine' && s.chipTextOn]}>杂志标题</Text>
+            </TouchableOpacity>
+            {titleStyle === 'magazine' ? (
+              <>
+                <TouchableOpacity style={[s.chip, titlePos === 'right' && s.chipOn]} onPress={() => setTitlePos('right')}>
+                  <Text style={[s.chipText, titlePos === 'right' && s.chipTextOn]}>右上</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[s.chip, titlePos === 'center' && s.chipOn]} onPress={() => setTitlePos('center')}>
+                  <Text style={[s.chipText, titlePos === 'center' && s.chipTextOn]}>居中</Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
+          {titleStyle === 'magazine' ? (
+            <Text style={s.miniText}>杂志标题：衬线大写地名 + 斜体副标题 + 经纬度坐标（随红点自动更新：{pinCoords}）+ 地图细框；导出 PNG 时一起进图。</Text>
+          ) : null}
+          {style.contour ? (
+            <Text style={s.miniText}>地形等高线风格：图中等高线为示意线（装饰用，非实测高程数据）；海岸线画成蓝色，作水体示意；小路画得更细更密。</Text>
+          ) : null}
+          <Text style={s.sectionTitle}>5 · 文字</Text>
           <TextInput style={s.input} value={cityEn} onChangeText={setCityEn} placeholder="城市英文名，如 SHENZHEN" autoCapitalize="characters" />
           <TextInput style={s.input} value={subtitle} onChangeText={setSubtitle} placeholder="副标题，如 GUANGDONG · CHINA" autoCapitalize="characters" />
           <TextInput style={s.input} value={locationName} onChangeText={setLocationName} placeholder="地点名，如 Shenzhen Talent Park" />
-          <Text style={s.sectionTitle}>5 · 搜地名 / 拖红点（系统地理编码，不联网查库）</Text>
+          <Text style={s.sectionTitle}>6 · 搜地名 / 拖红点（系统地理编码，不联网查库）</Text>
           <View style={s.row}>
             <TextInput style={[s.input, s.flex]} value={query} onChangeText={setQuery} placeholder="输入地名，如 巴黎铁塔、东京塔" returnKeyType="search" onSubmitEditing={searchPlace} />
             <TouchableOpacity style={s.btn} onPress={searchPlace} disabled={searching || downloading}>
@@ -708,7 +755,7 @@ export default function MapPhotoScreen({ navigation }) {
                 }} />
             </MapView>
           ) : null}
-          <Text style={s.sectionTitle}>6 · 导出（默认高清 PNG，本地，不上传）</Text>
+          <Text style={s.sectionTitle}>7 · 导出（默认高清 PNG，本地，不上传）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={doExportPng} disabled={exporting}>
               <Text style={s.btnText}>导出 PNG（4K）</Text>
@@ -753,6 +800,13 @@ const s = StyleSheet.create({
   photoPlaceholderText: { color: '#fff', fontSize: 14 },
   mapArea: { position: 'absolute', left: 0, top: 0, width: '100%' },
   titleBlock: { position: 'absolute', left: 16, top: 14 },
+  titleBlockMagRight: { position: 'absolute', right: 16, top: 14, alignItems: 'flex-end' },
+  titleBlockMagCenter: { position: 'absolute', left: 0, right: 0, top: 12, alignItems: 'center' },
+  cityEnMag: { color: '#fff', fontSize: 24, letterSpacing: 4, fontWeight: '600', fontFamily: 'Georgia' },
+  citySubMag: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 3, opacity: 0.95 },
+  cityCoordMag: { color: '#fff', fontSize: 10, letterSpacing: 2, marginTop: 3, opacity: 0.9 },
+  ruleMag: { height: 1, width: 120, marginTop: 6, opacity: 0.8 },
+  mapFrame: { position: 'absolute', left: 8, top: 8, right: 8, bottom: 8, borderWidth: 1, borderColor: 'rgba(255,255,255,0.7)' },
   cityEn: { color: '#fff', fontSize: 26, letterSpacing: 6, fontWeight: '600' },
   citySub: { color: '#fff', fontSize: 11, letterSpacing: 4, marginTop: 4, opacity: 0.9 },
   scaleBar: { position: 'absolute', left: 16, bottom: 10 },
