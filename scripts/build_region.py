@@ -155,7 +155,17 @@ def main():
     ap.add_argument("--span", default="0.16,0.12", help="lng,lat degrees")
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--tmpdir", default="/tmp/mapphoto-osm")
+    ap.add_argument("--extra-minor", default="",
+                    help="comma-separated extra highway=* values kept as minor for THIS run only (e.g. track); highway=path is never kept")
     args = ap.parse_args()
+    # Kilimanjaro 2026-12-05, plan (a): --extra-minor track keeps the 12
+    # highway=track mountain access tracks as minor for this run only.
+    # highway=path (138 hiking trails) is still NOT kept, so trails are
+    # not drawn as roads. No other preset is re-cut with this flag.
+    global MINOR
+    if args.extra_minor:
+        MINOR = MINOR | {v.strip() for v in args.extra_minor.split(",") if v.strip()}
+        print(f"  extra-minor highway values, this run only: {args.extra_minor}")
     clat, clng = (float(v) for v in args.center.split(","))
     span_lng, span_lat = (float(v) for v in args.span.split(","))
     minlng, minlat = clng - span_lng / 2, clat - span_lat / 2

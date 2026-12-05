@@ -4,10 +4,12 @@
 写 `lib/mapPhoto/data/<id>.js` → 注册进 `presets.js`）等 Mac mini M4
 回来后在构建机上做，不要在酒店 Wi-Fi 下大包，不要在 Air 上切块。
 
-来源：11 张风格素材（豆包 AI 生成图）里的地点。11 张图 = 10 个地区，
-开普敦出现 2 张（城市 + 桌山），所以是 **11 个预设、10 份数据文件**。
+来源：风格素材（豆包 AI 生成图）里的地点。总表共 10 个预设、9 个地区
+（开普敦出现 2 个预设：城市 + 桌山，共用一份数据），即 **10 个预设、9 份数据文件**。
 
-执行完后预设总数：12 → 23。
+执行完后预设总数：12 → 22。
+
+> 注（2026-12-05 纠正）：原标题写“11 张图、11 个预设、10 份数据文件、总数 12 → 23”，与总表（10 个预设、9 个地区、9 份数据文件）不符；未找到第 11 个地点（第 11 张素材图）的依据，可能是标题笔误，待用户确认是否有遗漏的素材图地点。总表未动。
 
 ## 决定 1：取数窗口口径——0.16° × 0.12°，不是 0.08° × 0.06°
 
@@ -127,6 +129,9 @@ continent / country 按总表里的地区写；`night: false`；`skyColor` 默�
    center = pin `{ lat: -3.0758, lng: 37.3533 }`，peak 故意不另写——
    红点本身就是峰顶，另写 peak 会在同一点叠两个标注。
    waters 无。注意：山区公路稀疏，同 6、7，先看数据。
+   （2026-12-05 执行结果：按方案 (a)，extract_region.py --extra-minor track
+   只收 12 条 highway=track 为 minor，138 条 highway=path 不收，产出
+   kilimanjaro.js 2.5KB / 12 条，已注册。）
 10. **palolem-beach** — cityEn `PALOLEM`，cityCn `帕洛莱姆`，
     short `帕洛莱姆海滩`，subtitle `GOA · INDIA`，locationName `Palolem Beach`，
     locationCn `帕洛莱姆海滩`，center = pin `{ lat: 15.01, lng: 74.0233 }`，
@@ -149,7 +154,7 @@ continent / country 按总表里的地区写；`night: false`；`skyColor` 默�
 3. 核对每个产出：红点在 bbox 内、文件非空、条数合理（稀疏地区先看
    条数再定接受与否）；`presets.js` 里加 import + 条目（table-mountain
    共用 cape-town 的 import，不另写 import）；`README.md` 里预设数
-   12 → 23、体积约 10 MB → 实测值。
+   12 → 22、体积约 10 MB → 实测值。
 4. 验证：`npx tsc --noEmit` 零报错；`npx expo export --platform ios` 通过；
    真机视觉（新预设在 6 套风格下的效果、peak/waters 标注位置）记进
    真机清单 P2，不在这批编造。
@@ -158,7 +163,7 @@ continent / country 按总表里的地区写；`night: false`；`skyColor` 默�
 
 ## 体积估算（执行时以实测为准）
 
-12 个已有预设合计约 10 MB。新 10 份数据里开普敦、吉萨、吴哥窟、
+12 个已有预设合计约 10 MB。新 9 份数据里开普敦、吉萨、吴哥窟、
 帕洛莱姆是城镇/景区路网，估计各 0.5–2 MB；马赛马拉、塞伦盖蒂、
 乞力马扎罗是稀疏区，估计各 <0.5 MB；合计估计新增 5–9 MB，
 执行完预设数据总量约 15–19 MB。App 可以大一点没关系（用户 2026-12-02
