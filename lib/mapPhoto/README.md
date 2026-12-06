@@ -53,7 +53,7 @@ osmium 切示例预设。** 密集市区不要在手机上硬取——实测会�
 ### 删完后磁盘占用（实测口径）
 
 - 手机：编辑器打开时本地临时地图 1 张，约 100-400KB；离开或导出后
-  清掉，占用回到 0。离线预设 22 城合计约 12MB，随 App 安装包走，
+  清掉，占用回到 0。离线预设 22 城合计约 12.5MB，随 App 安装包走，
   不占缓存。
 - Air：构建时分省包一次下一个、用完即删，不长期存；/tmp 里只留
   新西兰包 388MB、法罗包 8MB（历史遗留，可删）。欧洲等大包不要
@@ -142,14 +142,15 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
   深圳大鹏 101 KB（516 条线）、深圳湾 281 KB（1516 条线）、重庆
   282 KB（1500 条线）、基督城 974 KB（5282 条线）、托尔斯港 201 KB
   （1102 条线）、皇后镇 130 KB（694 条线），合计约 2.0 MB；v3 新增
-  六大洲 6 城示例——巴黎 2.0MB（10819 条线）、东京 1.2MB（6666 条）、
+  六大洲 6 城示例——巴黎 2.2MB（11556 条线，含真等高线 737 条）、东京 1.2MB（6666 条）、
   纽约 1.4MB（7366 条）、里约 1.0MB（5182 条）、开罗 722KB（3605 条）、
   悉尼 1.7MB（9134 条），合计约 8.0MB；P5 新增 9 份数据（2026-12-05，
-  mini 实测）——开普敦 828KB（4453 条，桌山共用）、吉萨金字塔 450KB
+  mini 实测）——开普敦 1.1MB（4800 条，含真等高线 347 条，桌山共用）、吉萨金字塔 450KB
   （2277 条）、蒲甘 229KB（1296 条）、吴哥窟 289KB（1593 条）、马赛马拉
   5.3KB（26 条）、塞伦盖蒂 5.2KB（24 条）、维多利亚瀑布 131KB（722 条）、
-  帕洛莱姆海滩 69KB（364 条）、乞力马扎罗 2.5KB（12 条），合计约 2.0MB。
-  22 城合计约 12MB，随 App 安装包走。注意：密集市区的预设比原来三城大得多（巴黎 2MB），因为 OSM
+  帕洛莱姆海滩 69KB（364 条）、乞力马扎罗 2.5KB（12 条），合计约 2.0MB；
+  P4-1 真等高线（2026-12-06，见下）另增约 0.55MB（开普敦 +319KB、巴黎 +243KB）。
+  22 城合计约 12.5MB，随 App 安装包走。注意：密集市区的预设比原来三城大得多（巴黎 2.2MB），因为 OSM
   的路在每个路口都断成一段，主干道就有 9619 段；想要再瘦，可以把
   主干道也按长度取前 4000 条（改 build_global.py 一行），但网格会
   变稀。单次按需取数的地区一般 100–400 KB 一份，导出后删除。
@@ -525,7 +526,7 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 
 已完成：
 - 22 个离线预设（深圳大鹏/深圳湾/重庆/基督城/托尔斯港/皇后镇/巴黎/东京/纽约/里约/开罗/悉尼/开普敦/桌山/吉萨金字塔/蒲甘/吴哥窟/马赛马拉/塞伦盖蒂/维多利亚瀑布/帕洛莱姆海滩/乞力马扎罗，合计约 12MB）
-- 6 套风格：网格线稿（默认）、蓝图、极简黑白、夜光、复古纸质、地形等高线（第 6 套，示意线，见 v8）
+- 6 套风格：网格线稿（默认）、蓝图、极简黑白、夜光、复古纸质、地形等高线（第 6 套；开普敦/巴黎为真等高线 P4-1，其余预设仍为示意线，见 v8）
 - 杂志标题版式（可开关，右上/居中，坐标随红点自动算，PNG 导出一起进图；PDF/SVG/HTML 导出也已接进，见 v11）
 - 4K PNG 导出（3:4 约 2880x3840、4:3 约 3840x2880、1:1 约 3840x3840，失败降 2K 再降 3 倍，原照片低于 4K 时写明插值放大）
 - downloader：片间 10 秒、429 重试最多 3 次、Retry-After 睡眠封顶 60 秒、单片 60 秒超时、单片 raw 超 6MB 分裂、叶子片上限 64
@@ -540,7 +541,7 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 - 真机 PNG 导出与 6 套风格、杂志标题重叠、4K 文件大小/耗时/内存（无真机/模拟器点开）
 - downloader 完整取数实测（见下，本次未通过）
 - ~~PDF/SVG 杂志标题导出（exporter 未接）~~ 已完成（v11，P3）
-- 真等高线数据（需 SRTM DEM + gdal_contour，见 v8 待办）
+- 真等高线数据：P4-1 试点完成（开普敦/巴黎，2026-12-06，见下）；其余 20 个预设待批量
 
 ### downloader 完整取数实测（2026-12-03 15:20，Air，结论：未通过——出口 IP 已被 OSM 限速 1 小时，间隔逻辑没机会跑起来）
 
@@ -590,5 +591,15 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 2. ~~P1 快速失败~~ 已完成（v10，见上）。
 3. P2 真机验证：等用户回家用真机 Development Build 按上面 14 条跑（证书/描述文件可能要在 Xcode 里刷新，见 v7）。
 4. ~~P3 PDF/SVG 杂志标题导出~~ 已完成（v11，见上）。PDF/SVG 在真机上的实际排版与字体仍待 P2 清单第 13 条。
-5. P4 真等高线：SRTM DEM + gdal_contour 构建机管线，按地区生成等高线 GeoJSON 当新 kind 随预设打包（每地区 DEM 约 100MB，构建机上做，手机端不下 DEM）。
+5. P4 真等高线：P4-1 试点完成（2026-12-06，mini，见下）；P4-2/3 批量待主Muse审过试点后再定。
 6. P5 新预设：执行完成（2026-12-05，mini）：9 个 Geofabrik 包已下（约 2.5 GiB，存 /Volumes/1T/geofabrik-p5/）、9 份数据全部切出并注册 10 个预设（开普敦/桌山共用一份数据），tsc + expo export 通过；乞力马扎罗按方案 (a) 产出——bbox 内只有 highway=path/track，extract_region.py --extra-minor track 只收 12 条 track 为 minor，138 条 path 不收（见 presets.js 注释与本轮报告）。另：准备文件标题数已按总表纠正为 10 预设/9 数据（原写 11/10），待用户确认是否有遗漏的素材图地点。真机视觉记进 P2。
+
+### P4-1 真等高线试点（2026-12-06，mini 构建机）
+
+数据源：Copernicus DEM GLO-30（WorldDEM-30，DSM，30m），AWS 公开桶免注册下载；GDAL 3.13.3（`brew install gdal`）。管线：`gdalbuildvrt` → `gdalwarp -te`（bbox 外扩 0.02°）→ `gdal_contour -a elev` → `scripts/build_contours.py`（RDP 简化、滤 <50m 碎线、滤 0 米线、按精确 bbox 裁、计曲线每 5 条加粗）→ 合并进数据文件（只追加 `kind:"contour"` 要素，原有路网/海岸要素、bbox、注册均未动）。DEM 只存构建机（`/Volumes/1T/mapphoto-dem-p4/`），手机端不下 DEM。
+
+- 开普敦（桌山共用）：25m 等高距，347 条、43 层（25–1075m，桌山 1085m），+319KB；渲染：topo 风格画真等高线，计曲线（125m 倍数）加粗。
+- 巴黎：20m 等高距（10m 初值实测 1.6MB，DSM 建筑噪声太多，校准后改 20m），737 条、7 层（20–140m），+243KB；RDP 0.0003°、碎线 <200m。平坦城市分档（10–80KB）按实测修正：DSM 城市即使 20m 也要约 200–400KB，批量时按此口径，不硬套旧分档。
+- 渲染：只有 topo 风格画真等高线（其余 5 套不画）；有真数据的预设隐藏示意环、界面文案改称实测高程数据；无数据的预设仍画示意环并标注示意线。`tsc` 零报错、`expo export` 通过。
+- 署名：数据文件 `properties.source` 追加 `produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved`；分发附带免责：`The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30`。成图角落署名仍只留 OSM 一行，DEM 来源写在数据文件与本 README，不进角落。
+- 真机视觉（topo 下真等高线是否遮挡路网/红点）仍待 P2。

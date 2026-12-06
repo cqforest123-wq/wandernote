@@ -111,9 +111,15 @@ export default function MapPhotoScreen({ navigation }) {
     [mapData, layoutW, mapHeightPx],
   );
   const polylines = useMemo(() => filterPolylines(rawPolylines, style), [rawPolylines, styleId]);
+  // True when this preset carries real P4 contour data; then the schematic
+  // rings are hidden and the caption switches from "schematic" to real data.
+  const hasRealContours = useMemo(
+    () => (mapData?.features || []).some((f) => f?.properties?.kind === 'contour'),
+    [mapData],
+  );
   const contours = useMemo(
-    () => (style.contour && bbox ? contourRings(layoutW, mapHeightPx, presetId) : []),
-    [style, bbox, layoutW, mapHeightPx, presetId],
+    () => (style.contour && bbox && !hasRealContours ? contourRings(layoutW, mapHeightPx, presetId) : []),
+    [style, bbox, layoutW, mapHeightPx, presetId, hasRealContours],
   );
   const pinCoords = formatCoord(pin.lat, pin.lng);
   const pinPx = useMemo(
@@ -565,7 +571,7 @@ export default function MapPhotoScreen({ navigation }) {
               ))}
               {polylines.map((l, i) => (
                 <Polyline key={i} points={l.points} fill="none" stroke={lineColorFor(style, l.kind)}
-                  strokeWidth={lineWidthFor(style, l.kind)} strokeOpacity={lineOpacityFor(style, l.kind)}
+                  strokeWidth={lineWidthFor(style, l.kind, l.index)} strokeOpacity={lineOpacityFor(style, l.kind, l.index)}
                   strokeLinejoin="round" strokeLinecap="round" />
               ))}
               {(preset.waters || []).map((w, i) => (
@@ -674,7 +680,9 @@ export default function MapPhotoScreen({ navigation }) {
             <Text style={s.miniText}>杂志标题：衬线大写地名 + 斜体副标题 + 经纬度坐标（随红点自动更新：{pinCoords}）+ 地图细框；导出 PNG / PDF / SVG 时一起进图。</Text>
           ) : null}
           {style.contour ? (
-            <Text style={s.miniText}>地形等高线风格：图中等高线为示意线（装饰用，非实测高程数据）；海岸线画成蓝色，作水体示意；小路画得更细更密。</Text>
+            <Text style={s.miniText}>{hasRealContours
+              ? '地形等高线风格：图中等高线为实测高程数据（Copernicus WorldDEM-30），每 5 条加粗一条为计曲线；海岸线画成蓝色，作水体示意；小路画得更细更密。'
+              : '地形等高线风格：图中等高线为示意线（装饰用，非实测高程数据）；海岸线画成蓝色，作水体示意；小路画得更细更密。'}</Text>
           ) : null}
           <Text style={s.sectionTitle}>5 · 文字</Text>
           <TextInput style={s.input} value={cityEn} onChangeText={setCityEn} placeholder="城市英文名，如 SHENZHEN" autoCapitalize="characters" />
