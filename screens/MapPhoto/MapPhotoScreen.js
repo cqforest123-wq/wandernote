@@ -9,6 +9,12 @@
 // 可拖动、缩放、调透明度；线稿风格（透明底）默认，填色底图只作可选项。
 // 导出仍走现有 PNG / 4K 管线（抓预览，所见即所得）；PDF / SVG / HTML
 // 按经典版式生成，全幅模式下不提供，避免导出与预览不一致。
+// P0-2 (2026-12-07) 高光海报一键生成：杂志标题版之外新增极简数据版
+// （小标题 + 里程/爬升/日期 + 细框，左上）；第 4 节有“一键生成高光
+// 海报”按钮（一次套用当前模板：大标题/数据行 + 细框）与“换照片”
+// 按钮（只换底图，模板、标题、坐标、细框、叠加层位置都不动）。
+// PNG 导出直接抓预览（所见即所得）；PDF / SVG / HTML 走 exporter.js
+// 的同几何 dataTitleSvg，预览与导出一致。
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Image, PanResponder, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -24,7 +30,7 @@ import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Sto
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
-import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, nudgeLabelBelowTitle, pinLabelLayout, textShadowColorFor, titleZoneFor } from '../../lib/mapPhoto/render';
+import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleZoneFor } from '../../lib/mapPhoto/render';
 import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
 import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
 import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../lib/mapPhoto/styles';
@@ -92,6 +98,10 @@ export default function MapPhotoScreen({ navigation }) {
   const [styleId, setStyleId] = useState(DEFAULT_MAP_PHOTO_STYLE_ID);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
+  // P0-2 高光海报：极简数据版的三项数据（预设里没有里程/爬升/日期，
+  // 全由用户填；空项不显示）。posterStatus 是“一键套用”后的确认文案。
+  const [posterData, setPosterData] = useState({ distance: '', climb: '', date: '' });
+  const [posterStatus, setPosterStatus] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
   const [cacheInfo, setCacheInfo] = useState(null);
@@ -183,16 +193,37 @@ export default function MapPhotoScreen({ navigation }) {
   // pin-label flip (keep the location name inside the right edge), and
   // subtitle shadow colour (dark shadow for light text, light for dark).
   const titleZone = useMemo(
-    () => titleZoneFor({ titleStyle, titlePos, cityEn, mapWidth: layoutW }),
-    [titleStyle, titlePos, cityEn, layoutW],
+    () => titleZoneFor({ titleStyle, titlePos, cityEn, subtitle, posterData, mapWidth: layoutW }),
+    [titleStyle, titlePos, cityEn, subtitle, posterData, layoutW],
   );
   const subShadowColor = textShadowColorFor(style);
+  // Boxes of the other map labels (peak + waters, after their own nudge
+  // below the title zone), in map px — pinLabelLayout must not put the
+  // pin label on top of them either (P0-2). Same geometry as the labels
+  // rendered below (12px, halfCharWidth 3.5).
+  const labelBoxes = useMemo(() => {
+    const boxes = [];
+    for (const w of preset.waters || []) {
+      const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx, w.label, titleZone);
+      const hw = w.label.length * 3.5;
+      boxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
+    }
+    if (preset.peak) {
+      const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx, preset.peak.label, titleZone);
+      const hw = preset.peak.label.length * 3.5;
+      boxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
+    }
+    return boxes;
+  }, [preset, layoutW, mapHeightPx, titleZone]);
   // Pin location label: single line left/right when it fits, two lines above
-  // the pin when it does not (v13 pinLabelLayout in render.js).
+  // the pin when it does not (v13 pinLabelLayout in render.js, extended P0-2).
   const pinLabel = useMemo(
-    () => pinLabelLayout(pinPx, locationName, layoutW, titleZone),
-    [pinPx, locationName, layoutW, titleZone],
+    () => pinLabelLayout(pinPx, locationName, layoutW, titleZone, 13, mapHeightPx, labelBoxes),
+    [pinPx, locationName, layoutW, titleZone, mapHeightPx, labelBoxes],
   );
+  // P0-2 data poster line, shared with the SVG / HTML export so preview
+  // and export print the same text.
+  const dataLine = useMemo(() => posterDataLine(posterData), [posterData]);
 
   const refreshPendingRequests = async () => {
     try {
@@ -370,6 +401,22 @@ export default function MapPhotoScreen({ navigation }) {
     }
   };
 
+  // P0-2 一键套用高光海报：把当前选中的海报模板一次成图。杂志版：
+  // 大标题 + 副标题 + 坐标 + 细框，右上；数据版：小标题 + 数据行 +
+  // 细框，左上（日期空着时填今天）。只改标题与排版，不动照片、
+  // 地点、风格与叠加层。经典标题没有细框与坐标行，一键套用时只提示。
+  const applyPosterTemplate = () => {
+    if (titleStyle === 'magazine') {
+      setTitlePos('right');
+      setPosterStatus('已套用杂志标题版高光海报：大标题 + 副标题 + 坐标 + 细框一次成图。换照片与标题即可导出 PNG（4K）。');
+    } else if (titleStyle === 'data') {
+      setPosterData((d) => (d.date ? d : { ...d, date: new Date().toISOString().slice(0, 10) }));
+      setPosterStatus('已套用极简数据版高光海报：小标题 + 里程 / 爬升 / 日期 + 细框一次成图。换照片与标题即可导出 PNG（4K）。');
+    } else {
+      setPosterStatus('经典标题没有细框与坐标行：点“杂志标题版”或“极简数据版”，再点一键套用。');
+    }
+  };
+
   // Fine pin nudges: ~50 m per tap, for when dragging is too coarse.
   const movePinBy = (dLat, dLng) => {
     setPin((p) => ({ lat: p.lat + dLat, lng: p.lng + dLng }));
@@ -460,7 +507,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, pinCoords,
+      titleStyle, titlePos, pinCoords, posterData,
       photoDataUri, totalWidth: layoutW, totalHeight, mapHeightPx,
     };
   };
@@ -679,13 +726,19 @@ export default function MapPhotoScreen({ navigation }) {
           <Text style={[s.cityCoordMag, { color: style.textColor }]}>{pinCoords}</Text>
           <View style={[s.ruleMag, { backgroundColor: style.textColor }]} />
         </View>
+      ) : titleStyle === 'data' ? (
+        <View style={s.titleBlockData} pointerEvents="none">
+          <Text style={[s.cityEnData, { color: style.textColor }]}>{cityEn}</Text>
+          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          {dataLine ? <Text style={[s.dataLine, { color: style.textColor }]}>{dataLine}</Text> : null}
+        </View>
       ) : (
         <View style={s.titleBlock} pointerEvents="none">
           <Text style={[s.cityEn, { color: style.textColor }]}>{cityEn}</Text>
           <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
         </View>
       )}
-      {titleStyle === 'magazine' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
+      {titleStyle === 'magazine' || titleStyle === 'data' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
       <View style={s.scaleBar} pointerEvents="none">
         <View style={[s.scaleLine, { width: scalePx, backgroundColor: style.textColor }]} />
         <Text style={[s.scaleText, { color: style.textColor }]}>0 — {scale.km} km</Text>
@@ -822,13 +875,26 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.sectionTitle}>4 · 标题版式（杂志风）</Text>
+          <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
+          <View style={s.row}>
+            <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
+              <Text style={s.btnText}>✦ 一键生成高光海报</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.btn} onPress={() => pickPhoto()}>
+              <Text style={s.btnText}>换照片</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={s.miniText}>点“一键生成高光海报”：按下边选中的模板一次成图（大标题 / 数据行 + 细框），用户只换照片与标题。点“换照片”只换底图，模板、标题、坐标、细框、叠加层位置都不动。</Text>
+          {posterStatus ? <Text style={s.status}>{posterStatus}</Text> : null}
           <View style={s.row}>
             <TouchableOpacity style={[s.chip, titleStyle === 'classic' && s.chipOn]} onPress={() => setTitleStyle('classic')}>
               <Text style={[s.chipText, titleStyle === 'classic' && s.chipTextOn]}>经典标题</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[s.chip, titleStyle === 'magazine' && s.chipOn]} onPress={() => setTitleStyle('magazine')}>
-              <Text style={[s.chipText, titleStyle === 'magazine' && s.chipTextOn]}>杂志标题</Text>
+              <Text style={[s.chipText, titleStyle === 'magazine' && s.chipTextOn]}>杂志标题版</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[s.chip, titleStyle === 'data' && s.chipOn]} onPress={() => setTitleStyle('data')}>
+              <Text style={[s.chipText, titleStyle === 'data' && s.chipTextOn]}>极简数据版</Text>
             </TouchableOpacity>
             {titleStyle === 'magazine' ? (
               <>
@@ -843,6 +909,16 @@ export default function MapPhotoScreen({ navigation }) {
           </View>
           {titleStyle === 'magazine' ? (
             <Text style={s.miniText}>杂志标题：衬线大写地名 + 斜体副标题 + 经纬度坐标（随红点自动更新：{pinCoords}）+ 地图细框；导出 PNG / PDF / SVG 时一起进图。</Text>
+          ) : null}
+          {titleStyle === 'data' ? (
+            <>
+              <View style={s.row}>
+                <TextInput style={[s.input, s.flex]} value={posterData.distance} onChangeText={(v) => setPosterData((d) => ({ ...d, distance: v }))} placeholder="里程（公里），如 12.5" keyboardType="decimal-pad" />
+                <TextInput style={[s.input, s.flex]} value={posterData.climb} onChangeText={(v) => setPosterData((d) => ({ ...d, climb: v }))} placeholder="爬升（米），如 850" keyboardType="decimal-pad" />
+                <TextInput style={[s.input, s.flex]} value={posterData.date} onChangeText={(v) => setPosterData((d) => ({ ...d, date: v }))} placeholder="日期，如 2026-12-07" />
+              </View>
+              <Text style={s.miniText}>极简数据版：小标题 + 数据行（里程 / 爬升 / 日期）+ 地图细框，左上。空着不填的项不显示；数据行现在：{dataLine || '（三项都空着，数据行不显示）'}</Text>
+            </>
           ) : null}
           {style.contour ? (
             <Text style={s.miniText}>{hasRealContours
@@ -988,6 +1064,13 @@ const s = StyleSheet.create({
   titleBlock: { position: 'absolute', left: 16, top: 14 },
   titleBlockMagRight: { position: 'absolute', right: 16, top: 14, alignItems: 'flex-end' },
   titleBlockMagCenter: { position: 'absolute', left: 0, right: 0, top: 12, alignItems: 'center' },
+  // P0-2 data poster (preview geometry mirrors dataTitleSvg in
+  // exporter.js: city 20px, sub 11px +4, data 11px +4; frame is the same
+  // s.mapFrame as the magazine template).
+  titleBlockData: { position: 'absolute', left: 16, top: 14 },
+  cityEnData: { color: '#fff', fontSize: 20, letterSpacing: 3, fontWeight: '600', fontFamily: 'Georgia' },
+  citySubData: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 4, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  dataLine: { color: '#fff', fontSize: 11, letterSpacing: 2, marginTop: 4, opacity: 0.9 },
   cityEnMag: { color: '#fff', fontSize: 24, letterSpacing: 4, fontWeight: '600', fontFamily: 'Georgia' },
   // Subtitle shadow (v13): white subtitles on dense white road networks
   // were unreadable (road lines cut through the letters, Paris / Tokyo).
