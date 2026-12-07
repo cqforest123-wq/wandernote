@@ -19,7 +19,7 @@ import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Sto
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
-import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines } from '../../lib/mapPhoto/render';
+import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, nudgeLabelBelowTitle, pinLabelLayout, textShadowColorFor, titleZoneFor } from '../../lib/mapPhoto/render';
 import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
 import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
 import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../lib/mapPhoto/styles';
@@ -129,6 +129,20 @@ export default function MapPhotoScreen({ navigation }) {
   const scale = bbox ? niceScaleKm(bbox, preset.center.lat) : { km: 5, widthKm: 20 };
   const scalePx = bbox ? scaleBarWidthPx(scale.km, bbox, preset.center.lat, layoutW) : 100;
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
+  // v13 layout fixes: title zone (for nudging map labels below the title),
+  // pin-label flip (keep the location name inside the right edge), and
+  // subtitle shadow colour (dark shadow for light text, light for dark).
+  const titleZone = useMemo(
+    () => titleZoneFor({ titleStyle, titlePos, cityEn, mapWidth: layoutW }),
+    [titleStyle, titlePos, cityEn, layoutW],
+  );
+  const subShadowColor = textShadowColorFor(style);
+  // Pin location label: single line left/right when it fits, two lines above
+  // the pin when it does not (v13 pinLabelLayout in render.js).
+  const pinLabel = useMemo(
+    () => pinLabelLayout(pinPx, locationName, layoutW, titleZone),
+    [pinPx, locationName, layoutW, titleZone],
+  );
 
   const refreshPendingRequests = async () => {
     try {
@@ -574,18 +588,28 @@ export default function MapPhotoScreen({ navigation }) {
                   strokeWidth={lineWidthFor(style, l.kind, l.index)} strokeOpacity={lineOpacityFor(style, l.kind, l.index)}
                   strokeLinejoin="round" strokeLinecap="round" />
               ))}
-              {(preset.waters || []).map((w, i) => (
-                <SvgText key={`w${i}`} x={w.relX * layoutW} y={w.relY * mapHeightPx} fill={style.textColor} fillOpacity="0.8"
-                  fontSize="12" fontStyle="italic" textAnchor="middle">{w.label}</SvgText>
-              ))}
+              {(preset.waters || []).map((w, i) => {
+                const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx, w.label, titleZone);
+                return (
+                  <SvgText key={`w${i}`} x={pos.x} y={pos.y} fill={style.textColor} fillOpacity="0.8"
+                    fontSize="12" fontStyle="italic" textAnchor="middle">{w.label}</SvgText>
+                );
+              })}
               {preset.peak ? (
-                <SvgText x={preset.peak.relX * layoutW} y={preset.peak.relY * mapHeightPx} fill={style.textColor}
-                  fontSize="12" textAnchor="middle">{preset.peak.label}</SvgText>
+                (() => {
+                  const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx, preset.peak.label, titleZone);
+                  return (
+                    <SvgText x={pos.x} y={pos.y} fill={style.textColor}
+                      fontSize="12" textAnchor="middle">{preset.peak.label}</SvgText>
+                  );
+                })()
               ) : null}
               <Circle cx={pinPx.x} cy={pinPx.y} r="7" fill="#FF2D2D" stroke="#FFFFFF" strokeWidth="2" />
-              <SvgText x={pinPx.x + 13} y={pinPx.y + 5} fill={style.textColor} fontSize="13" fontWeight="bold">
-                {locationName}
-              </SvgText>
+              {pinLabel.lines.map((l, i) => (
+                <SvgText key={i} x={l.x} y={l.y} fill={style.textColor} fontSize={l.fontSize} fontWeight="bold" textAnchor={l.anchor}>
+                  {l.text}
+                </SvgText>
+              ))}
               <SvgText x="10" y={mapHeightPx + 34} fill={style.textColor} fillOpacity="0.7" fontSize="9">
                 {MAP_PHOTO_ATTRIBUTION}
               </SvgText>
@@ -593,14 +617,14 @@ export default function MapPhotoScreen({ navigation }) {
             {titleStyle === 'magazine' ? (
               <View style={titlePos === 'center' ? s.titleBlockMagCenter : s.titleBlockMagRight} pointerEvents="none">
                 <Text style={[s.cityEnMag, { color: style.textColor }]}>{cityEn}</Text>
-                <Text style={[s.citySubMag, { color: style.textColor }]}>{subtitle}</Text>
+                <Text style={[s.citySubMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
                 <Text style={[s.cityCoordMag, { color: style.textColor }]}>{pinCoords}</Text>
                 <View style={[s.ruleMag, { backgroundColor: style.textColor }]} />
               </View>
             ) : (
               <View style={s.titleBlock} pointerEvents="none">
                 <Text style={[s.cityEn, { color: style.textColor }]}>{cityEn}</Text>
-                <Text style={[s.citySub, { color: style.textColor }]}>{subtitle}</Text>
+                <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
               </View>
             )}
             {titleStyle === 'magazine' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
@@ -811,7 +835,11 @@ const s = StyleSheet.create({
   titleBlockMagRight: { position: 'absolute', right: 16, top: 14, alignItems: 'flex-end' },
   titleBlockMagCenter: { position: 'absolute', left: 0, right: 0, top: 12, alignItems: 'center' },
   cityEnMag: { color: '#fff', fontSize: 24, letterSpacing: 4, fontWeight: '600', fontFamily: 'Georgia' },
-  citySubMag: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 3, opacity: 0.95 },
+  // Subtitle shadow (v13): white subtitles on dense white road networks
+  // were unreadable (road lines cut through the letters, Paris / Tokyo).
+  // textShadowColor comes from textShadowColorFor(style) at the render
+  // site (dark shadow for light text, light shadow for dark text).
+  citySubMag: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 3, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   cityCoordMag: { color: '#fff', fontSize: 10, letterSpacing: 2, marginTop: 3, opacity: 0.9 },
   ruleMag: { height: 1, width: 120, marginTop: 6, opacity: 0.8 },
   // mapFrame colour comes from the style textColor (inline override at the
@@ -820,8 +848,12 @@ const s = StyleSheet.create({
   // on the light styles and different from PDF/SVG/HTML export.
   mapFrame: { position: 'absolute', left: 8, top: 8, right: 8, bottom: 8, borderWidth: 1 },
   cityEn: { color: '#fff', fontSize: 26, letterSpacing: 6, fontWeight: '600' },
-  citySub: { color: '#fff', fontSize: 11, letterSpacing: 4, marginTop: 4, opacity: 0.9 },
-  scaleBar: { position: 'absolute', left: 16, bottom: 10 },
+  citySub: { color: '#fff', fontSize: 11, letterSpacing: 4, marginTop: 4, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  // Scale bar moved up (v13): it used to sit at bottom: 10, in the same
+  // fade-strip row as the OSM attribution (SvgText y = mapHeightPx + 34),
+  // so the two overlapped on every screenshot. At bottom: 30 the bar sits
+  // on the map's bottom edge and the attribution keeps the strip below it.
+  scaleBar: { position: 'absolute', left: 16, bottom: 30 },
   scaleLine: { height: 2, backgroundColor: '#fff', marginBottom: 3 },
   scaleText: { color: '#fff', fontSize: 10 },
   hint: { color: '#999', fontSize: 11, textAlign: 'center' },

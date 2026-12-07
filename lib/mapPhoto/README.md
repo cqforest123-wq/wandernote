@@ -502,6 +502,18 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 - 两个执行时注意点已写进准备文件：维多利亚瀑布 bbox 横跨赞比西河国界，津巴布韦包与赞比亚包要各切一次再 `osmium merge`；马赛马拉 / 塞伦盖蒂 / 乞力马扎罗路网稀疏，切出来先看条数再定接受与否。
 - 执行（等 mini 回来后在构建机上做）：下包 → `scripts/extract_region.py --span 0.16,0.12` 切块 → 写 `lib/mapPhoto/data/<id>.js` → 注册进 `presets.js` → `tsc` + `expo export` → 真机视觉记进 P2。不在酒店 Wi-Fi 下包，不在 Air 上切块。
 
+## 本轮进展（v13，2026-12-07，修 4 个版式问题）
+
+问题来源：2026-12-07 P4 模拟器验证（mini，iPhone 18 Pro 模拟器），经典标题、3:4 下复现，见 `hidden_files/p4-simulator-verify-result-2026-12-07.md`。都是排版层，不动数据。
+
+1. **比例尺压住署名**：预览里比例尺条在 `bottom: 10`，与署名 `© OpenStreetMap contributors`（SvgText y = mapHeightPx + 34，渐隐条里）同一行重叠，4 张截图全复现。改法：`MapPhotoScreen.js` 里 `scaleBar` 改成 `bottom: 30`，比例尺条坐到地图底边上，署名留在渐隐条里，两行错开。SVG 导出没有比例尺条，不用改。
+2. **红点地点名出右边界**：深圳 `Shenzhen Astronomical Observatory`、开普敦 `Cape Town City Centre`、东京 `Shibuya Crossing` 末尾被切。改法：`render.js` 新增 `pinLabelLayout`（预览与 `buildMapSvg` 共用）——名字按约 0.54em/字估宽，右放不下且左放得下时翻到红点左侧（`textAnchor="end"`）；左右单行都放不下时（深圳 33 字，左右都超）拆成两行、放红点上方，优先选不撞标题区的一侧，字号 13→11→10px（SVG 14→12→11px）递减直到放下。实测：东京翻左、巴黎保持右侧、开普敦单行完整；深圳两行（`Shenzhen Astronomical` / `Observatory`，11px，红点上方右侧）。
+3. **大标题压住地图标注**：深圳 `Wutong Mountain (943 m)` 被 `SHENZHEN` 盖住一半、开普敦 `Table Bay` 被 `CAPE TOWN` 盖住。改法：`render.js` 新增 `titleZoneFor` + `nudgeLabelBelowTitle`，预览与 `buildMapSvg` 共用——标注（peak / waters）的框与标题区相交时，基线下移到标题区底边之下 14px（经典标题区底 y=66 → 基线 y=80；杂志标题区底 y=86 → 基线 y=100）。实测：深圳梧桐山 33→80、开普敦 Table Bay 27→80，大鹏湾、塞纳河等区外标注不动。HTML 导出经典标题原来比预览大得多（34px / top 28），标注按预览区错开后仍可能被它盖住，所以一并把 `.title` / `.sub` 改成与预览同几何（26px / top 14、11px / top 50）。
+4. **副标题在密路网上可读性差**：巴黎 `ILE-DE-FRANCE · FRANCE`、东京 `KANTO · JAPAN` 白字叠在密集白路网上，路网线穿字。改法：`render.js` 新增 `textShadowColorFor`（按 `textColor` 亮度定：亮字配深色晕、暗字配亮色晕），预览经典/杂志副标题加 `textShadow`（offset 0,1、radius 3），SVG 杂志副标题加 `paint-order="stroke"` 描边（stroke-width 3），HTML 导出 `.sub` / `.magSub` 加 `text-shadow`。
+
+验证（VM，真实预设数据，19 项断言全过，见 `hidden_files/` 报告）：深圳梧桐山挪到 y=80、大鹏湾不动；开普敦 Table Bay 挪到 y=80、Table Mountain 不动；东京红点名翻到左侧、巴黎红点名保持右侧；深圳红点名两行 11px（预览与 SVG 一致）、开普敦红点名单行完整；杂志副标题带描边；HTML 经典标题 26px/top 14、副标题带阴影。
+限定：以上是生成文件的文本级核对 + 预览代码核对，不是模拟器点开验证——4 个问题在模拟器里是否修好、副标题阴影实际观感，仍待本批模拟器复查（有条件就做）与 P2 真机清单。
+
 ## 本轮进展（v10，2026-12-03 晚，downloader 快速失败）
 
 ### 快速失败规则（downloader.js）
