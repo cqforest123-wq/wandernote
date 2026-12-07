@@ -4,9 +4,14 @@
 // (lib/mapPhoto/cache.js, wandernote-map-photo-cache/). Position from the
 // system geocoder. No tiles, no account, no network database.
 // See lib/mapPhoto/README.md.
+// P0-1 (2026-12-07) 照片导入生成：除经典上下拼贴外，新增全幅背景模式
+// （bgMode === 'full'）：导入的照片铺满整幅预览，地图线稿作叠加层，
+// 可拖动、缩放、调透明度；线稿风格（透明底）默认，填色底图只作可选项。
+// 导出仍走现有 PNG / 4K 管线（抓预览，所见即所得）；PDF / SVG / HTML
+// 按经典版式生成，全幅模式下不提供，避免导出与预览不一致。
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Alert, Image, PanResponder, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -45,7 +50,10 @@ const RATIOS = [
 // was actually exported. Honest note: lines and text are vector redraws
 // and stay sharp at any size; the photo is sampled from the original,
 // so if the original photo is below 4K the output is an upscale,
-// not true 4K.
+// not true 4K. captureRef does not throw when the OS silently clamps
+// the pixelRatio (simulator: a 4K request came back at 3x, 1206x1608),
+// so the status text measures the saved file (Image.getSize) instead
+// of trusting the target size.
 const EXPORT_4K = {
   '3:4': { w: 2880, h: 3840 },
   '4:3': { w: 3840, h: 2880 },
@@ -105,6 +113,48 @@ export default function MapPhotoScreen({ navigation }) {
   const ratio = RATIOS.find((r) => r.id === ratioId) || RATIOS[0];
   const totalHeight = Math.round((layoutW * ratio.h) / ratio.w);
   const mapHeightPx = Math.round((totalHeight * mapHeightPct) / 100);
+  // P0-1 全幅背景模式：bgMode 'split' 为原有上下拼贴，'full' 为导入照片
+  // 铺满整幅、地图作叠加层。overlay.cx/cy 为叠加层中心（预览 px 坐标），
+  // scale 为相对原尺寸的倍数，opacity 为整层透明度。默认叠加层在上方、
+  // 0.85 倍、0.9 不透明——主体一般在照片中下部，默认不遮主体。
+  const [bgMode, setBgMode] = useState('split');
+  const defaultOverlay = () => {
+    const scale = 0.85;
+    const visH = (mapHeightPx + 48) * scale;
+    return { cx: layoutW / 2, cy: visH / 2 + 16, scale, opacity: 0.9 };
+  };
+  const [overlay, setOverlay] = useState(defaultOverlay);
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
+  const layoutRef = useRef({ w: layoutW, h: totalHeight, mapH: mapHeightPx });
+  layoutRef.current = { w: layoutW, h: totalHeight, mapH: mapHeightPx };
+  // Clamp the overlay centre so at least 60px of it stays on screen.
+  const clampOverlayCenter = (cx, cy, scale) => {
+    const { w, h, mapH } = layoutRef.current;
+    const visW = w * scale;
+    const visH = (mapH + 48) * scale;
+    return {
+      cx: Math.max(-visW / 2 + 60, Math.min(w + visW / 2 - 60, cx)),
+      cy: Math.max(-visH / 2 + 60, Math.min(h + visH / 2 - 60, cy)),
+    };
+  };
+  // Drag the overlay (full mode only). The PanResponder is created once,
+  // so every mutable value it touches comes from refs, never stale state.
+  const overlayStart = useRef({ cx: 0, cy: 0 });
+  const overlayPanResponder = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => {
+      overlayStart.current = { cx: overlayRef.current.cx, cy: overlayRef.current.cy };
+    },
+    onPanResponderMove: (e, gs) => {
+      const o = overlayRef.current;
+      const p = clampOverlayCenter(overlayStart.current.cx + gs.dx, overlayStart.current.cy + gs.dy, o.scale);
+      setOverlay({ ...o, cx: p.cx, cy: p.cy });
+    },
+  })).current;
+  const ovPos = clampOverlayCenter(overlay.cx, overlay.cy, overlay.scale);
+  const overlayH = mapHeightPx + 48;
   const bbox = mapData?.properties?.bbox;
   const rawPolylines = useMemo(
     () => (bbox ? linesToPolylines(mapData, layoutW, mapHeightPx) : []),
@@ -268,7 +318,10 @@ export default function MapPhotoScreen({ navigation }) {
     }
   };
 
-  const pickPhoto = async () => {
+  // opts.fullBg (P0-1): from the "导入照片生成" entry - after picking,
+  // switch to the full-photo background mode and reset the overlay to its
+  // default position instead of staying in the classic split layout.
+  const pickPhoto = async (opts) => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       Alert.alert('需要相册权限', '请在系统设置里允许 WanderNote 访问照片。');
@@ -282,6 +335,10 @@ export default function MapPhotoScreen({ navigation }) {
       setPhotoUri(stored);
     } catch (e) {
       setPhotoUri(res.assets[0].uri);
+    }
+    if (opts?.fullBg) {
+      setOverlay(defaultOverlay());
+      setBgMode('full');
     }
   };
 
@@ -509,6 +566,17 @@ export default function MapPhotoScreen({ navigation }) {
       } catch (e) {
         savedUri = uri;
       }
+      // Honest size: captureRef resolves even when the OS silently clamps
+      // the pixelRatio (simulator: 4K request came back at 3x, 1206x1608),
+      // so measure the file actually written instead of trusting the target.
+      let actualSize = null;
+      try {
+        actualSize = await new Promise((resolve) => {
+          Image.getSize(savedUri, (w, h) => resolve({ w, h }), () => resolve(null));
+        });
+      } catch (e) {
+        actualSize = null;
+      }
       let photosNote = '';
       try {
         const perm = await MediaLibrary.requestPermissionsAsync();
@@ -525,11 +593,19 @@ export default function MapPhotoScreen({ navigation }) {
       await refreshCacheInfo();
       const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
       const fellBack = level.label !== '4K' ? `4K 抓取失败，已自动降到 ${level.label} 导出；` : '';
-      const upscaled = photoSize && photoSize.w < level.target.w
-        ? `原照片约 ${photoSize.w}×${photoSize.h}，低于 ${level.label}，本次为插值放大（线稿和文字仍锐利）；`
+      const sizeText = actualSize
+        ? `实际 ${actualSize.w}×${actualSize.h} 像素`
+        : `${level.label}，约 ${level.target.w}×${level.target.h} 像素`;
+      const clampedNote = actualSize && actualSize.w < level.target.w
+        ? `（目标 ${level.label} 约 ${level.target.w}×${level.target.h} 未达成）；`
+        : '';
+      const compareW = actualSize ? actualSize.w : level.target.w;
+      const compareLabel = actualSize ? '实际输出' : level.label;
+      const upscaled = photoSize && photoSize.w < compareW
+        ? `原照片约 ${photoSize.w}×${photoSize.h}，低于${compareLabel}，本次为插值放大（线稿和文字仍锐利）；`
         : '';
       setExportStatus(
-        `高清 PNG 已保存${photosNote}：\n${savedUri}\n${level.label}，约 ${level.target.w}×${level.target.h} 像素，用时 ${secs} 秒\n${fellBack}${upscaled}本地临时地图已删除（只留当前一张）。`,
+        `高清 PNG 已保存${photosNote}：\n${savedUri}\n${sizeText}，用时 ${secs} 秒\n${fellBack}${clampedNote}${upscaled}本地临时地图已删除（只留当前一张）。`,
       );
     } catch (e) {
       setExportStatus(`PNG 导出失败：${e?.message || e}（可改用下面的 PDF / SVG 导出）`);
@@ -537,6 +613,85 @@ export default function MapPhotoScreen({ navigation }) {
       setExporting(false);
     }
   };
+
+  // The map layer (lines + labels + pin + title + scale bar), shared by the
+  // classic split layout and the P0-1 full-photo overlay. The overlay wraps
+  // it in a scaled View; the split layout renders it at natural size.
+  const mapLayer = (
+    <>
+      <Svg width={layoutW} height={mapHeightPx + 48}>
+        <Defs>
+          <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={preset.skyColor} stopOpacity="0.94" />
+            <Stop offset="0.75" stopColor={preset.skyColor} stopOpacity="0.55" />
+            <Stop offset="1" stopColor={preset.skyColor} stopOpacity="0" />
+          </LinearGradient>
+        </Defs>
+        {/* P0-1: in full-photo mode the linework styles (background null)
+            draw no rect at all, so the photo shows through and only
+            lines / labels / pin float over it. Filled styles keep
+            their solid background - that is the "填色底图" option.
+            Split mode keeps the old fade / solid behaviour. */}
+        {bgMode === 'full' && !style.background ? null : style.background ? (
+          <Rect x="0" y="0" width={layoutW} height={mapHeightPx + 48} fill={style.background} />
+        ) : (
+          <Rect x="0" y="0" width={layoutW} height={mapHeightPx + 48} fill="url(#fade)" />
+        )}
+        {contours.map((pts, i) => (
+          <Polyline key={`c${i}`} points={pts} fill="none" stroke="#FFFFFF"
+            strokeWidth="0.5" strokeOpacity="0.35" strokeLinejoin="round" strokeLinecap="round" />
+        ))}
+        {polylines.map((l, i) => (
+          <Polyline key={i} points={l.points} fill="none" stroke={lineColorFor(style, l.kind)}
+            strokeWidth={lineWidthFor(style, l.kind, l.index)} strokeOpacity={lineOpacityFor(style, l.kind, l.index)}
+            strokeLinejoin="round" strokeLinecap="round" />
+        ))}
+        {(preset.waters || []).map((w, i) => {
+          const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx, w.label, titleZone);
+          return (
+            <SvgText key={`w${i}`} x={pos.x} y={pos.y} fill={style.textColor} fillOpacity="0.8"
+              fontSize="12" fontStyle="italic" textAnchor="middle">{w.label}</SvgText>
+          );
+        })}
+        {preset.peak ? (
+          (() => {
+            const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx, preset.peak.label, titleZone);
+            return (
+              <SvgText x={pos.x} y={pos.y} fill={style.textColor}
+                fontSize="12" textAnchor="middle">{preset.peak.label}</SvgText>
+            );
+          })()
+        ) : null}
+        <Circle cx={pinPx.x} cy={pinPx.y} r="7" fill="#FF2D2D" stroke="#FFFFFF" strokeWidth="2" />
+        {pinLabel.lines.map((l, i) => (
+          <SvgText key={i} x={l.x} y={l.y} fill={style.textColor} fontSize={l.fontSize} fontWeight="bold" textAnchor={l.anchor}>
+            {l.text}
+          </SvgText>
+        ))}
+        <SvgText x="10" y={mapHeightPx + 34} fill={style.textColor} fillOpacity="0.7" fontSize="9">
+          {MAP_PHOTO_ATTRIBUTION}
+        </SvgText>
+      </Svg>
+      {titleStyle === 'magazine' ? (
+        <View style={titlePos === 'center' ? s.titleBlockMagCenter : s.titleBlockMagRight} pointerEvents="none">
+          <Text style={[s.cityEnMag, { color: style.textColor }]}>{cityEn}</Text>
+          <Text style={[s.citySubMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          <Text style={[s.cityCoordMag, { color: style.textColor }]}>{pinCoords}</Text>
+          <View style={[s.ruleMag, { backgroundColor: style.textColor }]} />
+        </View>
+      ) : (
+        <View style={s.titleBlock} pointerEvents="none">
+          <Text style={[s.cityEn, { color: style.textColor }]}>{cityEn}</Text>
+          <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+        </View>
+      )}
+      {titleStyle === 'magazine' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
+      <View style={s.scaleBar} pointerEvents="none">
+        <View style={[s.scaleLine, { width: scalePx, backgroundColor: style.textColor }]} />
+        <Text style={[s.scaleText, { color: style.textColor }]}>0 — {scale.km} km</Text>
+      </View>
+    </>
+  );
 
   const mapSourceLabel = mapSource === 'preset' ? '离线预设包' : mapSource === 'cache' ? '本地缓存（离线）' : '刚下载已缓存';
 
@@ -559,85 +714,71 @@ export default function MapPhotoScreen({ navigation }) {
           onLayout={(e) => setLayoutW(Math.round(e.nativeEvent.layout.width))}
         >
           {photoUri ? (
-            <Image source={{ uri: photoUri }} style={[s.photo, { height: totalHeight - mapHeightPx + 48 }]} resizeMode="cover" />
+            <Image source={{ uri: photoUri }} style={[s.photo, { height: bgMode === 'full' ? totalHeight : totalHeight - mapHeightPx + 48 }]} resizeMode="cover" />
           ) : (
-            <View style={[s.photoPlaceholder, { height: totalHeight - mapHeightPx + 48 }]}>
-              <Text style={s.photoPlaceholderText}>先选一张照片（下面点“选照片”）</Text>
+            <View style={[s.photoPlaceholder, { height: bgMode === 'full' ? totalHeight : totalHeight - mapHeightPx + 48 }]}>
+              <Text style={s.photoPlaceholderText}>{bgMode === 'full' ? '先点“导入照片生成”选一张照片' : '先选一张照片（下面点“选照片”）'}</Text>
             </View>
           )}
-          <View style={[s.mapArea, { height: mapHeightPx + 48 }]} {...mapResponder}>
-            <Svg width={layoutW} height={mapHeightPx + 48}>
-              <Defs>
-                <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor={preset.skyColor} stopOpacity="0.94" />
-                  <Stop offset="0.75" stopColor={preset.skyColor} stopOpacity="0.55" />
-                  <Stop offset="1" stopColor={preset.skyColor} stopOpacity="0" />
-                </LinearGradient>
-              </Defs>
-              {style.background ? (
-                <Rect x="0" y="0" width={layoutW} height={mapHeightPx + 48} fill={style.background} />
-              ) : (
-                <Rect x="0" y="0" width={layoutW} height={mapHeightPx + 48} fill="url(#fade)" />
-              )}
-              {contours.map((pts, i) => (
-                <Polyline key={`c${i}`} points={pts} fill="none" stroke="#FFFFFF"
-                  strokeWidth="0.5" strokeOpacity="0.35" strokeLinejoin="round" strokeLinecap="round" />
-              ))}
-              {polylines.map((l, i) => (
-                <Polyline key={i} points={l.points} fill="none" stroke={lineColorFor(style, l.kind)}
-                  strokeWidth={lineWidthFor(style, l.kind, l.index)} strokeOpacity={lineOpacityFor(style, l.kind, l.index)}
-                  strokeLinejoin="round" strokeLinecap="round" />
-              ))}
-              {(preset.waters || []).map((w, i) => {
-                const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx, w.label, titleZone);
-                return (
-                  <SvgText key={`w${i}`} x={pos.x} y={pos.y} fill={style.textColor} fillOpacity="0.8"
-                    fontSize="12" fontStyle="italic" textAnchor="middle">{w.label}</SvgText>
-                );
-              })}
-              {preset.peak ? (
-                (() => {
-                  const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx, preset.peak.label, titleZone);
-                  return (
-                    <SvgText x={pos.x} y={pos.y} fill={style.textColor}
-                      fontSize="12" textAnchor="middle">{preset.peak.label}</SvgText>
-                  );
-                })()
-              ) : null}
-              <Circle cx={pinPx.x} cy={pinPx.y} r="7" fill="#FF2D2D" stroke="#FFFFFF" strokeWidth="2" />
-              {pinLabel.lines.map((l, i) => (
-                <SvgText key={i} x={l.x} y={l.y} fill={style.textColor} fontSize={l.fontSize} fontWeight="bold" textAnchor={l.anchor}>
-                  {l.text}
-                </SvgText>
-              ))}
-              <SvgText x="10" y={mapHeightPx + 34} fill={style.textColor} fillOpacity="0.7" fontSize="9">
-                {MAP_PHOTO_ATTRIBUTION}
-              </SvgText>
-            </Svg>
-            {titleStyle === 'magazine' ? (
-              <View style={titlePos === 'center' ? s.titleBlockMagCenter : s.titleBlockMagRight} pointerEvents="none">
-                <Text style={[s.cityEnMag, { color: style.textColor }]}>{cityEn}</Text>
-                <Text style={[s.citySubMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-                <Text style={[s.cityCoordMag, { color: style.textColor }]}>{pinCoords}</Text>
-                <View style={[s.ruleMag, { backgroundColor: style.textColor }]} />
+          {bgMode === 'full' ? (
+            <View
+              style={[s.overlayWrap, { left: ovPos.cx - layoutW / 2, top: ovPos.cy - overlayH / 2, width: layoutW, height: overlayH, opacity: overlay.opacity }]}
+              {...overlayPanResponder.panHandlers}
+            >
+              <View style={{ width: layoutW, height: overlayH, transform: [{ scale: overlay.scale }] }}>
+                {mapLayer}
               </View>
-            ) : (
-              <View style={s.titleBlock} pointerEvents="none">
-                <Text style={[s.cityEn, { color: style.textColor }]}>{cityEn}</Text>
-                <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-              </View>
-            )}
-            {titleStyle === 'magazine' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
-            <View style={s.scaleBar} pointerEvents="none">
-              <View style={[s.scaleLine, { width: scalePx, backgroundColor: style.textColor }]} />
-              <Text style={[s.scaleText, { color: style.textColor }]}>0 — {scale.km} km</Text>
             </View>
-          </View>
+          ) : (
+            <View style={[s.mapArea, { height: overlayH }]} {...mapResponder}>
+              {mapLayer}
+            </View>
+          )}
         </View>
-        <Text style={s.belowHint}>点按 / 拖动地图可移动红点 · 地图：{mapSourceLabel}{pinInsideMap ? '' : ' · 红点已超出当前地图范围，点下面“下载此地地图”'}</Text>
+        <Text style={s.belowHint}>{bgMode === 'full'
+          ? `拖动地图叠加层可移动位置 · 大小与透明度在下面调 · 红点用微调按钮或系统地图移动 · 地图：${mapSourceLabel}`
+          : `点按 / 拖动地图可移动红点 · 地图：${mapSourceLabel}${pinInsideMap ? '' : ' · 红点已超出当前地图范围，点下面“下载此地地图”'}`}</Text>
 
         {/* Controls */}
         <View style={s.section}>
+          <Text style={s.sectionTitle}>0 · 导入照片生成（照片作全幅背景，地图叠在上面）</Text>
+          <View style={s.row}>
+            <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={() => pickPhoto({ fullBg: true })}><Text style={s.btnText}>导入照片生成</Text></TouchableOpacity>
+            <TouchableOpacity style={[s.chip, bgMode === 'split' && s.chipOn]} onPress={() => setBgMode('split')}>
+              <Text style={[s.chipText, bgMode === 'split' && s.chipTextOn]}>经典上下拼贴</Text>
+            </TouchableOpacity>
+            {bgMode === 'full' ? (
+              <TouchableOpacity style={[s.chip, s.chipOn]} onPress={() => setBgMode('full')}>
+                <Text style={[s.chipText, s.chipTextOn]}>全幅背景 ✓</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <Text style={s.miniText}>点“导入照片生成”选一张照片：照片铺满整幅作背景，地图线稿叠在上面，可拖动、缩放、调透明度。全程本地处理，不上传、不挂网络数据库；导入的照片只存 App 本地，地图缓存仍只留当前一张，离开页面或导出后清。</Text>
+          {bgMode === 'full' ? (
+            <>
+              <Text style={s.sectionTitle}>叠加层（也可直接拖动预览里的地图）</Text>
+              <View style={s.row}>
+                <TouchableOpacity style={s.chip} onPress={() => setOverlay((o) => ({ ...o, scale: Math.max(0.4, Math.round((o.scale - 0.1) * 10) / 10) }))}>
+                  <Text style={s.chipText}>叠加层 −</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.chip} onPress={() => setOverlay((o) => ({ ...o, scale: Math.min(1.5, Math.round((o.scale + 0.1) * 10) / 10) }))}>
+                  <Text style={s.chipText}>叠加层 ＋</Text>
+                </TouchableOpacity>
+                <Text style={s.miniText}>{Math.round(overlay.scale * 100)}%</Text>
+                <TouchableOpacity style={s.chip} onPress={() => setOverlay((o) => ({ ...o, opacity: Math.max(0.3, Math.round((o.opacity - 0.1) * 10) / 10) }))}>
+                  <Text style={s.chipText}>透明度 −</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.chip} onPress={() => setOverlay((o) => ({ ...o, opacity: Math.min(1, Math.round((o.opacity + 0.1) * 10) / 10) }))}>
+                  <Text style={s.chipText}>透明度 ＋</Text>
+                </TouchableOpacity>
+                <Text style={s.miniText}>{Math.round(overlay.opacity * 100)}%</Text>
+                <TouchableOpacity style={s.chip} onPress={() => setOverlay(defaultOverlay())}>
+                  <Text style={s.chipText}>复位叠加层</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={s.miniText}>线稿风格（网格线稿 / 地形等高线）默认透明底，照片直接透出；填色底图（蓝图 / 极简黑白 / 夜光 / 复古纸质）在下面“风格”里选，选了就是一块实底地图卡片叠在照片上。全幅模式下红点用下面微调按钮或系统地图移动（拖动改的是叠加层位置，不是红点）。</Text>
+            </>
+          ) : null}
           <Text style={s.sectionTitle}>1 · 照片与预设</Text>
           <View style={s.row}>
             <TouchableOpacity style={s.btn} onPress={pickPhoto}><Text style={s.btnText}>选照片</Text></TouchableOpacity>
@@ -792,13 +933,20 @@ export default function MapPhotoScreen({ navigation }) {
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={doExportPng} disabled={exporting}>
               <Text style={s.btnText}>导出 PNG（4K）</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={s.btn} onPress={doExportPdf} disabled={exporting}>
-              <Text style={s.btnText}>导出 PDF</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={s.btn} onPress={doExportFiles} disabled={exporting}>
-              <Text style={s.btnText}>保存 SVG / HTML</Text>
-            </TouchableOpacity>
+            {bgMode === 'full' ? null : (
+              <>
+                <TouchableOpacity style={s.btn} onPress={doExportPdf} disabled={exporting}>
+                  <Text style={s.btnText}>导出 PDF</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.btn} onPress={doExportFiles} disabled={exporting}>
+                  <Text style={s.btnText}>保存 SVG / HTML</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
+          {bgMode === 'full' ? (
+            <Text style={s.miniText}>全幅背景模式下导出走 PNG（4K），直接抓当前预览，与所见一致；PDF / SVG 按经典上下版式生成，如需用请先切回“经典上下拼贴”。</Text>
+          ) : null}
           {exportStatus ? <Text style={s.status}>{exportStatus}</Text> : null}
           <Text style={s.note}>
             用完就删：每次只取当前一个 0.08×0.06 度的窗口，渲染、导出完就删，不长期存。离线预设按洲分组，只当示例。搜到新地方时先看本地有没有当前这张，没有再去公共免费 OSM 接口取一次；市区太密取不到时，点“申请采集此地”，电脑端会从 Geofabrik 分省包里切出来补上。
@@ -831,6 +979,12 @@ const s = StyleSheet.create({
   photoPlaceholder: { position: 'absolute', left: 0, bottom: 0, width: '100%', backgroundColor: '#2A4A66', alignItems: 'center', justifyContent: 'center' },
   photoPlaceholderText: { color: '#fff', fontSize: 14 },
   mapArea: { position: 'absolute', left: 0, top: 0, width: '100%' },
+  // P0-1 full-photo overlay: the wrapper is positioned by left/top (centre
+  // minus half the natural size) and holds the map layer at natural size
+  // inside a scaled inner View, so the whole layer - lines, labels, pin,
+  // title, scale bar - moves and scales as one piece. Opacity is set inline
+  // from overlay.opacity; left/top/width/height are set inline too.
+  overlayWrap: { position: 'absolute' },
   titleBlock: { position: 'absolute', left: 16, top: 14 },
   titleBlockMagRight: { position: 'absolute', right: 16, top: 14, alignItems: 'flex-end' },
   titleBlockMagCenter: { position: 'absolute', left: 0, right: 0, top: 12, alignItems: 'center' },
