@@ -31,6 +31,7 @@ import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
 import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleZoneFor } from '../../lib/mapPhoto/render';
+import { availableConversions, conversionKindLabel, conversionLine } from '../../lib/mapPhoto/convert';
 import { formatKm, gradeRoads, gradeSegmentsToPolylines, slopeLegendItems, slopeLegendLine, slopeLegendWidths } from '../../lib/mapPhoto/grade';
 import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
 import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
@@ -99,10 +100,12 @@ export default function MapPhotoScreen({ navigation }) {
   const [styleId, setStyleId] = useState(DEFAULT_MAP_PHOTO_STYLE_ID);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
-  // P0-2 高光海报：极简数据版的三项数据（预设里没有里程/爬升/日期，
-  // 全由用户填；空项不显示）。posterStatus 是“一键套用”后的确认文案。
-  const [posterData, setPosterData] = useState({ distance: '', climb: '', date: '' });
+  // P0-2 高光海报：极简数据版的数据（预设里没有里程/爬升/日期/消耗，
+  // 全由用户填；空项不显示）。P1-2 加消耗一项，供“米饭碗数”换算用。posterStatus 是“一键套用”后的确认文案。
+  const [posterData, setPosterData] = useState({ distance: '', climb: '', date: '', calories: '' });
   const [posterStatus, setPosterStatus] = useState('');
+  // P1-2 生活化换算：'auto' 跟第一项有数据的换算，三个 chip 可指定一项；每张图最多一句。
+  const [conversionChoice, setConversionChoice] = useState('auto');
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
   const [cacheInfo, setCacheInfo] = useState(null);
@@ -205,9 +208,13 @@ export default function MapPhotoScreen({ navigation }) {
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
   // subtitle shadow colour (dark shadow for light text, light for dark).
+  // P1-2 生活化换算：数据行下面最多一句（里程→内环圈数 / 爬升→缙云山 /
+  // 消耗→米饭碗数），预览与导出共用同一句；titleZone 的高度要算上它。
+  const conversions = useMemo(() => availableConversions(posterData), [posterData]);
+  const convLine = useMemo(() => conversionLine(posterData, conversionChoice), [posterData, conversionChoice]);
   const titleZone = useMemo(
-    () => titleZoneFor({ titleStyle, titlePos, cityEn, subtitle, posterData, mapWidth: layoutW }),
-    [titleStyle, titlePos, cityEn, subtitle, posterData, layoutW],
+    () => titleZoneFor({ titleStyle, titlePos, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const subShadowColor = textShadowColorFor(style);
   // Boxes of the other map labels (peak + waters, after their own nudge
@@ -528,7 +535,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, pinCoords, posterData,
+      titleStyle, titlePos, pinCoords, posterData, conversionChoice,
       // P1 坡度着色：PDF / SVG / HTML 走同一份屏幕坐标彩色折线 + 图例，
       // 与预览一致；开关关着时为 null，导出与原来完全一样。
       slope: slopeOn && gradedSlope?.hasContours
@@ -789,6 +796,7 @@ export default function MapPhotoScreen({ navigation }) {
           <Text style={[s.cityEnData, { color: style.textColor }]}>{cityEn}</Text>
           <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
           {dataLine ? <Text style={[s.dataLine, { color: style.textColor }]}>{dataLine}</Text> : null}
+          {convLine ? <Text style={[s.convLine, { color: style.textColor }]}>{convLine}</Text> : null}
         </View>
       ) : (
         <View style={s.titleBlock} pointerEvents="none">
@@ -974,8 +982,21 @@ export default function MapPhotoScreen({ navigation }) {
                 <TextInput style={[s.input, s.flex]} value={posterData.distance} onChangeText={(v) => setPosterData((d) => ({ ...d, distance: v }))} placeholder="里程（公里），如 12.5" keyboardType="decimal-pad" />
                 <TextInput style={[s.input, s.flex]} value={posterData.climb} onChangeText={(v) => setPosterData((d) => ({ ...d, climb: v }))} placeholder="爬升（米），如 850" keyboardType="decimal-pad" />
                 <TextInput style={[s.input, s.flex]} value={posterData.date} onChangeText={(v) => setPosterData((d) => ({ ...d, date: v }))} placeholder="日期，如 2026-12-07" />
+                <TextInput style={[s.input, s.flex]} value={posterData.calories} onChangeText={(v) => setPosterData((d) => ({ ...d, calories: v }))} placeholder="消耗（大卡，可填），如 940" keyboardType="decimal-pad" />
               </View>
-              <Text style={s.miniText}>极简数据版：小标题 + 数据行（里程 / 爬升 / 日期）+ 地图细框，左上。空着不填的项不显示；数据行现在：{dataLine || '（三项都空着，数据行不显示）'}</Text>
+              {conversions.length ? (
+                <View style={s.row}>
+                  <TouchableOpacity style={[s.chip, conversionChoice === 'auto' && s.chipOn]} onPress={() => setConversionChoice('auto')}>
+                    <Text style={[s.chipText, conversionChoice === 'auto' && s.chipTextOn]}>自动换算</Text>
+                  </TouchableOpacity>
+                  {conversions.map((cv) => (
+                    <TouchableOpacity key={cv.kind} style={[s.chip, conversionChoice === cv.kind && s.chipOn]} onPress={() => setConversionChoice(cv.kind)}>
+                      <Text style={[s.chipText, conversionChoice === cv.kind && s.chipTextOn]}>{conversionKindLabel(cv.kind)}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : null}
+              <Text style={s.miniText}>极简数据版：小标题 + 数据行（里程 / 爬升 / 日期 / 消耗）+ 地图细框，左上。空着不填的项不显示；数据行现在：{dataLine || '（四项都空着，数据行不显示）'}。生活化换算（最多一句，跟数据行并列、不替代）：{convLine || '（没填里程 / 爬升 / 消耗，不显示）'}</Text>
             </>
           ) : null}
           {style.contour ? (
@@ -1159,6 +1180,7 @@ const s = StyleSheet.create({
   cityEnData: { color: '#fff', fontSize: 20, letterSpacing: 3, fontWeight: '600', fontFamily: 'Georgia' },
   citySubData: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 4, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   dataLine: { color: '#fff', fontSize: 11, letterSpacing: 2, marginTop: 4, opacity: 0.9 },
+  convLine: { color: '#fff', fontSize: 11, letterSpacing: 1, marginTop: 4, opacity: 0.85 },
   cityEnMag: { color: '#fff', fontSize: 24, letterSpacing: 4, fontWeight: '600', fontFamily: 'Georgia' },
   // Subtitle shadow (v13): white subtitles on dense white road networks
   // were unreadable (road lines cut through the letters, Paris / Tokyo).

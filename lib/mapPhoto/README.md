@@ -721,3 +721,14 @@ P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`�
 - `npx tsc --noEmit` 零报错；`npx expo export --platform ios` 通过（bundle 26.7 MB）；Release 构建成功（xcodebuild -workspace，generic/platform=iOS，CODE_SIGNING_ALLOWED=NO）。
 - 模拟器实测：切到巴黎预设后点地图中心（201, 319），红点精确落在点按处（实测圆心 200.8, 318.8），杂志标题坐标读数 48.8194°N 2.3522°E，与 `unproject` 按新框算出的值逐位一致；旧框会算出 22.5335°N 114.4400°E。截图见 `hidden_files/p4-simulator-shots/bbox-tap4.png`（红点落点）与 `bbox-mag.png`（坐标读数）。
 - 模拟器操作教训：`idb` 在 `/opt/homebrew/bin/idb`（fb-idb 1.7.7，companion 1.7.8），须把该目录放进 PATH；hid 点按依赖 idb_companion 的 dtuhidd 通道，旧 companion 进程的通道会失效（报 `dtuhidd connection has been invalidated`），须杀掉旧进程再以 `--udid/--grpc-domain-sock/--only simulator` 重新拉起；预设芯片的 AXLabel 是“巴黎·巴黎”（无空格），须用精确标记点按，`idb ui tap` 坐标点按走 hid。
+
+### P1 数据生活化换算（2026-12-08，mini，分支 feature/map-photo-trial）
+
+依据：akiitu backlog 2026-12-07 的 P1 第二项（“数据生活化换算”）。验收原文：里程可换算成“绕重庆内环几圈”，爬升可换算成“几座缙云山”，消耗沿用米饭这类日常单位；换算规则写死在本地，不联网、不采集；每张分享图最多一句换算，避免堆砌；数字与原始数据并列，不替代；抽查三组数据，换算结果与手算一致，文案不夸大。
+
+- 换算基准（`lib/mapPhoto/convert.js`，三个常数，来源写在文件头注释里）：重庆内环快速路全长约 75 公里（维基与重庆高速规划表口径；市城市管理局整治文件口径为主线 78.58 公里，取最常被引用的 75 公里，差约 4.5%，换算语义不受影响）；缙云山主峰玉尖峰海拔 1050 米（维基口径；旧辞典有 1030 米一说，取 1050 米），“爬一座缙云山”按主峰海拔算，不是登山步道实际爬升（步道起点海拔约 350 米，实际爬升约 700 米），文案只说“相当于”，不宣称等同一次登山；一碗白米饭（约 150 克熟饭）约 200 大卡（常见口径约 195–280 大卡，随碗大小浮动，取 200 大卡）。
+- 一句换算的规则：只在极简数据版里出现，贴在数据行下面，与原始数据并列、不替代；每张图最多一句。自动按里程→爬升→消耗的顺序取第一项有数据的换算（里程→“相当于绕重庆内环 X 圈”，爬升→“相当于爬了 X 座缙云山”，消耗→“约 X 碗白米饭”）；“自动换算”chip 之外，三个 chip（内环 / 缙云山 / 米饭）可指定一项，没填对应数据时那项不出现。消耗是第 4 个输入框（大卡，可填），不填就没有米饭换算——不估算热量，不编数字。计数保留 1 位小数去尾零；太小（四舍五入到 0.0）写“不到 0.1”，不写 0；文案一律带“相当于 / 约”，不夸大。
+- 位置与导出：预览里换算句在数据行下一行（11px，letterSpacing 1，透明度 0.85）；SVG 导出（`dataTitleSvg`）基线 81，与预览同几何；PDF/HTML 导出（`buildExportHtml`）同一句进 `.convLine`；标题区高度（`titleZoneFor` data 分支）有换算句时 y1 从 76 提到 91，地图标注（山峰/水体）不会压到换算句。杂志版与经典版没有数据行，也不显示换算句。
+- 改动文件：新增 `lib/mapPhoto/convert.js`、`scripts/mapPhotoConvertTests.mjs`；改 `screens/MapPhoto/MapPhotoScreen.js`（消耗输入框、换算 chip、预览换算句、exportState 传 conversionChoice）、`lib/mapPhoto/render.js`（titleZoneFor 接 conversion）、`lib/mapPhoto/exporter.js`（SVG 81 基线 + HTML .convLine + titleZone 传 conversion）、本 README。
+
+验证（mini，2026-12-08）：见 `hidden_files/p1-2-life-conversion-verify-2026-12-08.md`。
