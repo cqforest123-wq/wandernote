@@ -709,3 +709,15 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 - 模拟器实测（iPhone 18 Pro）：开普敦 + 地形等高线风格 + 坡度着色开——红色爬升/蓝色下降段集中在桌山密集等高线区，东部平原全绿，图内图例“爬升 11% · 平缓 74% · 下降 15%”与控制区图例一致；红点回位正常。
 - 对照（iPhone 17 Pro）：巴黎 + 网格风格 + 坡度着色开——全图单色平缓绿（半透明），无一处红/蓝，图内图例“本地形平坦 · 平缓 100%”；SVG 导出核实：4523 条绿线、红/蓝描边 0 条、图例文字在文件内。
 - 模拟器操作教训：`idb ui scroll` 须带 `--api ax` 且最好带标记目标；`describe-all` 的帧含屏外元素（负 y），点按前须核对帧在视口内；切忌在地图预览上滑动——地图有拖红点的 responder，滑动会拖走红点（且因 `mapResponder` 是 useRef 一次性闭包，拖动用的是首屏旧 bbox，属既有 bug：换预设后拖红点会按旧城市的框换算，本批未修，记在这里）；同期另一位开发者的视频剪辑 App 也在用 iPhone 18 Pro 模拟器，会抢前台、弹权限框，巴黎对照改到 iPhone 17 Pro 上做完。
+
+### mapResponder 旧 bbox 修复（2026-12-08，mini，分支 feature/map-photo-trial）
+
+P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`，只保留首渲染的闭包，`movePinToPx` 里用的 `bbox/layoutW/mapHeightPx` 永远是第一个预设（深圳大鹏）的；换预设后拖红点仍按旧城市的框换算，红点会落在错的城市坐标上。复现（`scripts/mapPhotoBboxStaleTest.mjs`，真实预设数据）：同一屏点在深圳框下是 114.4400°E、22.5335°N，在巴黎框下是 48.8566°N、2.3522°E，相差 112°。
+
+- 修法（`screens/MapPhoto/MapPhotoScreen.js`，+8 行）：不改 responder 的一次性结构，沿用同一文件里 `overlayPanResponder` 的既有写法——responder 改调 `movePinRef.current`，每渲染刷新一次，拖动换算永远读当前预设的 bbox。最小范围，不动其他逻辑。
+- 回归测试：新增 `scripts/mapPhotoBboxStaleTest.mjs`，4/4 通过（新旧框坐标差、旧闭包模型复现 bug、新 ref 委派模型返回新框坐标、源码守卫：mapResponder 不再直调 `movePinToPx`）。修前是 3/4，源码守卫一项失败，正好指住 bug。
+
+验证（mini，iPhone 18 Pro 模拟器，UDID 76C9AC7A-94B8-4C8C-B8AE-91448881D815）：
+- `npx tsc --noEmit` 零报错；`npx expo export --platform ios` 通过（bundle 26.7 MB）；Release 构建成功（xcodebuild -workspace，generic/platform=iOS，CODE_SIGNING_ALLOWED=NO）。
+- 模拟器实测：切到巴黎预设后点地图中心（201, 319），红点精确落在点按处（实测圆心 200.8, 318.8），杂志标题坐标读数 48.8194°N 2.3522°E，与 `unproject` 按新框算出的值逐位一致；旧框会算出 22.5335°N 114.4400°E。截图见 `hidden_files/p4-simulator-shots/bbox-tap4.png`（红点落点）与 `bbox-mag.png`（坐标读数）。
+- 模拟器操作教训：`idb` 在 `/opt/homebrew/bin/idb`（fb-idb 1.7.7，companion 1.7.8），须把该目录放进 PATH；hid 点按依赖 idb_companion 的 dtuhidd 通道，旧 companion 进程的通道会失效（报 `dtuhidd connection has been invalidated`），须杀掉旧进程再以 `--udid/--grpc-domain-sock/--only simulator` 重新拉起；预设芯片的 AXLabel 是“巴黎·巴黎”（无空格），须用精确标记点按，`idb ui tap` 坐标点按走 hid。

@@ -472,11 +472,19 @@ export default function MapPhotoScreen({ navigation }) {
     setPin(unproject(cx, cy, bbox, layoutW, mapHeightPx));
   };
 
+  // mapResponder is created once (useRef), so it must not close over
+  // movePinToPx directly: that would freeze the first render's bbox (first
+  // preset) and dragging the pin after a preset switch would still
+  // unproject with the OLD bbox. Same pattern as overlayPanResponder above:
+  // the once-created responder reads the latest handler from a ref.
+  const movePinRef = useRef(null);
+  movePinRef.current = movePinToPx;
+
   const mapResponder = useRef({
     onStartShouldSetResponder: () => true,
     onMoveShouldSetResponder: () => true,
-    onResponderMove: (e) => movePinToPx(e.nativeEvent.locationX, e.nativeEvent.locationY),
-    onResponderRelease: (e) => movePinToPx(e.nativeEvent.locationX, e.nativeEvent.locationY),
+    onResponderMove: (e) => movePinRef.current?.(e.nativeEvent.locationX, e.nativeEvent.locationY),
+    onResponderRelease: (e) => movePinRef.current?.(e.nativeEvent.locationX, e.nativeEvent.locationY),
   }).current;
 
   const searchPlace = async () => {
