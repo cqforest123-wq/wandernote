@@ -31,6 +31,7 @@ import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
 import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleZoneFor } from '../../lib/mapPhoto/render';
+import { formatKm, gradeRoads, gradeSegmentsToPolylines, slopeLegendItems, slopeLegendLine, slopeLegendWidths } from '../../lib/mapPhoto/grade';
 import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
 import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
 import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../lib/mapPhoto/styles';
@@ -181,6 +182,18 @@ export default function MapPhotoScreen({ navigation }) {
     () => (style.contour && bbox && !hasRealContours ? contourRings(layoutW, mapHeightPx, presetId) : []),
     [style, bbox, layoutW, mapHeightPx, presetId, hasRealContours],
   );
+  // P1 轨迹坡度着色（2026-12-08）：道路按等高线估算的坡度着色，图层
+  // 可开关，默认关。gradedSlope 是地理坐标系下的分段（memo 在 mapData
+  // 上，一次算好）；slopePolylines 是屏幕坐标系下的彩色折线。没有
+  // 轨迹对象时不编造：着色对象就是 major/minor 道路本身，见 grade.js。
+  const [slopeOn, setSlopeOn] = useState(false);
+  const gradedSlope = useMemo(() => gradeRoads(mapData), [mapData]);
+  const slopePolylines = useMemo(
+    () => (bbox && gradedSlope ? gradeSegmentsToPolylines(gradedSlope, bbox, layoutW, mapHeightPx) : []),
+    [gradedSlope, bbox, layoutW, mapHeightPx],
+  );
+  const slopeLegend = useMemo(() => slopeLegendItems(gradedSlope), [gradedSlope]);
+  const slopeLegendRow = useMemo(() => slopeLegendWidths(gradedSlope, 9), [gradedSlope]);
   const pinCoords = formatCoord(pin.lat, pin.lng);
   const pinPx = useMemo(
     () => (bbox ? project(pin.lng, pin.lat, bbox, layoutW, mapHeightPx) : { x: layoutW / 2, y: mapHeightPx / 2 }),
@@ -508,6 +521,11 @@ export default function MapPhotoScreen({ navigation }) {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
       titleStyle, titlePos, pinCoords, posterData,
+      // P1 坡度着色：PDF / SVG / HTML 走同一份屏幕坐标彩色折线 + 图例，
+      // 与预览一致；开关关着时为 null，导出与原来完全一样。
+      slope: slopeOn && gradedSlope?.hasContours
+        ? { lines: slopePolylines, legend: slopeLegend, muted: gradedSlope.muted, line: slopeLegendLine(gradedSlope) }
+        : null,
       photoDataUri, totalWidth: layoutW, totalHeight, mapHeightPx,
     };
   };
@@ -693,6 +711,38 @@ export default function MapPhotoScreen({ navigation }) {
             strokeWidth={lineWidthFor(style, l.kind, l.index)} strokeOpacity={lineOpacityFor(style, l.kind, l.index)}
             strokeLinejoin="round" strokeLinecap="round" />
         ))}
+        {/* P1 坡度着色层：只在开关打开时画，盖在原线稿之上（略粗 0.6px，
+            保证彩色盖住底线），minor / coast / 等高线本身不动，所以与
+            6 套风格不冲突；关掉即恢复原线稿。PNG 导出直接抓预览，自动带上。 */}
+        {slopeOn && slopePolylines.map((l, i) => (
+          <Polyline key={`s${i}`} points={l.points} fill="none" stroke={l.color}
+            strokeWidth={lineWidthFor(style, l.kind, false) + 0.6}
+            strokeOpacity={gradedSlope?.muted ? 0.5 : 0.95}
+            strokeLinejoin="round" strokeLinecap="round" />
+        ))}
+        {/* P1 坡度图例：画在底部渐隐条上沿（y = mapHeightPx + 18），右对齐；
+            署名在 +34 左侧，不重叠。平原弱化时只写一行字，不画色块。 */}
+        {slopeOn && gradedSlope?.hasContours && slopeLegendRow.items.length ? (
+          gradedSlope.muted ? (
+            <SvgText x={layoutW - 10} y={mapHeightPx + 18} fill={style.textColor} fillOpacity="0.85" fontSize="9" textAnchor="end">
+              {slopeLegendLine(gradedSlope)}
+            </SvgText>
+          ) : (
+            (() => {
+              let x = layoutW - 10 - slopeLegendRow.total;
+              return slopeLegendRow.items.map((it, i) => {
+                const el = (
+                  <React.Fragment key={`sl${i}`}>
+                    <Rect x={x} y={mapHeightPx + 10} width="8" height="8" fill={it.color} />
+                    <SvgText x={x + 11} y={mapHeightPx + 18} fill={style.textColor} fillOpacity="0.85" fontSize="9">{it.label}</SvgText>
+                  </React.Fragment>
+                );
+                x += slopeLegendRow.widths[i] + 10;
+                return el;
+              });
+            })()
+          )
+        ) : null}
         {(preset.waters || []).map((w, i) => {
           const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx, w.label, titleZone);
           return (
@@ -924,6 +974,36 @@ export default function MapPhotoScreen({ navigation }) {
             <Text style={s.miniText}>{hasRealContours
               ? '地形等高线风格：图中等高线为实测高程数据（Copernicus WorldDEM-30），每 5 条加粗一条为计曲线；海岸线画成蓝色，作水体示意；小路画得更细更密。'
               : '地形等高线风格：图中等高线为示意线（装饰用，非实测高程数据）；海岸线画成蓝色，作水体示意；小路画得更细更密。'}</Text>
+          ) : null}
+          <Text style={s.sectionTitle}>坡度着色（等高线估算）</Text>
+          <View style={s.row}>
+            <TouchableOpacity
+              style={[s.chip, slopeOn && s.chipOn]}
+              disabled={!gradedSlope?.hasContours}
+              onPress={() => setSlopeOn((v) => !v)}
+            >
+              <Text style={[s.chipText, slopeOn && s.chipTextOn]}>{slopeOn ? '坡度着色 ✓' : '坡度着色'}</Text>
+            </TouchableOpacity>
+            {gradedSlope?.hasContours ? (
+              <Text style={s.miniText}>道路按坡度着色：红爬升 · 绿平缓 · 蓝下降，颜色越深坡越陡；方向沿道路原始走向。</Text>
+            ) : (
+              <Text style={s.miniText}>该地区暂无等高线数据，坡度着色不可用（离线预设 22 城都有，刚下载的地区没有）。</Text>
+            )}
+          </View>
+          {slopeOn && gradedSlope?.hasContours && slopeLegend.items.length ? (
+            <Text style={s.miniText}>
+              {slopeLegend.items.map((it, i) => (
+                <Text key={i} style={{ color: it.color }}>● {it.label}  </Text>
+              ))}
+              <Text style={{ color: '#aaa' }}>
+                （按道路里程，共 {formatKm(gradedSlope.stats.gradedM)} 已着色
+                {gradedSlope.stats.unknownM > 0 ? `，另 ${formatKm(gradedSlope.stats.unknownM)} 无高程数据未着色` : ''}）
+              </Text>
+            </Text>
+          ) : null}
+          {slopeOn && slopeLegend.note ? <Text style={s.miniText}>{slopeLegend.note}</Text> : null}
+          {slopeOn && gradedSlope?.hasContours ? (
+            <Text style={s.miniText}>坡度由等高线估算，仅供参考，不作导航；与 6 套风格叠加使用，关掉即恢复原线稿。PNG 导出直接带上，PDF / SVG 也一样。</Text>
           ) : null}
           <Text style={s.sectionTitle}>5 · 文字</Text>
           <TextInput style={s.input} value={cityEn} onChangeText={setCityEn} placeholder="城市英文名，如 SHENZHEN" autoCapitalize="characters" />
