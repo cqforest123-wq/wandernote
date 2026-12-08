@@ -793,10 +793,10 @@ export default function MapPhotoScreen({ navigation }) {
         </View>
       ) : titleStyle === 'data' ? (
         <View style={s.titleBlockData} pointerEvents="none">
-          <Text style={[s.cityEnData, { color: style.textColor }]}>{cityEn}</Text>
+          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
           <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-          {dataLine ? <Text style={[s.dataLine, { color: style.textColor }]}>{dataLine}</Text> : null}
-          {convLine ? <Text style={[s.convLine, { color: style.textColor }]}>{convLine}</Text> : null}
+          {dataLine ? <Text style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{dataLine}</Text> : null}
+          {convLine ? <Text style={[s.convLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{convLine}</Text> : null}
         </View>
       ) : (
         <View style={s.titleBlock} pointerEvents="none">
@@ -1177,10 +1177,10 @@ const s = StyleSheet.create({
   // exporter.js: city 20px, sub 11px +4, data 11px +4; frame is the same
   // s.mapFrame as the magazine template).
   titleBlockData: { position: 'absolute', left: 16, top: 14 },
-  cityEnData: { color: '#fff', fontSize: 20, letterSpacing: 3, fontWeight: '600', fontFamily: 'Georgia' },
+  cityEnData: { color: '#fff', fontSize: 20, letterSpacing: 3, fontWeight: '600', fontFamily: 'Georgia', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   citySubData: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 4, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
-  dataLine: { color: '#fff', fontSize: 11, letterSpacing: 2, marginTop: 4, opacity: 0.9 },
-  convLine: { color: '#fff', fontSize: 11, letterSpacing: 1, marginTop: 4, opacity: 0.85 },
+  dataLine: { color: '#fff', fontSize: 11, letterSpacing: 2, marginTop: 4, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  convLine: { color: '#fff', fontSize: 11, letterSpacing: 1, marginTop: 4, opacity: 0.85, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   cityEnMag: { color: '#fff', fontSize: 24, letterSpacing: 4, fontWeight: '600', fontFamily: 'Georgia' },
   // Subtitle shadow (v13): white subtitles on dense white road networks
   // were unreadable (road lines cut through the letters, Paris / Tokyo).
