@@ -1,0 +1,113 @@
+// Classic-title halo tests (2026-12-08). Run on the build machine:
+//   node scripts/mapPhotoClassicHaloTests.mjs
+// The lib files are ESM-flavoured .js (Metro/bundler style), so the harness
+// copies exporter.js + render.js + projection.js + styles.js + presets.js +
+// the preset data files to a temp dir as .mjs and imports the copies -
+// byte-identical except the extension and the import specifiers.
+// No test-only fork of the logic lives here.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wandernote-halo-test-'));
+const copyAsMjs = (src, dest, fix) => {
+  let s = fs.readFileSync(src, 'utf8');
+  if (fix) s = fix(s);
+  fs.writeFileSync(path.join(tmp, dest), s);
+};
+const fixLib = (s) =>
+  s
+    .replaceAll("from './projection'", "from './projection.mjs'")
+    .replaceAll("from './styles'", "from './styles.mjs'")
+    .replaceAll("from './render'", "from './render.mjs'")
+    .replaceAll("from './grade'", "from './grade.mjs'")
+    .replaceAll("from './convert'", "from './convert.mjs'")
+    .replaceAll("from './presets'", "from './presets.mjs'")
+    .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
+// expo-file-system / expo-print are only used by exportPdf / saveTextFile /
+// exportSvgAndHtml (verified by grep: FileSystem./Print. appear nowhere in
+// buildExportHtml / buildMapSvg / magazineTitleSvg / dataTitleSvg), and the
+// 'expo-file-system/legacy' subpath does not resolve under plain node ESM.
+// Stub them in the copy only, so the pure functions under test load as-is.
+const fixExporter = (s) =>
+  fixLib(s)
+    .replace("import * as FileSystem from 'expo-file-system/legacy';", 'const FileSystem = {};')
+    .replace("import * as Print from 'expo-print';", 'const Print = {};');
+copyAsMjs(path.join(root, 'lib/mapPhoto/exporter.js'), 'exporter.mjs', fixExporter);
+copyAsMjs(path.join(root, 'lib/mapPhoto/render.js'), 'render.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/projection.js'), 'projection.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/styles.js'), 'styles.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/grade.js'), 'grade.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/convert.js'), 'convert.mjs', fixLib);
+// exporter.js also imports expo-file-system / expo-print (only used by the
+// PNG / PDF save paths, not by buildExportHtml); link the real node_modules
+// so the imports resolve exactly as Metro sees them.
+fs.symlinkSync(path.join(root, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
+copyAsMjs(path.join(root, 'lib/mapPhoto/presets.js'), 'presets.mjs', fixLib);
+for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
+  if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'), null);
+}
+const { buildExportHtml, buildMapSvg } = await import(path.join(tmp, 'exporter.mjs'));
+const { linesToPolylines } = await import(path.join(tmp, 'render.mjs'));
+const { MAP_PHOTO_PRESETS } = await import(path.join(tmp, 'presets.mjs'));
+
+const preset = MAP_PHOTO_PRESETS.find((p) => p.id === 'shenzhen-dapeng');
+const polylines = linesToPolylines(preset.data, 400, 300);
+const baseState = {
+  preset,
+  style: 'grid',
+  polylines,
+  mapWidth: 400,
+  mapHeight: 300,
+  pinPx: { x: 250, y: 120 },
+  cityEn: preset.cityEn,
+  subtitle: preset.subtitle,
+  locationName: preset.locationName,
+  scaleKm: 5,
+  scalePx: 100,
+  mapHeightPct: 0.5,
+  titleStyle: 'classic',
+  titlePos: 'left',
+  pinCoords: '22.578°N 114.468°E',
+  photoDataUri: null,
+  totalWidth: 400,
+  totalHeight: 600,
+  mapHeightPx: 300,
+  posterData: { distance: '', climb: '', date: '', calories: '' },
+  conversionChoice: null,
+};
+
+test('classic HTML: .title carries the same text-shadow as .sub', () => {
+  const html = buildExportHtml(baseState);
+  // (shadow colour is rgba(0,0,0,0.65) here, so match the literal string -
+  // a [^,}] regex class would choke on the commas inside rgba()).
+  const shadow = 'text-shadow:0 1px 3px rgba(0,0,0,0.65), 0 0 2px rgba(0,0,0,0.65)';
+  const titleRule = html.split('.title{')[1].split('}')[0];
+  const subRule = html.split('.sub{')[1].split('}')[0];
+  assert.ok(titleRule.includes(shadow), 'classic .title must carry the halo');
+  assert.ok(subRule.includes(shadow), '.sub halo must be unchanged');
+  assert.ok(html.includes('<div class="title">SHENZHEN</div>'));
+});
+
+test('classic SVG: no title text is drawn (so no SVG stroke leg exists)', () => {
+  const svg = buildMapSvg(baseState);
+  assert.ok(!svg.includes('>SHENZHEN<'), 'classic title must not appear in the standalone SVG');
+  assert.ok(svg.includes('Wutong Mountain (943 m)'));
+});
+
+test('magazine + data templates keep their own halo rules (untouched)', () => {
+  const mag = buildExportHtml({ ...baseState, titleStyle: 'magazine' });
+  assert.ok(mag.split('.magSub{')[1].split('}')[0].includes('text-shadow:0 1px 3px '));
+  assert.ok(mag.includes('class="magTitleRight"') || mag.includes('magTitle'));
+  const data = buildExportHtml({
+    ...baseState,
+    titleStyle: 'data',
+    posterData: { distance: '12.5', climb: '850', date: '2026-12-07', calories: '' },
+  });
+  assert.ok(data.split('.dataCity{')[1].split('}')[0].includes('text-shadow:0 1px 3px '));
+  assert.ok(data.includes('<div class="dataCity">SHENZHEN</div>'));
+});

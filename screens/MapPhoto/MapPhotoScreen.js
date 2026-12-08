@@ -800,7 +800,7 @@ export default function MapPhotoScreen({ navigation }) {
         </View>
       ) : (
         <View style={s.titleBlock} pointerEvents="none">
-          <Text style={[s.cityEn, { color: style.textColor }]}>{cityEn}</Text>
+          <Text style={[s.cityEn, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
           <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
         </View>
       )}
@@ -1194,7 +1194,7 @@ const s = StyleSheet.create({
   // at 0.7 opacity) on all six styles - previously fixed white, invisible
   // on the light styles and different from PDF/SVG/HTML export.
   mapFrame: { position: 'absolute', left: 8, top: 8, right: 8, bottom: 8, borderWidth: 1 },
-  cityEn: { color: '#fff', fontSize: 26, letterSpacing: 6, fontWeight: '600' },
+  cityEn: { color: '#fff', fontSize: 26, letterSpacing: 6, fontWeight: '600', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   citySub: { color: '#fff', fontSize: 11, letterSpacing: 4, marginTop: 4, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   // Scale bar moved up (v13): it used to sit at bottom: 10, in the same
   // fade-strip row as the OSM attribution (SvgText y = mapHeightPx + 34),
