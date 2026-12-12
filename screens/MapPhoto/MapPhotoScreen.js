@@ -30,7 +30,7 @@ import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Sto
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
-import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, mapOffsetYForPin, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleGlyphBoxes, titleZoneFor, translatePoints } from '../../lib/mapPhoto/render';
+import { MAGAZINE_VARIANTS, contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, mapOffsetYForPin, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleGlyphBoxes, titleLabelZones, titleZoneFor, translatePoints, stampCityFontSize, verticalTitleMetrics } from '../../lib/mapPhoto/render';
 import { availableConversions, conversionKindLabel, conversionLine } from '../../lib/mapPhoto/convert';
 import { formatKm, gradeRoads, gradeSegmentsToPolylines, slopeLegendItems, slopeLegendLine, slopeLegendWidths } from '../../lib/mapPhoto/grade';
 import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
@@ -107,6 +107,10 @@ export default function MapPhotoScreen({ navigation }) {
   const [styleId, setStyleId] = useState(DEFAULT_MAP_PHOTO_STYLE_ID);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
+  // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
+  // vertical 竖排 / stamp 日期印章. Geometry shared with export via
+  // render.js (titleZoneFor / titleGlyphBoxes / verticalTitleMetrics).
+  const [magVariant, setMagVariant] = useState('classic');
   // P0-2 高光海报：极简数据版的数据（预设里没有里程/爬升/日期/消耗，
   // 全由用户填；空项不显示）。P1-2 加消耗一项，供“米饭碗数”换算用。posterStatus 是“一键套用”后的确认文案。
   const [posterData, setPosterData] = useState({ distance: '', climb: '', date: '', calories: '' });
@@ -192,8 +196,8 @@ export default function MapPhotoScreen({ navigation }) {
   // line and the data date tail). Pin geography is unchanged; drag
   // math subtracts the shift back out (movePinToPx).
   const glyphBoxes = useMemo(
-    () => titleGlyphBoxes({ titleStyle, titlePos, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleGlyphBoxes({ titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const mapOffsetY = useMemo(
     () => mapOffsetYForPin(pinPxRaw, glyphBoxes, mapHeightPx),
@@ -239,8 +243,12 @@ export default function MapPhotoScreen({ navigation }) {
   // pin-label flip (keep the location name inside the right edge), and
   // subtitle shadow colour (dark shadow for light text, light for dark).
   const titleZone = useMemo(
-    () => titleZoneFor({ titleStyle, titlePos, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleZoneFor({ titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, convLine, layoutW],
+  );
+  const labelZones = useMemo(
+    () => titleLabelZones({ titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const subShadowColor = textShadowColorFor(style);
   // Boxes of the other map labels (peak + waters, after their own nudge
@@ -250,22 +258,25 @@ export default function MapPhotoScreen({ navigation }) {
   const labelBoxes = useMemo(() => {
     const boxes = [];
     for (const w of preset.waters || []) {
-      const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx + mapOffsetY, w.label, titleZone);
+      const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx + mapOffsetY, w.label, labelZones);
       const hw = w.label.length * 3.5;
       boxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
     }
     if (preset.peak) {
-      const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx + mapOffsetY, preset.peak.label, titleZone);
+      const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx + mapOffsetY, preset.peak.label, labelZones);
       const hw = preset.peak.label.length * 3.5;
       boxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
     }
     return boxes;
-  }, [preset, layoutW, mapHeightPx, titleZone, mapOffsetY]);
+  }, [preset, layoutW, mapHeightPx, labelZones, mapOffsetY]);
   // Pin location label: single line left/right when it fits, two lines above
   // the pin when it does not (v13 pinLabelLayout in render.js, extended P0-2).
   const pinLabel = useMemo(
-    () => pinLabelLayout(pinPx, locationName, layoutW, titleZone, 13, mapHeightPx, labelBoxes),
-    [pinPx, locationName, layoutW, titleZone, mapHeightPx, labelBoxes],
+    // Glyph boxes join the avoid list (2026-12-13): the vertical variant's
+    // subtitle/coords sit top-left, outside its right-edge nudge zone, and
+    // a long pin label could land on them (Shenzhen Dapeng 3:4).
+    () => pinLabelLayout(pinPx, locationName, layoutW, titleZone, 13, mapHeightPx, [...labelBoxes, ...glyphBoxes]),
+    [pinPx, locationName, layoutW, titleZone, mapHeightPx, labelBoxes, glyphBoxes],
   );
   // P0-2 data poster line, shared with the SVG / HTML export so preview
   // and export print the same text.
@@ -453,8 +464,9 @@ export default function MapPhotoScreen({ navigation }) {
   // 地点、风格与叠加层。经典标题没有细框与坐标行，一键套用时只提示。
   const applyPosterTemplate = () => {
     if (titleStyle === 'magazine') {
-      setTitlePos('right');
-      setPosterStatus('已套用杂志标题版高光海报：大标题 + 副标题 + 坐标 + 细框一次成图。换照片与标题即可导出 PNG（4K）。');
+      if (magVariant === 'classic' || magVariant === 'minimal') setTitlePos('right');
+      const vLabel = (MAGAZINE_VARIANTS.find((v) => v.id === magVariant) || {}).label || '标准';
+      setPosterStatus(`已套用杂志标题版（${vLabel}）高光海报：标题 + 副标题 + 坐标 + 细框一次成图。换照片与标题即可导出 PNG（4K）。`);
     } else if (titleStyle === 'data') {
       setPosterData((d) => (d.date ? d : { ...d, date: new Date().toISOString().slice(0, 10) }));
       setPosterStatus('已套用极简数据版高光海报：小标题 + 里程 / 爬升 / 日期 + 细框一次成图。换照片与标题即可导出 PNG（4K）。');
@@ -568,7 +580,10 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, pinCoords, posterData, conversionChoice,
+      titleStyle, titlePos, magVariant, pinCoords, posterData, conversionChoice,
+      // Stamp variant date fallback: today, so preview (same expression)
+      // and PDF/SVG/HTML print the same date; posterData.date wins.
+      stampDate: new Date().toISOString().slice(0, 10),
       // P1 坡度着色：PDF / SVG / HTML 走同一份屏幕坐标彩色折线 + 图例，
       // 与预览一致；开关关着时为 null，导出与原来完全一样。
       slope: slopeOn && gradedSlope?.hasContours
@@ -813,7 +828,7 @@ export default function MapPhotoScreen({ navigation }) {
           )
         ) : null}
         {(preset.waters || []).map((w, i) => {
-          const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx + mapOffsetY, w.label, titleZone);
+          const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx + mapOffsetY, w.label, labelZones);
           return (
             <SvgText key={`w${i}`} x={pos.x} y={pos.y} fill={style.textColor} fillOpacity="0.8"
               fontSize="12" fontStyle="italic" textAnchor="middle">{w.label}</SvgText>
@@ -821,7 +836,7 @@ export default function MapPhotoScreen({ navigation }) {
         })}
         {preset.peak ? (
           (() => {
-            const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx + mapOffsetY, preset.peak.label, titleZone);
+            const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx + mapOffsetY, preset.peak.label, labelZones);
             return (
               <SvgText x={pos.x} y={pos.y} fill={style.textColor}
                 fontSize="12" textAnchor="middle">{preset.peak.label}</SvgText>
@@ -838,12 +853,33 @@ export default function MapPhotoScreen({ navigation }) {
           {MAP_PHOTO_ATTRIBUTION}
         </SvgText>
       </Svg>
-      {titleStyle === 'magazine' ? (
+      {titleStyle === 'magazine' && magVariant === 'vertical' ? (
+        <>
+          <View style={s.titleBlockMagVert} pointerEvents="none">
+            <Text style={[s.cityEnMagVert, { color: style.textColor, textShadowColor: subShadowColor, fontSize: verticalTitleMetrics(cityEn).fontSize, lineHeight: verticalTitleMetrics(cityEn).lineHeight }]}>
+              {verticalTitleMetrics(cityEn).letters.join('\n')}
+            </Text>
+          </View>
+          <View style={s.titleBlockMagVertSub} pointerEvents="none">
+            <Text style={[s.citySubMagMin, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+            <Text style={[s.cityCoordMagMin, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
+          </View>
+        </>
+      ) : titleStyle === 'magazine' && magVariant === 'stamp' ? (
+        <View style={[s.magStamp, { borderColor: style.textColor }]} pointerEvents="none">
+          <View style={[s.magStampInner, { borderColor: style.textColor }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.magStampCity, { color: style.textColor, fontSize: stampCityFontSize(cityEn) }]}>{cityEn}</Text>
+            <View style={[s.magStampRule, { backgroundColor: style.textColor }]} />
+            <Text style={[s.magStampDate, { color: style.textColor }]}>{posterData.date || new Date().toISOString().slice(0, 10)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.magStampCoord, { color: style.textColor }]}>{pinCoords}</Text>
+          </View>
+        </View>
+      ) : titleStyle === 'magazine' ? (
         <View style={titlePos === 'center' ? s.titleBlockMagCenter : s.titleBlockMagRight} pointerEvents="none">
-          <Text style={[s.cityEnMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
-          <Text style={[s.citySubMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-          <Text style={[s.cityCoordMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
-          <View style={[s.ruleMag, { backgroundColor: style.textColor }]} />
+          <Text style={[magVariant === 'minimal' ? s.cityEnMagMin : s.cityEnMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
+          <Text style={[magVariant === 'minimal' ? s.citySubMagMin : s.citySubMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          <Text style={[magVariant === 'minimal' ? s.cityCoordMagMin : s.cityCoordMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
+          <View style={[magVariant === 'minimal' ? s.ruleMagMin : s.ruleMag, { backgroundColor: style.textColor }]} />
         </View>
       ) : titleStyle === 'data' ? (
         <View style={s.titleBlockData} pointerEvents="none">
@@ -1018,17 +1054,26 @@ export default function MapPhotoScreen({ navigation }) {
             </TouchableOpacity>
             {titleStyle === 'magazine' ? (
               <>
-                <TouchableOpacity style={[s.chip, titlePos === 'right' && s.chipOn]} onPress={() => setTitlePos('right')}>
-                  <Text style={[s.chipText, titlePos === 'right' && s.chipTextOn]}>右上</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={[s.chip, titlePos === 'center' && s.chipOn]} onPress={() => setTitlePos('center')}>
-                  <Text style={[s.chipText, titlePos === 'center' && s.chipTextOn]}>居中</Text>
-                </TouchableOpacity>
+                {MAGAZINE_VARIANTS.map((v) => (
+                  <TouchableOpacity key={v.id} style={[s.chip, magVariant === v.id && s.chipOn]} onPress={() => setMagVariant(v.id)}>
+                    <Text style={[s.chipText, magVariant === v.id && s.chipTextOn]}>{v.label}</Text>
+                  </TouchableOpacity>
+                ))}
+                {magVariant === 'classic' || magVariant === 'minimal' ? (
+                  <>
+                    <TouchableOpacity style={[s.chip, titlePos === 'right' && s.chipOn]} onPress={() => setTitlePos('right')}>
+                      <Text style={[s.chipText, titlePos === 'right' && s.chipTextOn]}>右上</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[s.chip, titlePos === 'center' && s.chipOn]} onPress={() => setTitlePos('center')}>
+                      <Text style={[s.chipText, titlePos === 'center' && s.chipTextOn]}>居中</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : null}
               </>
             ) : null}
           </View>
           {titleStyle === 'magazine' ? (
-            <Text style={s.miniText}>杂志标题：衬线大写地名 + 斜体副标题 + 经纬度坐标（随红点自动更新：{pinCoords}）+ 地图细框；导出 PNG / PDF / SVG 时一起进图。</Text>
+            <Text style={s.miniText}>杂志标题四种版式：标准（衬线大写地名 + 斜体副标题 + 经纬度 + 细横线，右上/居中）、极简小字（同版式小一号）、竖排（地名逐字竖排在右缘，副标题与坐标在左上）、日期印章（左上双圈印章，地名 + 日期 + 坐标，日期取极简数据版里填的日期、没填用今天）。坐标随红点自动更新：{pinCoords}。四种都带地图细框，导出 PNG / PDF / SVG 时一起进图，预览与导出一致。</Text>
           ) : null}
           {titleStyle === 'data' ? (
             <>
@@ -1243,6 +1288,23 @@ const s = StyleSheet.create({
   citySubMag: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 3, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   cityCoordMag: { color: '#fff', fontSize: 10, letterSpacing: 2, marginTop: 3, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   ruleMag: { height: 1, width: 120, marginTop: 6, opacity: 0.8 },
+  // Magazine variants (2026-12-13), geometry mirrors exporter.js:
+  // minimal city 15px / sub 10 / coord 9 / rule 72; vertical column
+  // right 14 top 14 width 24 (font/lineHeight from verticalTitleMetrics);
+  // stamp 88px double ring at left 14 top 14, rotated -8deg.
+  cityEnMagMin: { color: '#fff', fontSize: 15, letterSpacing: 3, fontWeight: '600', fontFamily: 'Georgia', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  citySubMagMin: { color: '#fff', fontSize: 10, fontStyle: 'italic', marginTop: 3, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  cityCoordMagMin: { color: '#fff', fontSize: 9, letterSpacing: 1.5, marginTop: 2, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  ruleMagMin: { height: 1, width: 72, marginTop: 5, opacity: 0.8 },
+  titleBlockMagVert: { position: 'absolute', right: 14, top: 14, width: 24, alignItems: 'center' },
+  cityEnMagVert: { color: '#fff', fontWeight: '600', fontFamily: 'Georgia', textAlign: 'center', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  titleBlockMagVertSub: { position: 'absolute', left: 16, top: 14 },
+  magStamp: { position: 'absolute', left: 14, top: 14, width: 88, height: 88, borderWidth: 1.5, borderRadius: 44, opacity: 0.9, transform: [{ rotate: '-8deg' }] },
+  magStampInner: { position: 'absolute', left: 5, top: 5, right: 5, bottom: 5, borderWidth: 0.75, borderRadius: 39, alignItems: 'center', paddingTop: 16 },
+  magStampCity: { color: '#fff', fontSize: 11, letterSpacing: 1, fontWeight: '600', fontFamily: 'Georgia', maxWidth: 76 },
+  magStampRule: { height: 0.75, width: 48, marginVertical: 5, opacity: 0.9 },
+  magStampDate: { color: '#fff', fontSize: 10, letterSpacing: 1, fontFamily: 'Georgia' },
+  magStampCoord: { color: '#fff', fontSize: 6, letterSpacing: 0, opacity: 0.9, marginTop: 2, fontFamily: 'Georgia', maxWidth: 76 },
   // mapFrame colour comes from the style textColor (inline override at the
   // render site), so the preview frame matches the export frame (textColor
   // at 0.7 opacity) on all six styles - previously fixed white, invisible

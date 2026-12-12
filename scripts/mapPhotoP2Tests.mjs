@@ -187,6 +187,10 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
       for (const cfg of [
         { titleStyle: 'magazine', titlePos: 'right' },
         { titleStyle: 'magazine', titlePos: 'center' },
+        { titleStyle: 'magazine', titlePos: 'right', magVariant: 'minimal' },
+        { titleStyle: 'magazine', titlePos: 'center', magVariant: 'minimal' },
+        { titleStyle: 'magazine', titlePos: 'right', magVariant: 'vertical' },
+        { titleStyle: 'magazine', titlePos: 'right', magVariant: 'stamp' },
         { titleStyle: 'data', titlePos: 'right' },
         { titleStyle: 'classic', titlePos: 'right' },
       ]) {
@@ -202,21 +206,25 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
         const mapOffsetY = render.mapOffsetYForPin(pinPxRaw, glyphBoxes, mapH);
         const pinPx = { x: pinPxRaw.x, y: pinPxRaw.y + mapOffsetY };
         const labelBoxes = [];
+        const labelZones = render.titleLabelZones({
+          ...cfg, cityEn: p.cityEn, subtitle: p.subtitle, posterData,
+          conversion: '相当于绕重庆内环 0.2 圈', mapWidth: LAYOUT_W,
+        });
         for (const w of p.waters || []) {
-          const pos = render.nudgeLabelBelowTitle(w.relX * LAYOUT_W, w.relY * mapH + mapOffsetY, w.label, zone);
+          const pos = render.nudgeLabelBelowTitle(w.relX * LAYOUT_W, w.relY * mapH + mapOffsetY, w.label, labelZones);
           const hw = w.label.length * 3.5;
           labelBoxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
         }
         if (p.peak) {
-          const pos = render.nudgeLabelBelowTitle(p.peak.relX * LAYOUT_W, p.peak.relY * mapH + mapOffsetY, p.peak.label, zone);
+          const pos = render.nudgeLabelBelowTitle(p.peak.relX * LAYOUT_W, p.peak.relY * mapH + mapOffsetY, p.peak.label, labelZones);
           const hw = p.peak.label.length * 3.5;
           labelBoxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
         }
-        const pinLabel = render.pinLabelLayout(pinPx, p.locationName, LAYOUT_W, zone, 13, mapH, labelBoxes);
+        const pinLabel = render.pinLabelLayout(pinPx, p.locationName, LAYOUT_W, zone, 13, mapH, [...labelBoxes, ...glyphBoxes]);
         for (const l of pinLabel.lines.filter((x) => x.text)) {
           for (const g of glyphBoxes) {
             if (overlaps(labelBox(l), g)) {
-              findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos} pin-label "${l.text}" overlaps ${g.what}`);
+              findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || 'classic'} pin-label "${l.text}" overlaps ${g.what}`);
             }
           }
         }
@@ -225,7 +233,7 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
         const pinBox = { x0: pinPx.x - 9, x1: pinPx.x + 9, y0: pinPx.y - 9, y1: pinPx.y + 9 };
         for (const g of glyphBoxes) {
           if (overlaps(pinBox, g)) {
-            findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos} pin-circle covers ${g.what} pin=(${pinPx.x.toFixed(0)},${pinPx.y.toFixed(0)})`);
+            findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || 'classic'} pin-circle covers ${g.what} pin=(${pinPx.x.toFixed(0)},${pinPx.y.toFixed(0)})`);
           }
         }
       }
@@ -263,6 +271,59 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   const classicHtml = exporter.buildExportHtml({ ...base, titleStyle: 'classic', titlePos: 'right' });
   assert.ok(classicHtml.includes('CAPE TOWN'), 'classic html title');
   assert.equal(exporter.escapeXml('<a>&"'), '&lt;a&gt;&amp;&quot;');
+});
+
+test('P2-14 magazine variants: geometry + SVG/HTML export consistency', () => {
+  const p = presets.getPreset('cape-town');
+  const mapH = mapHeightFor(RATIOS[1]); // 4:3, shortest map
+  const raw = render.linesToPolylines(p.data, LAYOUT_W, mapH);
+  const base = {
+    preset: p, style: styles.getStyle('grid'), polylines: raw,
+    mapWidth: LAYOUT_W, mapHeight: mapH,
+    pinPx: proj.project(p.pin.lng, p.pin.lat, p.data.properties.bbox, LAYOUT_W, mapH),
+    cityEn: p.cityEn, subtitle: p.subtitle, locationName: p.locationName,
+    scaleKm: 5, scalePx: 80, pinCoords: proj.formatCoord(p.pin.lat, p.pin.lng),
+    posterData: { distance: '', climb: '', date: '2026-12-13', calories: '' },
+    conversionChoice: 'auto', slope: null, photoDataUri: null,
+    totalWidth: LAYOUT_W, totalHeight: Math.round((LAYOUT_W * 3) / 4), mapHeightPx: mapH,
+    titleStyle: 'magazine', titlePos: 'right',
+  };
+  assert.deepEqual(render.MAGAZINE_VARIANTS.map((v) => v.id), ['classic', 'minimal', 'vertical', 'stamp']);
+  assert.equal(render.normalizeMagVariant('bogus'), 'classic');
+  assert.equal(render.normalizeMagVariant(undefined), 'classic');
+  // Minimal zone is strictly smaller than the standard magazine zone.
+  const zoneClassic = render.titleZoneFor({ titleStyle: 'magazine', titlePos: 'right', cityEn: p.cityEn, mapWidth: LAYOUT_W });
+  const zoneMin = render.titleZoneFor({ titleStyle: 'magazine', titlePos: 'right', magVariant: 'minimal', cityEn: p.cityEn, mapWidth: LAYOUT_W });
+  assert.ok(zoneMin.y1 < zoneClassic.y1 && zoneMin.x0 > zoneClassic.x0, 'minimal zone smaller');
+  // Vertical column fits the shortest map even for the longest preset name.
+  for (const pr of presets.MAP_PHOTO_PRESETS) {
+    const m = render.verticalTitleMetrics(pr.cityEn);
+    assert.ok(14 + m.height <= mapH - 30, `${pr.id} vertical column fits 4:3 (${m.height}px)`);
+    assert.equal(m.letters.join(''), pr.cityEn.replace(/\s+/g, ''));
+  }
+  // SVG: each variant carries its marker geometry + frame + coords.
+  const minSvg = exporter.buildMapSvg({ ...base, magVariant: 'minimal' });
+  assert.ok(minSvg.includes('font-size="15"') && minSvg.includes('CAPE TOWN') && minSvg.includes(base.pinCoords), 'minimal svg');
+  assert.ok(minSvg.includes('<rect x="8" y="8"'), 'minimal svg frame');
+  const vertSvg = exporter.buildMapSvg({ ...base, magVariant: 'vertical' });
+  for (const ch of 'CAPETOWN') assert.ok(vertSvg.includes(`>${ch}</text>`), `vertical svg letter ${ch}`);
+  assert.ok(vertSvg.includes(base.pinCoords), 'vertical svg coords');
+  const stampSvg = exporter.buildMapSvg({ ...base, magVariant: 'stamp' });
+  assert.ok(stampSvg.includes('rotate(-8 58 58)') && stampSvg.includes('2026-12-13'), 'stamp svg date');
+  assert.ok(stampSvg.includes('CAPE TOWN') && stampSvg.includes(base.pinCoords), 'stamp svg city+coords');
+  // Stamp date falls back to stampDate when posterData.date is empty.
+  const stampFallback = exporter.buildMapSvg({ ...base, magVariant: 'stamp', posterData: { date: '' }, stampDate: '2026-01-02' });
+  assert.ok(stampFallback.includes('2026-01-02'), 'stamp svg date fallback');
+  // HTML/PDF overlay: same variants, same markers.
+  const minHtml = exporter.buildExportHtml({ ...base, magVariant: 'minimal' });
+  assert.ok(minHtml.includes('magCityMin') && minHtml.includes('CAPE TOWN'), 'minimal html');
+  const vertHtml = exporter.buildExportHtml({ ...base, magVariant: 'vertical' });
+  assert.ok(vertHtml.includes('magVert') && vertHtml.includes('C<br/>A<br/>P<br/>E'), 'vertical html letters');
+  const stampHtml = exporter.buildExportHtml({ ...base, magVariant: 'stamp' });
+  assert.ok(stampHtml.includes('magStamp') && stampHtml.includes('2026-12-13'), 'stamp html date');
+  // Unknown variant renders the standard block (back-compat).
+  const bogusSvg = exporter.buildMapSvg({ ...base, magVariant: 'bogus' });
+  assert.ok(bogusSvg.includes('font-size="24"'), 'bogus variant = standard magazine');
 });
 
 test('P2-9 cache: single-current eviction, stats, clear to zero', async () => {
