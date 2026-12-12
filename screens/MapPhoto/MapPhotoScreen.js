@@ -30,7 +30,7 @@ import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Sto
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
-import { MAGAZINE_VARIANTS, contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, mapOffsetYForPin, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleGlyphBoxes, titleLabelZones, titleZoneFor, translatePoints, stampCityFontSize, verticalTitleMetrics } from '../../lib/mapPhoto/render';
+import { DATA_VARIANTS, MAGAZINE_VARIANTS, contourRings, dataCells, dataGridMetrics, dataHero, posterDataLines, wrapTextLines, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, mapOffsetYForPin, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleGlyphBoxes, titleLabelZones, titleZoneFor, translatePoints, stampCityFontSize, verticalTitleMetrics } from '../../lib/mapPhoto/render';
 import { availableConversions, conversionKindLabel, conversionLine } from '../../lib/mapPhoto/convert';
 import { formatKm, gradeRoads, gradeSegmentsToPolylines, slopeLegendItems, slopeLegendLine, slopeLegendWidths } from '../../lib/mapPhoto/grade';
 import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
@@ -111,9 +111,12 @@ export default function MapPhotoScreen({ navigation }) {
   // vertical 竖排 / stamp 日期印章. Geometry shared with export via
   // render.js (titleZoneFor / titleGlyphBoxes / verticalTitleMetrics).
   const [magVariant, setMagVariant] = useState('classic');
+  // Data variants (2026-12-13): classic 标准 / grid 数据格 / big 大数字 /
+  // right 右上. Geometry shared with export via render.js.
+  const [dataVariant, setDataVariant] = useState('classic');
   // P0-2 高光海报：极简数据版的数据（预设里没有里程/爬升/日期/消耗，
   // 全由用户填；空项不显示）。P1-2 加消耗一项，供“米饭碗数”换算用。posterStatus 是“一键套用”后的确认文案。
-  const [posterData, setPosterData] = useState({ distance: '', climb: '', date: '', calories: '' });
+  const [posterData, setPosterData] = useState({ distance: '', climb: '', altitude: '', date: '', weather: '', calories: '' });
   const [posterStatus, setPosterStatus] = useState('');
   // P1-2 生活化换算：'auto' 跟第一项有数据的换算，三个 chip 可指定一项；每张图最多一句。
   const [conversionChoice, setConversionChoice] = useState('auto');
@@ -196,8 +199,8 @@ export default function MapPhotoScreen({ navigation }) {
   // line and the data date tail). Pin geography is unchanged; drag
   // math subtracts the shift back out (movePinToPx).
   const glyphBoxes = useMemo(
-    () => titleGlyphBoxes({ titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleGlyphBoxes({ titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const mapOffsetY = useMemo(
     () => mapOffsetYForPin(pinPxRaw, glyphBoxes, mapHeightPx),
@@ -243,12 +246,12 @@ export default function MapPhotoScreen({ navigation }) {
   // pin-label flip (keep the location name inside the right edge), and
   // subtitle shadow colour (dark shadow for light text, light for dark).
   const titleZone = useMemo(
-    () => titleZoneFor({ titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleZoneFor({ titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const labelZones = useMemo(
-    () => titleLabelZones({ titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleLabelZones({ titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const subShadowColor = textShadowColorFor(style);
   // Boxes of the other map labels (peak + waters, after their own nudge
@@ -580,7 +583,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, magVariant, pinCoords, posterData, conversionChoice,
+      titleStyle, titlePos, magVariant, dataVariant, pinCoords, posterData, conversionChoice,
       // Stamp variant date fallback: today, so preview (same expression)
       // and PDF/SVG/HTML print the same date; posterData.date wins.
       stampDate: new Date().toISOString().slice(0, 10),
@@ -881,11 +884,37 @@ export default function MapPhotoScreen({ navigation }) {
           <Text style={[magVariant === 'minimal' ? s.cityCoordMagMin : s.cityCoordMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
           <View style={[magVariant === 'minimal' ? s.ruleMagMin : s.ruleMag, { backgroundColor: style.textColor }]} />
         </View>
-      ) : titleStyle === 'data' ? (
+      ) : titleStyle === 'data' && dataVariant === 'grid' ? (
         <View style={s.titleBlockData} pointerEvents="none">
           <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
           <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-          {dataLine ? <Text style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{dataLine}</Text> : null}
+          <View style={[s.dataGrid, { width: dataGridMetrics(dataCells(posterData), layoutW).width }]}>
+            {dataCells(posterData).map((c) => (
+              <View key={c.key} style={[s.dataCell, { width: dataGridMetrics(dataCells(posterData), layoutW).cellW }]}>
+                <Text style={[s.dataCellLabel, { color: style.textColor, textShadowColor: subShadowColor }]}>{c.label}</Text>
+                <Text style={[s.dataCellValue, { color: style.textColor, textShadowColor: subShadowColor }]}>{c.value}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : titleStyle === 'data' && dataVariant === 'big' ? (
+        <View style={s.titleBlockData} pointerEvents="none">
+          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
+          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          {dataHero(posterData).hero ? (
+            <>
+              <Text style={[s.dataHeroLabel, { color: style.textColor, textShadowColor: subShadowColor }]}>{dataHero(posterData).hero.label}</Text>
+              <Text style={[s.dataHero, { color: style.textColor, textShadowColor: subShadowColor }]}>{dataHero(posterData).hero.value}</Text>
+            </>
+          ) : null}
+          {wrapTextLines(dataHero(posterData).restLine, 40).map((rl, i) => <Text key={i} style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{rl}</Text>)}
+          {convLine && dataHero(posterData).hero ? <Text style={[s.convLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{convLine}</Text> : null}
+        </View>
+      ) : titleStyle === 'data' ? (
+        <View style={dataVariant === 'right' ? s.titleBlockDataRight : s.titleBlockData} pointerEvents="none">
+          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
+          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          {posterDataLines(posterData).map((dl, i) => <Text key={i} style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{dl}</Text>)}
           {convLine ? <Text style={[s.convLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{convLine}</Text> : null}
         </View>
       ) : (
@@ -1078,9 +1107,20 @@ export default function MapPhotoScreen({ navigation }) {
           {titleStyle === 'data' ? (
             <>
               <View style={s.row}>
+                {DATA_VARIANTS.map((v) => (
+                  <TouchableOpacity key={v.id} style={[s.chip, dataVariant === v.id && s.chipOn]} onPress={() => setDataVariant(v.id)}>
+                    <Text style={[s.chipText, dataVariant === v.id && s.chipTextOn]}>{v.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={s.row}>
                 <TextInput style={[s.input, s.flex]} value={posterData.distance} onChangeText={(v) => setPosterData((d) => ({ ...d, distance: v }))} placeholder="里程（公里），如 12.5" keyboardType="decimal-pad" />
                 <TextInput style={[s.input, s.flex]} value={posterData.climb} onChangeText={(v) => setPosterData((d) => ({ ...d, climb: v }))} placeholder="爬升（米），如 850" keyboardType="decimal-pad" />
+                <TextInput style={[s.input, s.flex]} value={posterData.altitude} onChangeText={(v) => setPosterData((d) => ({ ...d, altitude: v }))} placeholder="海拔（米），如 3200" keyboardType="decimal-pad" />
+              </View>
+              <View style={s.row}>
                 <TextInput style={[s.input, s.flex]} value={posterData.date} onChangeText={(v) => setPosterData((d) => ({ ...d, date: v }))} placeholder="日期，如 2026-12-07" />
+                <TextInput style={[s.input, s.flex]} value={posterData.weather} onChangeText={(v) => setPosterData((d) => ({ ...d, weather: v }))} placeholder="天气（手填），如 晴 -2°C" />
                 <TextInput style={[s.input, s.flex]} value={posterData.calories} onChangeText={(v) => setPosterData((d) => ({ ...d, calories: v }))} placeholder="消耗（大卡，可填），如 940" keyboardType="decimal-pad" />
               </View>
               {conversions.length ? (
@@ -1095,7 +1135,7 @@ export default function MapPhotoScreen({ navigation }) {
                   ))}
                 </View>
               ) : null}
-              <Text style={s.miniText}>极简数据版：小标题 + 数据行（里程 / 爬升 / 日期 / 消耗）+ 地图细框，左上。空着不填的项不显示；数据行现在：{dataLine || '（四项都空着，数据行不显示）'}。生活化换算（最多一句，跟数据行并列、不替代）：{convLine || '（没填里程 / 爬升 / 消耗，不显示）'}</Text>
+              <Text style={s.miniText}>极简数据版四种版式：标准（小标题 + 数据行，左上）、数据格（填了的字段成格，每行最多三格）、大数字（第一项数据放大，其余小字一行）、右上（标准版镜像到右上）。字段里程 / 爬升 / 海拔 / 消耗 / 日期 / 天气全由你手填，空着不填的项不显示、不编造；数据行现在：{dataLine || '（六项都空着，数据行不显示）'}。生活化换算（最多一句，跟数据行并列、不替代）：{convLine || '（没填里程 / 爬升 / 消耗，不显示）'}</Text>
             </>
           ) : null}
           {style.contour ? (
@@ -1276,6 +1316,13 @@ const s = StyleSheet.create({
   // exporter.js: city 20px, sub 11px +4, data 11px +4; frame is the same
   // s.mapFrame as the magazine template).
   titleBlockData: { position: 'absolute', left: 16, top: 14 },
+  titleBlockDataRight: { position: 'absolute', right: 16, top: 14, alignItems: 'flex-end' },
+  dataGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 4 },
+  dataCell: { height: 28 },
+  dataCellLabel: { color: '#fff', fontSize: 8, letterSpacing: 2, opacity: 0.75, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  dataCellValue: { color: '#fff', fontSize: 14, letterSpacing: 1, fontWeight: '600', marginTop: 2, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  dataHeroLabel: { color: '#fff', fontSize: 8, letterSpacing: 2, opacity: 0.75, marginTop: 4, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  dataHero: { color: '#fff', fontSize: 30, letterSpacing: 1, fontWeight: '600', lineHeight: 34, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   cityEnData: { color: '#fff', fontSize: 20, letterSpacing: 3, fontWeight: '600', fontFamily: 'Georgia', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   citySubData: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 4, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   dataLine: { color: '#fff', fontSize: 11, letterSpacing: 2, marginTop: 4, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },

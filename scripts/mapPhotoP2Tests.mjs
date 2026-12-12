@@ -192,9 +192,12 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
         { titleStyle: 'magazine', titlePos: 'right', magVariant: 'vertical' },
         { titleStyle: 'magazine', titlePos: 'right', magVariant: 'stamp' },
         { titleStyle: 'data', titlePos: 'right' },
+        { titleStyle: 'data', titlePos: 'right', dataVariant: 'grid' },
+        { titleStyle: 'data', titlePos: 'right', dataVariant: 'big' },
+        { titleStyle: 'data', titlePos: 'right', dataVariant: 'right' },
         { titleStyle: 'classic', titlePos: 'right' },
       ]) {
-        const posterData = { distance: '12.5', climb: '850', date: '2026-12-07', calories: '940' };
+        const posterData = { distance: '12.5', climb: '850', altitude: '3200', date: '2026-12-07', weather: '晴 -2°C', calories: '940' };
         const zone = render.titleZoneFor({
           ...cfg, cityEn: p.cityEn, subtitle: p.subtitle, posterData,
           conversion: '相当于绕重庆内环 0.2 圈', mapWidth: LAYOUT_W,
@@ -224,7 +227,7 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
         for (const l of pinLabel.lines.filter((x) => x.text)) {
           for (const g of glyphBoxes) {
             if (overlaps(labelBox(l), g)) {
-              findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || 'classic'} pin-label "${l.text}" overlaps ${g.what}`);
+              findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || cfg.dataVariant || 'classic'} pin-label "${l.text}" overlaps ${g.what}`);
             }
           }
         }
@@ -233,7 +236,7 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
         const pinBox = { x0: pinPx.x - 9, x1: pinPx.x + 9, y0: pinPx.y - 9, y1: pinPx.y + 9 };
         for (const g of glyphBoxes) {
           if (overlaps(pinBox, g)) {
-            findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || 'classic'} pin-circle covers ${g.what} pin=(${pinPx.x.toFixed(0)},${pinPx.y.toFixed(0)})`);
+            findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || cfg.dataVariant || 'classic'} pin-circle covers ${g.what} pin=(${pinPx.x.toFixed(0)},${pinPx.y.toFixed(0)})`);
           }
         }
       }
@@ -324,6 +327,65 @@ test('P2-14 magazine variants: geometry + SVG/HTML export consistency', () => {
   // Unknown variant renders the standard block (back-compat).
   const bogusSvg = exporter.buildMapSvg({ ...base, magVariant: 'bogus' });
   assert.ok(bogusSvg.includes('font-size="24"'), 'bogus variant = standard magazine');
+});
+
+test('P2-15 data variants: cells/hero honesty + SVG/HTML export consistency', () => {
+  assert.deepEqual(render.DATA_VARIANTS.map((v) => v.id), ['classic', 'grid', 'big', 'right']);
+  assert.equal(render.normalizeDataVariant('bogus'), 'classic');
+  assert.equal(render.normalizeDataVariant(undefined), 'classic');
+  const full = { distance: '12.5 km', climb: '850', altitude: '3200米', date: '2026-12-13', weather: '晴 -2°C', calories: '940大卡' };
+  const cells = render.dataCells(full);
+  assert.deepEqual(cells.map((c) => c.key), ['distance', 'climb', 'altitude', 'calories', 'date', 'weather']);
+  assert.deepEqual(cells.map((c) => c.value), ['12.5 KM', '850 M', '3200 M', '940 KCAL', '2026-12-13', '晴 -2°C']);
+  // Honest empties: nothing filled -> no cells, no hero, empty data line.
+  assert.deepEqual(render.dataCells({}), []);
+  assert.equal(render.dataHero({}).hero, null);
+  assert.equal(render.posterDataLine({}), '');
+  assert.ok(render.posterDataLine(full).includes('海拔 3200 M'));
+  assert.ok(render.posterDataLine(full).includes('晴 -2°C'));
+  assert.ok(render.posterDataLine(full).includes('消耗 940 KCAL'));
+  const wrapped = render.posterDataLines(full);
+  assert.ok(wrapped.length >= 2 && wrapped.every((l) => l.length <= 36), `data line wraps: ${wrapped.join(" / ")}`);
+  assert.deepEqual(render.posterDataLines({}), []);
+  const hero = render.dataHero(full);
+  assert.equal(hero.hero.key, 'distance');
+  assert.ok(hero.restLine.includes('海拔 3200 M') && hero.restLine.includes('天气 晴 -2°C'));
+  // Grid metrics: 6 cells -> 2 rows of 3, fits layout width.
+  const g = render.dataGridMetrics(cells, LAYOUT_W);
+  assert.equal(g.rows, 2); assert.equal(g.cols, 3);
+  assert.ok(16 + g.width <= LAYOUT_W, 'grid width fits');
+  const p = presets.getPreset('cape-town');
+  const mapH = mapHeightFor(RATIOS[1]);
+  const raw = render.linesToPolylines(p.data, LAYOUT_W, mapH);
+  const base = {
+    preset: p, style: styles.getStyle('grid'), polylines: raw,
+    mapWidth: LAYOUT_W, mapHeight: mapH,
+    pinPx: proj.project(p.pin.lng, p.pin.lat, p.data.properties.bbox, LAYOUT_W, mapH),
+    cityEn: p.cityEn, subtitle: p.subtitle, locationName: p.locationName,
+    scaleKm: 5, scalePx: 80, pinCoords: proj.formatCoord(p.pin.lat, p.pin.lng),
+    posterData: full, conversionChoice: 'auto', slope: null, photoDataUri: null,
+    totalWidth: LAYOUT_W, totalHeight: Math.round((LAYOUT_W * 3) / 4), mapHeightPx: mapH,
+    titleStyle: 'data', titlePos: 'right',
+  };
+  const gridSvg = exporter.buildMapSvg({ ...base, dataVariant: 'grid' });
+  for (const t of ['里程', '12.5 KM', '海拔', '3200 M', '天气', '晴 -2°C']) assert.ok(gridSvg.includes(t), `grid svg ${t}`);
+  assert.ok(gridSvg.includes('<rect x="8" y="8"'), 'grid svg frame');
+  const bigSvg = exporter.buildMapSvg({ ...base, dataVariant: 'big' });
+  assert.ok(bigSvg.includes('font-size="30"') && bigSvg.includes('12.5 KM'), 'big svg hero');
+  assert.ok(bigSvg.includes('海拔 3200 M'), 'big svg rest line');
+  const rightSvg = exporter.buildMapSvg({ ...base, dataVariant: 'right' });
+  assert.ok(rightSvg.includes('text-anchor="end"') && rightSvg.includes('2026-12-13'), 'right svg anchored');
+  const bogusSvg = exporter.buildMapSvg({ ...base, dataVariant: 'bogus' });
+  assert.ok(!bogusSvg.includes('text-anchor="end"') && bogusSvg.includes('12.5 KM'), 'bogus variant = standard data');
+  // Empty posterData: no invented weather/altitude anywhere.
+  const emptySvg = exporter.buildMapSvg({ ...base, dataVariant: 'grid', posterData: {} });
+  assert.ok(!emptySvg.includes('海拔') && !emptySvg.includes('天气'), 'empty grid invents nothing');
+  const gridHtml = exporter.buildExportHtml({ ...base, dataVariant: 'grid' });
+  assert.ok(gridHtml.includes('dataGrid') && gridHtml.includes('3200 M'), 'grid html');
+  const bigHtml = exporter.buildExportHtml({ ...base, dataVariant: 'big' });
+  assert.ok(bigHtml.includes('dataHero') && bigHtml.includes('12.5 KM'), 'big html');
+  const rightHtml = exporter.buildExportHtml({ ...base, dataVariant: 'right' });
+  assert.ok(rightHtml.includes('dataTitleRight'), 'right html');
 });
 
 test('P2-9 cache: single-current eviction, stats, clear to zero', async () => {
