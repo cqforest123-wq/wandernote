@@ -39,6 +39,7 @@ import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../li
 import { fetchMapDataForCenter, listPendingRequests, requestRegion } from '../../lib/mapPhoto/downloader';
 import { cacheStats, clearCache, clearPendingRequests, getCachedMapData, saveMapData } from '../../lib/mapPhoto/cache';
 import { pointInBbox } from '../../lib/mapPhoto/osm';
+import { buildRequestsExport } from '../../lib/mapPhoto/pendingRequests';
 import { captureWithFallback, diskCheck, diskShortMessage, formatBytes, photosPermissionDecision, requiredFreeBytes, verifySavedFile } from '../../lib/mapPhoto/exportGuard';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
@@ -477,11 +478,16 @@ export default function MapPhotoScreen({ navigation }) {
         setRequestsStatus('采集待办是空的，没有可导出的。');
         return;
       }
+      // Validate + dedupe before shipping: invalid coordinates and
+      // near-duplicates are reported here, not discovered on the
+      // build machine.
+      const { doc, dropped, duplicates } = buildRequestsExport(list);
       const dir = `${FileSystem.documentDirectory}wandernote-map-photo/`;
       await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
       const uri = `${dir}map-requests-export.json`;
-      await FileSystem.writeAsStringAsync(uri, JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), requests: list }, null, 2));
-      setRequestsStatus(`待办已导出到 App 本地：${uri}（共 ${list.length} 个）。在电脑上跑 scripts/build-requested-regions.py 一键采集。`);
+      await FileSystem.writeAsStringAsync(uri, JSON.stringify(doc, null, 2));
+      const skipped = dropped.length + duplicates;
+      setRequestsStatus(`待办已导出到 App 本地：${uri}（共 ${doc.requests.length} 个${skipped ? `，跳过 ${skipped} 个无效/重复` : ''}）。在电脑上跑 scripts/build-requested-regions.py 一键采集。`);
     } catch (e) {
       setRequestsStatus(`导出待办失败：${e?.message || e}`);
     }

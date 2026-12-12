@@ -35,6 +35,7 @@ const fixLib = (s) =>
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
+    .replaceAll("from './pendingRequests'", "from './pendingRequests.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
 // In-memory expo-file-system stub: cache.js + exporter.js file paths run
 // against this store, so save/prune/clear/stats execute real code.
@@ -61,7 +62,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'osm']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
@@ -76,6 +77,7 @@ const osm = await import(path.join(tmp, 'osm.mjs'));
 const cache = await import(path.join(tmp, 'cache.mjs'));
 const exporter = await import(path.join(tmp, 'exporter.mjs'));
 const downloader = await import(path.join(tmp, 'downloader.mjs'));
+const pending = await import(path.join(tmp, 'pendingRequests.mjs'));
 
 const LAYOUT_W = 402; // iPhone 18 Pro logical width used in simulator checks
 const RATIOS = [
@@ -353,4 +355,24 @@ test('P2-7 downloader: OSM failure falls back to Overpass; both fail = honest er
     globalThis.fetch = realFetch;
     globalThis.setTimeout = realSetTimeout;
   }
+});
+
+test('pending requests: add/dedupe/validate/export roundtrip via cache', async () => {
+  await cache.clearPendingRequests();
+  const r1 = await downloader.requestRegion({ lat: 29.563, lng: 106.554 }, 'Alpha');
+  assert.equal(r1.added, true);
+  const r2 = await downloader.requestRegion({ lat: 29.561, lng: 106.552 }, 'Alpha dup');
+  assert.equal(r2.added, false); // same 0.01-deg key
+  await assert.rejects(
+    () => downloader.requestRegion({ lat: 999, lng: 0 }, 'Bad'),
+    /坐标无效/);
+  const list = await cache.listPendingRequests();
+  assert.equal(list.length, 1);
+  const { doc, dropped, duplicates } = pending.buildRequestsExport(
+    [...list, { center: { lat: 29.56, lng: 106.55 } }, { center: { lat: -999, lng: 0 } }]);
+  assert.equal(doc.requests.length, 1);
+  assert.equal(duplicates, 1);
+  assert.equal(dropped.length, 1);
+  await cache.clearPendingRequests();
+  assert.equal((await cache.listPendingRequests()).length, 0);
 });
