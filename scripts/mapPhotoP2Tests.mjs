@@ -1,0 +1,356 @@
+// Map Photo P2 programmatic verification (2026-12-12).
+// Run on the build machine:  node scripts/mapPhotoP2Tests.mjs
+// Covers the parts of the P2 checklist (lib/mapPhoto/README.md, 14 items)
+// that can be checked without a phone: all 22 presets, 6 styles, scale
+// bar, pin nudge math, title/pin overlap matrix, SVG/HTML export, cache
+// single-current rule, downloader fallback + rate-limit fast-fail.
+// Simulator UI checks (photo pick, ratio preview, PNG export size text)
+// and real-device-only items (true 4K, save to Photos, memory) are
+// verified separately; see the P2 report in the README.
+// Harness: lib files are ESM-flavoured .js (Metro style); copy to a temp
+// dir as .mjs with import specifiers fixed, byte-identical otherwise.
+// expo-file-system is stubbed with an in-memory store so cache.js runs
+// for real (save / prune / clear) without a device.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wandernote-p2-test-'));
+const copyAsMjs = (src, dest, fix) => {
+  let s = fs.readFileSync(src, 'utf8');
+  if (fix) s = fix(s);
+  fs.writeFileSync(path.join(tmp, dest), s);
+};
+const fixLib = (s) =>
+  s
+    .replaceAll("from './projection'", "from './projection.mjs'")
+    .replaceAll("from './styles'", "from './styles.mjs'")
+    .replaceAll("from './render'", "from './render.mjs'")
+    .replaceAll("from './grade'", "from './grade.mjs'")
+    .replaceAll("from './convert'", "from './convert.mjs'")
+    .replaceAll("from './presets'", "from './presets.mjs'")
+    .replaceAll("from './osm'", "from './osm.mjs'")
+    .replaceAll("from './cache'", "from './cache.mjs'")
+    .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
+// In-memory expo-file-system stub: cache.js + exporter.js file paths run
+// against this store, so save/prune/clear/stats execute real code.
+const FS_STUB = `
+const __store = new Map();
+const FileSystem = {
+  documentDirectory: 'mem://docs/',
+  EncodingType: { Base64: 'base64' },
+  __store,
+  async makeDirectoryAsync() {},
+  async writeAsStringAsync(uri, text) { __store.set(uri, String(text)); },
+  async readAsStringAsync(uri) {
+    if (!__store.has(uri)) throw new Error('not found: ' + uri);
+    return __store.get(uri);
+  },
+  async deleteAsync(uri) { __store.delete(uri); },
+  async copyAsync({ from, to }) { __store.set(to, __store.get(from) || ''); },
+};
+`;
+const fixFs = (s) =>
+  fixLib(s)
+    .replace("import * as FileSystem from 'expo-file-system/legacy';", FS_STUB)
+    .replace("import * as Print from 'expo-print';", 'const Print = { async printToFileAsync() { return { uri: "mem://out.pdf" }; } };');
+for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
+  if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
+}
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'osm']) {
+  copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
+}
+copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
+copyAsMjs(path.join(root, 'lib/mapPhoto/exporter.js'), 'exporter.mjs', fixFs);
+copyAsMjs(path.join(root, 'lib/mapPhoto/downloader.js'), 'downloader.mjs', fixLib);
+
+const presets = await import(path.join(tmp, 'presets.mjs'));
+const styles = await import(path.join(tmp, 'styles.mjs'));
+const proj = await import(path.join(tmp, 'projection.mjs'));
+const render = await import(path.join(tmp, 'render.mjs'));
+const osm = await import(path.join(tmp, 'osm.mjs'));
+const cache = await import(path.join(tmp, 'cache.mjs'));
+const exporter = await import(path.join(tmp, 'exporter.mjs'));
+const downloader = await import(path.join(tmp, 'downloader.mjs'));
+
+const LAYOUT_W = 402; // iPhone 18 Pro logical width used in simulator checks
+const RATIOS = [
+  { id: '3:4', w: 3, h: 4, mapPct: 38 },
+  { id: '4:3', w: 4, h: 3, mapPct: 55 },
+  { id: '1:1', w: 1, h: 1, mapPct: 45 },
+];
+const mapHeightFor = (ratio) => Math.round((Math.round((LAYOUT_W * ratio.h) / ratio.w) * ratio.mapPct) / 100);
+
+test('P2-2 presets: 22 presets, pin/center inside bbox, real contours, renderable', () => {
+  const list = presets.MAP_PHOTO_PRESETS;
+  assert.equal(list.length, 22, `expected 22 presets, got ${list.length}`);
+  assert.equal(new Set(list.map((p) => p.id)).size, 22, 'preset ids unique');
+  for (const p of list) {
+    const bbox = p.data?.properties?.bbox;
+    assert.ok(Array.isArray(bbox) && bbox.length === 4, `${p.id} bbox`);
+    assert.ok(bbox[0] < bbox[2] && bbox[1] < bbox[3], `${p.id} bbox order`);
+    assert.ok(osm.pointInBbox(p.pin.lng, p.pin.lat, bbox), `${p.id} pin inside bbox`);
+    assert.ok(osm.pointInBbox(p.center.lng, p.center.lat, bbox), `${p.id} center inside bbox`);
+    for (const k of ['cityEn', 'cityCn', 'subtitle', 'locationName', 'continent', 'country']) {
+      assert.ok(String(p[k] || '').length > 0, `${p.id} ${k} non-empty`);
+    }
+    const feats = p.data.features || [];
+    assert.ok(feats.length > 0, `${p.id} features`);
+    const kinds = new Set(feats.map((f) => f.properties?.kind));
+    assert.ok(kinds.has('contour'), `${p.id} has real P4 contours`);
+    const lines = render.linesToPolylines(p.data, LAYOUT_W, mapHeightFor(RATIOS[0]));
+    assert.ok(lines.length > 0, `${p.id} polylines render`);
+    const pinPx = proj.project(p.pin.lng, p.pin.lat, bbox, LAYOUT_W, mapHeightFor(RATIOS[0]));
+    assert.ok(pinPx.x >= 0 && pinPx.x <= LAYOUT_W && pinPx.y >= 0 && pinPx.y <= mapHeightFor(RATIOS[0]),
+      `${p.id} pin px inside map (${pinPx.x.toFixed(0)},${pinPx.y.toFixed(0)})`);
+  }
+});
+
+test('P2-3 styles: 6 styles, default grid, filtering + backgrounds differ', () => {
+  const list = styles.MAP_PHOTO_STYLES;
+  assert.equal(list.length, 6);
+  assert.deepEqual(list.map((s) => s.id), ['grid', 'blueprint', 'minimal', 'neon', 'vintage', 'topo']);
+  assert.equal(styles.DEFAULT_MAP_PHOTO_STYLE_ID, 'grid');
+  const sample = [
+    { kind: 'coast', points: '0,0 1,1' },
+    { kind: 'major', points: '0,0 1,1' },
+    { kind: 'minor', points: '0,0 1,1' },
+    { kind: 'contour', points: '0,0 1,1' },
+  ];
+  const kindsOf = (id) => render.filterPolylines(sample, styles.getStyle(id)).map((l) => l.kind).sort();
+  assert.deepEqual(kindsOf('grid'), ['coast', 'major', 'minor'], 'grid drops contours');
+  assert.deepEqual(kindsOf('topo'), ['coast', 'contour', 'major', 'minor'], 'topo keeps contours');
+  assert.deepEqual(kindsOf('minimal'), ['coast', 'major'], 'minimal hides minor');
+  assert.equal(styles.getStyle('grid').background, null, 'grid transparent');
+  assert.equal(styles.getStyle('topo').background, null, 'topo transparent');
+  for (const id of ['blueprint', 'minimal', 'neon', 'vintage']) {
+    assert.ok(styles.getStyle(id).background, `${id} solid background`);
+  }
+  // Same preset data, every style renders lines (seconds-switch, no re-download).
+  const tokyo = presets.getPreset('tokyo');
+  const raw = render.linesToPolylines(tokyo.data, LAYOUT_W, mapHeightFor(RATIOS[0]));
+  for (const s of list) {
+    assert.ok(render.filterPolylines(raw, s).length > 0, `${s.id} renders tokyo`);
+  }
+});
+
+test('P2-6 scale bar: value follows preset bbox/latitude, not hard-coded', () => {
+  const kms = new Map();
+  for (const p of presets.MAP_PHOTO_PRESETS) {
+    const bbox = p.data.properties.bbox;
+    const scale = proj.niceScaleKm(bbox, p.center.lat);
+    assert.ok([1, 2, 5, 10, 20].includes(scale.km), `${p.id} nice km`);
+    const px = proj.scaleBarWidthPx(scale.km, bbox, p.center.lat, LAYOUT_W);
+    assert.ok(px > 0 && px <= LAYOUT_W, `${p.id} scale px sane`);
+    kms.set(p.id, scale.km);
+  }
+  const distinct = new Set(kms.values());
+  assert.ok(distinct.size >= 2, `scale varies across presets: ${[...distinct].join('/')}`);
+  console.log('scale km by preset:', [...kms.entries()].map(([k, v]) => `${k}=${v}`).join(' '));
+});
+
+test('P2-4 pin nudge + projection roundtrip + coord format', () => {
+  // movePinBy steps in MapPhotoScreen.js: 0.0005 deg per tap.
+  const latM = 0.0005 * 111320;
+  assert.ok(latM > 45 && latM < 65, `lat nudge ~50m (${latM.toFixed(0)}m)`);
+  for (const lat of [22.55, 48.85, -33.92, 62.01]) {
+    const lngM = 0.0005 * 111320 * Math.cos((lat * Math.PI) / 180);
+    assert.ok(lngM > 20 && lngM < 65, `lng nudge at ${lat}: ${lngM.toFixed(0)}m`);
+  }
+  const bbox = presets.getPreset('paris').data.properties.bbox;
+  const px = proj.project(2.3522, 48.8566, bbox, LAYOUT_W, 200);
+  const back = proj.unproject(px.x, px.y, bbox, LAYOUT_W, 200);
+  assert.ok(Math.abs(back.lng - 2.3522) < 1e-6 && Math.abs(back.lat - 48.8566) < 1e-6, 'roundtrip');
+  assert.equal(proj.formatCoord(-33.9249, 18.4241), '33.9249°S 18.4241°E');
+  assert.equal(proj.formatCoord(35.6595, 139.7005), '35.6595°N 139.7005°E');
+});
+
+test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
+  const overlaps = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const labelBox = (l) => {
+    const w = l.text.length * l.fontSize * 0.54;
+    const x0 = l.anchor === 'end' ? l.x - w : l.x;
+    return { x0, x1: x0 + w, y0: l.y - l.fontSize, y1: l.y + 3 };
+  };
+  const findings = [];
+  for (const p of presets.MAP_PHOTO_PRESETS) {
+    const bbox = p.data.properties.bbox;
+    for (const ratio of RATIOS) {
+      const mapH = mapHeightFor(ratio);
+      const pinPxRaw = proj.project(p.pin.lng, p.pin.lat, bbox, LAYOUT_W, mapH);
+      for (const cfg of [
+        { titleStyle: 'magazine', titlePos: 'right' },
+        { titleStyle: 'magazine', titlePos: 'center' },
+        { titleStyle: 'data', titlePos: 'right' },
+        { titleStyle: 'classic', titlePos: 'right' },
+      ]) {
+        const posterData = { distance: '12.5', climb: '850', date: '2026-12-07', calories: '940' };
+        const zone = render.titleZoneFor({
+          ...cfg, cityEn: p.cityEn, subtitle: p.subtitle, posterData,
+          conversion: '相当于绕重庆内环 0.2 圈', mapWidth: LAYOUT_W,
+        });
+        const glyphBoxes = render.titleGlyphBoxes({
+          ...cfg, cityEn: p.cityEn, subtitle: p.subtitle, posterData,
+          conversion: '相当于绕重庆内环 0.2 圈', mapWidth: LAYOUT_W,
+        });
+        const mapOffsetY = render.mapOffsetYForPin(pinPxRaw, glyphBoxes, mapH);
+        const pinPx = { x: pinPxRaw.x, y: pinPxRaw.y + mapOffsetY };
+        const labelBoxes = [];
+        for (const w of p.waters || []) {
+          const pos = render.nudgeLabelBelowTitle(w.relX * LAYOUT_W, w.relY * mapH + mapOffsetY, w.label, zone);
+          const hw = w.label.length * 3.5;
+          labelBoxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
+        }
+        if (p.peak) {
+          const pos = render.nudgeLabelBelowTitle(p.peak.relX * LAYOUT_W, p.peak.relY * mapH + mapOffsetY, p.peak.label, zone);
+          const hw = p.peak.label.length * 3.5;
+          labelBoxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
+        }
+        const pinLabel = render.pinLabelLayout(pinPx, p.locationName, LAYOUT_W, zone, 13, mapH, labelBoxes);
+        for (const l of pinLabel.lines.filter((x) => x.text)) {
+          for (const g of glyphBoxes) {
+            if (overlaps(labelBox(l), g)) {
+              findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos} pin-label "${l.text}" overlaps ${g.what}`);
+            }
+          }
+        }
+        // Pin circle (r=7 + 2 stroke) vs title glyphs: the red dot itself
+        // must not cover title text (date line included for data style).
+        const pinBox = { x0: pinPx.x - 9, x1: pinPx.x + 9, y0: pinPx.y - 9, y1: pinPx.y + 9 };
+        for (const g of glyphBoxes) {
+          if (overlaps(pinBox, g)) {
+            findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos} pin-circle covers ${g.what} pin=(${pinPx.x.toFixed(0)},${pinPx.y.toFixed(0)})`);
+          }
+        }
+      }
+    }
+  }
+  console.log('title/pin findings:\n' + (findings.length ? findings.join('\n') : '(none)'));
+  assert.deepEqual(findings, [], 'no title/pin overlaps at default pin positions');
+});
+
+test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
+  const p = presets.getPreset('cape-town');
+  const mapH = mapHeightFor(RATIOS[0]);
+  const raw = render.linesToPolylines(p.data, LAYOUT_W, mapH);
+  const base = {
+    preset: p, style: styles.getStyle('grid'), polylines: raw,
+    mapWidth: LAYOUT_W, mapHeight: mapH,
+    pinPx: proj.project(p.pin.lng, p.pin.lat, p.data.properties.bbox, LAYOUT_W, mapH),
+    cityEn: p.cityEn, subtitle: p.subtitle, locationName: p.locationName,
+    scaleKm: 5, scalePx: 80, pinCoords: proj.formatCoord(p.pin.lat, p.pin.lng),
+    posterData: { distance: '12.5', climb: '850', date: '2026-12-07', calories: '' },
+    conversionChoice: 'auto', slope: null, photoDataUri: null,
+    totalWidth: LAYOUT_W, totalHeight: Math.round((LAYOUT_W * 4) / 3), mapHeightPx: mapH,
+  };
+  const magSvg = exporter.buildMapSvg({ ...base, titleStyle: 'magazine', titlePos: 'right' });
+  assert.ok(magSvg.includes('CAPE TOWN') && magSvg.includes('Georgia'), 'magazine svg title');
+  assert.ok(magSvg.includes(base.pinCoords), 'magazine svg coords');
+  assert.ok(magSvg.includes('<rect x="8" y="8"'), 'magazine svg frame');
+  assert.ok(magSvg.includes('OpenStreetMap contributors'), 'attribution');
+  const dataSvg = exporter.buildMapSvg({ ...base, titleStyle: 'data', titlePos: 'right' });
+  assert.ok(dataSvg.includes('2026-12-07'), 'data svg date line');
+  const classicSvg = exporter.buildMapSvg({ ...base, titleStyle: 'classic', titlePos: 'right' });
+  assert.ok(!classicSvg.includes('>CAPE TOWN<'), 'classic svg has no title block (by design)');
+  const magHtml = exporter.buildExportHtml({ ...base, titleStyle: 'magazine', titlePos: 'center' });
+  assert.ok(magHtml.includes('magFrame') && magHtml.includes('CAPE TOWN'), 'magazine html');
+  const classicHtml = exporter.buildExportHtml({ ...base, titleStyle: 'classic', titlePos: 'right' });
+  assert.ok(classicHtml.includes('CAPE TOWN'), 'classic html title');
+  assert.equal(exporter.escapeXml('<a>&"'), '&lt;a&gt;&amp;&quot;');
+});
+
+test('P2-9 cache: single-current eviction, stats, clear to zero', async () => {
+  const mk = (lng) => ({
+    type: 'FeatureCollection',
+    properties: { bbox: [lng, 22.5, lng + 0.08, 22.56] },
+    features: [{ type: 'Feature', properties: { kind: 'major' }, geometry: { type: 'LineString', coordinates: [[lng, 22.5], [lng + 0.01, 22.51]] } }],
+  });
+  await cache.clearCache();
+  await cache.saveMapData(mk(114.4), 'A');
+  let st = await cache.cacheStats();
+  assert.equal(st.entries, 1);
+  await new Promise((r) => setTimeout(r, 5));
+  await cache.saveMapData(mk(2.3), 'B');
+  st = await cache.cacheStats();
+  assert.equal(st.entries, 1, 'only newest region kept');
+  const hit = await cache.getCachedMapData({ lat: 22.53, lng: 2.34 });
+  assert.ok(hit && hit.entry.label === 'B', 'cache hit for current region');
+  const miss = await cache.getCachedMapData({ lat: 22.53, lng: 114.44 });
+  assert.equal(miss, null, 'evicted region no longer cached');
+  const cleared = await cache.clearCache();
+  assert.equal(cleared.deleted, 1);
+  st = await cache.cacheStats();
+  assert.equal(st.entries, 0, 'clear leaves zero entries');
+  assert.equal(st.totalBytes, 0);
+  // Pending requests dedupe by 0.01-degree key.
+  await cache.clearPendingRequests();
+  const r1 = await cache.addPendingRequest({ center: { lat: 48.8566, lng: 2.3522 }, label: 'Paris' });
+  const r2 = await cache.addPendingRequest({ center: { lat: 48.8571, lng: 2.3519 }, label: 'Paris again' });
+  assert.equal(r1.added, true);
+  assert.equal(r2.added, false, 'pending request deduped');
+  await cache.clearPendingRequests();
+});
+
+test('P2-7 downloader: 429 long Retry-After fast-fails, no Overpass attempt', async () => {
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return {
+      status: 429, ok: false,
+      headers: { get: (h) => (h === 'Retry-After' ? '3600' : null) },
+      text: async () => '',
+    };
+  };
+  try {
+    const started = Date.now();
+    await assert.rejects(
+      () => downloader.fetchMapDataForCenter({ lat: 48.8566, lng: 2.3522 }, 'Paris'),
+      (e) => e.rateLimited === true && /OSM 限速，约 1 小时后再试/.test(e.message),
+    );
+    assert.ok(Date.now() - started < 5000, 'fast fail, no retry sleep');
+    assert.equal(calls.length, 1, 'single OSM call, Overpass skipped');
+    assert.ok(calls[0].includes('api.openstreetmap.org'));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('P2-7 downloader: OSM failure falls back to Overpass; both fail = honest error', async () => {
+  const realFetch = globalThis.fetch;
+  const realSetTimeout = globalThis.setTimeout;
+  // Between-slice sleep is 10s; make only that delay instant in tests.
+  globalThis.setTimeout = (fn, ms, ...a) => (ms === 10000 ? realSetTimeout(fn, 0, ...a) : realSetTimeout(fn, ms, ...a));
+  const overpassJson = {
+    elements: [{
+      type: 'way', tags: { highway: 'primary', name: 'Test Road' },
+      geometry: [{ lon: 2.32, lat: 48.84 }, { lon: 2.34, lat: 48.85 }, { lon: 2.36, lat: 48.86 }],
+    }],
+  };
+  try {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('openstreetmap.org')) {
+        return { status: 500, ok: false, headers: { get: () => null }, text: async () => '' };
+      }
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => overpassJson, text: async () => '' };
+    };
+    const res = await downloader.fetchMapDataForCenter({ lat: 48.8566, lng: 2.3522 }, 'Paris');
+    assert.equal(res.source, 'overpass');
+    assert.equal(res.partial, true);
+    assert.ok(res.total >= 1 && res.bytes > 0 && res.fetchMs >= 0, 'size/time accounting present');
+
+    globalThis.fetch = async () => ({ status: 500, ok: false, headers: { get: () => null }, text: async () => '', json: async () => ({}) });
+    await assert.rejects(
+      () => downloader.fetchMapDataForCenter({ lat: 48.8566, lng: 2.3522 }, 'Paris'),
+      /申请采集此地/,
+      'both routes fail -> honest message with next step',
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.setTimeout = realSetTimeout;
+  }
+});

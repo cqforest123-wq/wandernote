@@ -30,7 +30,7 @@ import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Sto
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
-import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleZoneFor } from '../../lib/mapPhoto/render';
+import { contourRings, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, mapOffsetYForPin, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleGlyphBoxes, titleZoneFor, translatePoints } from '../../lib/mapPhoto/render';
 import { availableConversions, conversionKindLabel, conversionLine } from '../../lib/mapPhoto/convert';
 import { formatKm, gradeRoads, gradeSegmentsToPolylines, slopeLegendItems, slopeLegendLine, slopeLegendWidths } from '../../lib/mapPhoto/grade';
 import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
@@ -40,10 +40,15 @@ import { fetchMapDataForCenter, listPendingRequests, requestRegion } from '../..
 import { cacheStats, clearCache, clearPendingRequests, getCachedMapData, saveMapData } from '../../lib/mapPhoto/cache';
 import { pointInBbox } from '../../lib/mapPhoto/osm';
 
+// mapPct: default map height share per ratio (P2, 2026-12-12). At a
+// flat 38% the 4:3 map is only ~115px tall and the 86px title block
+// covers most of it, so default pins/labels landed on title text.
+// Shorter ratios get a taller map by default; user can still adjust
+// with 地图 −/+ afterwards.
 const RATIOS = [
-  { id: '3:4', label: '3:4 竖版', w: 3, h: 4 },
-  { id: '4:3', label: '4:3 横版', w: 4, h: 3 },
-  { id: '1:1', label: '1:1 方版', w: 1, h: 1 },
+  { id: '3:4', label: '3:4 竖版', w: 3, h: 4, mapPct: 38 },
+  { id: '4:3', label: '4:3 横版', w: 4, h: 3, mapPct: 55 },
+  { id: '1:1', label: '1:1 方版', w: 1, h: 1, mapPct: 45 },
 ];
 
 // 4K export targets (v7, 2026-12-02; user: App 可以大一点没关系，优先保证清晰，
@@ -170,9 +175,35 @@ export default function MapPhotoScreen({ navigation }) {
   const ovPos = clampOverlayCenter(overlay.cx, overlay.cy, overlay.scale);
   const overlayH = mapHeightPx + 48;
   const bbox = mapData?.properties?.bbox;
+  // P1-2 生活化换算：数据行下面最多一句（里程→内环圈数 / 爬升→缙云山 /
+  // 消耗→米饭碗数），预览与导出共用同一句；titleZone 的高度要算上它。
+  const conversions = useMemo(() => availableConversions(posterData), [posterData]);
+  const convLine = useMemo(() => conversionLine(posterData, conversionChoice), [posterData, conversionChoice]);
+  const pinCoords = formatCoord(pin.lat, pin.lng);
+  const pinPxRaw = useMemo(
+    () => (bbox ? project(pin.lng, pin.lat, bbox, layoutW, mapHeightPx) : { x: layoutW / 2, y: mapHeightPx / 2 }),
+    [pin, bbox, layoutW, mapHeightPx],
+  );
+  // Camera shift (P2, 2026-12-12): shift the whole map layer down just
+  // enough that the red pin clears the title glyphs (default pins sit
+  // in the upper bbox half; on 4:3/1:1 they covered the magazine coord
+  // line and the data date tail). Pin geography is unchanged; drag
+  // math subtracts the shift back out (movePinToPx).
+  const glyphBoxes = useMemo(
+    () => titleGlyphBoxes({ titleStyle, titlePos, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, cityEn, subtitle, posterData, convLine, layoutW],
+  );
+  const mapOffsetY = useMemo(
+    () => mapOffsetYForPin(pinPxRaw, glyphBoxes, mapHeightPx),
+    [pinPxRaw, glyphBoxes, mapHeightPx],
+  );
+  const pinPx = useMemo(
+    () => ({ x: pinPxRaw.x, y: pinPxRaw.y + mapOffsetY }),
+    [pinPxRaw, mapOffsetY],
+  );
   const rawPolylines = useMemo(
-    () => (bbox ? linesToPolylines(mapData, layoutW, mapHeightPx) : []),
-    [mapData, layoutW, mapHeightPx],
+    () => (bbox ? linesToPolylines(mapData, layoutW, mapHeightPx, mapOffsetY) : []),
+    [mapData, layoutW, mapHeightPx, mapOffsetY],
   );
   const polylines = useMemo(() => filterPolylines(rawPolylines, style), [rawPolylines, styleId]);
   // True when this preset carries real P4 contour data; then the schematic
@@ -182,8 +213,10 @@ export default function MapPhotoScreen({ navigation }) {
     [mapData],
   );
   const contours = useMemo(
-    () => (style.contour && bbox && !hasRealContours ? contourRings(layoutW, mapHeightPx, presetId) : []),
-    [style, bbox, layoutW, mapHeightPx, presetId, hasRealContours],
+    () => (style.contour && bbox && !hasRealContours
+      ? contourRings(layoutW, mapHeightPx, presetId).map((pts) => translatePoints(pts, mapOffsetY))
+      : []),
+    [style, bbox, layoutW, mapHeightPx, presetId, hasRealContours, mapOffsetY],
   );
   // P1 轨迹坡度着色（2026-12-08）：道路按等高线估算的坡度着色，图层
   // 可开关，默认关。gradedSlope 是地理坐标系下的分段（memo 在 mapData
@@ -192,26 +225,17 @@ export default function MapPhotoScreen({ navigation }) {
   const [slopeOn, setSlopeOn] = useState(false);
   const gradedSlope = useMemo(() => gradeRoads(mapData), [mapData]);
   const slopePolylines = useMemo(
-    () => (bbox && gradedSlope ? gradeSegmentsToPolylines(gradedSlope, bbox, layoutW, mapHeightPx) : []),
-    [gradedSlope, bbox, layoutW, mapHeightPx],
+    () => (bbox && gradedSlope ? gradeSegmentsToPolylines(gradedSlope, bbox, layoutW, mapHeightPx, mapOffsetY) : []),
+    [gradedSlope, bbox, layoutW, mapHeightPx, mapOffsetY],
   );
   const slopeLegend = useMemo(() => slopeLegendItems(gradedSlope), [gradedSlope]);
   const slopeLegendRow = useMemo(() => slopeLegendWidths(gradedSlope, 9), [gradedSlope]);
-  const pinCoords = formatCoord(pin.lat, pin.lng);
-  const pinPx = useMemo(
-    () => (bbox ? project(pin.lng, pin.lat, bbox, layoutW, mapHeightPx) : { x: layoutW / 2, y: mapHeightPx / 2 }),
-    [pin, bbox, layoutW, mapHeightPx],
-  );
   const scale = bbox ? niceScaleKm(bbox, preset.center.lat) : { km: 5, widthKm: 20 };
   const scalePx = bbox ? scaleBarWidthPx(scale.km, bbox, preset.center.lat, layoutW) : 100;
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
   // subtitle shadow colour (dark shadow for light text, light for dark).
-  // P1-2 生活化换算：数据行下面最多一句（里程→内环圈数 / 爬升→缙云山 /
-  // 消耗→米饭碗数），预览与导出共用同一句；titleZone 的高度要算上它。
-  const conversions = useMemo(() => availableConversions(posterData), [posterData]);
-  const convLine = useMemo(() => conversionLine(posterData, conversionChoice), [posterData, conversionChoice]);
   const titleZone = useMemo(
     () => titleZoneFor({ titleStyle, titlePos, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
     [titleStyle, titlePos, cityEn, subtitle, posterData, convLine, layoutW],
@@ -224,17 +248,17 @@ export default function MapPhotoScreen({ navigation }) {
   const labelBoxes = useMemo(() => {
     const boxes = [];
     for (const w of preset.waters || []) {
-      const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx, w.label, titleZone);
+      const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx + mapOffsetY, w.label, titleZone);
       const hw = w.label.length * 3.5;
       boxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
     }
     if (preset.peak) {
-      const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx, preset.peak.label, titleZone);
+      const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx + mapOffsetY, preset.peak.label, titleZone);
       const hw = preset.peak.label.length * 3.5;
       boxes.push({ x0: pos.x - hw, x1: pos.x + hw, y0: pos.y - 12, y1: pos.y + 3 });
     }
     return boxes;
-  }, [preset, layoutW, mapHeightPx, titleZone]);
+  }, [preset, layoutW, mapHeightPx, titleZone, mapOffsetY]);
   // Pin location label: single line left/right when it fits, two lines above
   // the pin when it does not (v13 pinLabelLayout in render.js, extended P0-2).
   const pinLabel = useMemo(
@@ -475,7 +499,9 @@ export default function MapPhotoScreen({ navigation }) {
   const movePinToPx = (x, y) => {
     if (!bbox) return;
     const cx = Math.max(0, Math.min(layoutW, x));
-    const cy = Math.max(0, Math.min(mapHeightPx, y));
+    // Undo the camera shift: the finger lands on the shifted map, the
+    // geographic conversion runs in unshifted map px.
+    const cy = Math.max(0, Math.min(mapHeightPx, y - mapOffsetY));
     setPin(unproject(cx, cy, bbox, layoutW, mapHeightPx));
   };
 
@@ -534,7 +560,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
       titleStyle, titlePos, pinCoords, posterData, conversionChoice,
       // P1 坡度着色：PDF / SVG / HTML 走同一份屏幕坐标彩色折线 + 图例，
       // 与预览一致；开关关着时为 null，导出与原来完全一样。
@@ -759,7 +785,7 @@ export default function MapPhotoScreen({ navigation }) {
           )
         ) : null}
         {(preset.waters || []).map((w, i) => {
-          const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx, w.label, titleZone);
+          const pos = nudgeLabelBelowTitle(w.relX * layoutW, w.relY * mapHeightPx + mapOffsetY, w.label, titleZone);
           return (
             <SvgText key={`w${i}`} x={pos.x} y={pos.y} fill={style.textColor} fillOpacity="0.8"
               fontSize="12" fontStyle="italic" textAnchor="middle">{w.label}</SvgText>
@@ -767,7 +793,7 @@ export default function MapPhotoScreen({ navigation }) {
         })}
         {preset.peak ? (
           (() => {
-            const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx, preset.peak.label, titleZone);
+            const pos = nudgeLabelBelowTitle(preset.peak.relX * layoutW, preset.peak.relY * mapHeightPx + mapOffsetY, preset.peak.label, titleZone);
             return (
               <SvgText x={pos.x} y={pos.y} fill={style.textColor}
                 fontSize="12" textAnchor="middle">{preset.peak.label}</SvgText>
@@ -786,9 +812,9 @@ export default function MapPhotoScreen({ navigation }) {
       </Svg>
       {titleStyle === 'magazine' ? (
         <View style={titlePos === 'center' ? s.titleBlockMagCenter : s.titleBlockMagRight} pointerEvents="none">
-          <Text style={[s.cityEnMag, { color: style.textColor }]}>{cityEn}</Text>
+          <Text style={[s.cityEnMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
           <Text style={[s.citySubMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-          <Text style={[s.cityCoordMag, { color: style.textColor }]}>{pinCoords}</Text>
+          <Text style={[s.cityCoordMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
           <View style={[s.ruleMag, { backgroundColor: style.textColor }]} />
         </View>
       ) : titleStyle === 'data' ? (
@@ -915,7 +941,7 @@ export default function MapPhotoScreen({ navigation }) {
           <Text style={s.sectionTitle}>2 · 比例与地图高度</Text>
           <View style={s.row}>
             {RATIOS.map((r) => (
-              <TouchableOpacity key={r.id} style={[s.chip, ratioId === r.id && s.chipOn]} onPress={() => setRatioId(r.id)}>
+              <TouchableOpacity key={r.id} style={[s.chip, ratioId === r.id && s.chipOn]} onPress={() => { setRatioId(r.id); setMapHeightPct(r.mapPct); }}>
                 <Text style={[s.chipText, ratioId === r.id && s.chipTextOn]}>{r.label}</Text>
               </TouchableOpacity>
             ))}
@@ -1181,13 +1207,13 @@ const s = StyleSheet.create({
   citySubData: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 4, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   dataLine: { color: '#fff', fontSize: 11, letterSpacing: 2, marginTop: 4, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   convLine: { color: '#fff', fontSize: 11, letterSpacing: 1, marginTop: 4, opacity: 0.85, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
-  cityEnMag: { color: '#fff', fontSize: 24, letterSpacing: 4, fontWeight: '600', fontFamily: 'Georgia' },
+  cityEnMag: { color: '#fff', fontSize: 24, letterSpacing: 4, fontWeight: '600', fontFamily: 'Georgia', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   // Subtitle shadow (v13): white subtitles on dense white road networks
   // were unreadable (road lines cut through the letters, Paris / Tokyo).
   // textShadowColor comes from textShadowColorFor(style) at the render
   // site (dark shadow for light text, light shadow for dark text).
   citySubMag: { color: '#fff', fontSize: 11, fontStyle: 'italic', marginTop: 3, opacity: 0.95, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
-  cityCoordMag: { color: '#fff', fontSize: 10, letterSpacing: 2, marginTop: 3, opacity: 0.9 },
+  cityCoordMag: { color: '#fff', fontSize: 10, letterSpacing: 2, marginTop: 3, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
   ruleMag: { height: 1, width: 120, marginTop: 6, opacity: 0.8 },
   // mapFrame colour comes from the style textColor (inline override at the
   // render site), so the preview frame matches the export frame (textColor

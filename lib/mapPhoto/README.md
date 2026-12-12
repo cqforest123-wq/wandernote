@@ -732,3 +732,5 @@ P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`�
 - 改动文件：新增 `lib/mapPhoto/convert.js`、`scripts/mapPhotoConvertTests.mjs`；改 `screens/MapPhoto/MapPhotoScreen.js`（消耗输入框、换算 chip、预览换算句、exportState 传 conversionChoice）、`lib/mapPhoto/render.js`（titleZoneFor 接 conversion）、`lib/mapPhoto/exporter.js`（SVG 81 基线 + HTML .convLine + titleZone 传 conversion）、本 README。
 
 验证（mini，2026-12-08）：见 `hidden_files/p1-2-life-conversion-verify-2026-12-08.md`。
+
+**P2 模拟器验证（2026-12-12，iPhone 18 Pro 模拟器 Release 包，用户指令以模拟器为通过门槛）**：新增 `scripts/mapPhotoP2Tests.mjs` 程序化核查 9/9 通过（22 预设 pin/center 在 bbox 内且真等高线齐、6 风格切换与过滤、比例尺随预设变化、红点 50 米微调与投影往返、标题/红点重叠矩阵、导出 SVG/HTML 含标题细框坐标、缓存只留当前一张与清空归零、downloader 429 快速失败与 Overpass 兜底）；既有测试 21/21、tsc 零报错、expo export 通过。发现并修复：默认红点在 4:3/1:1 短地图上压杂志标题坐标行/数据版日期尾（即大鹏「07」问题）——比例默认地图高度改为 3:4→38%、1:1→45%、4:3→55%，且地图层整体下移至红点避开全部标题行（`mapOffsetYForPin`，地理位置不变，拖动换算已扣回），红点标签下沉行多行多锚点试探，杂志标题城市名/坐标行补 halo。模拟器实测：杂志标题 4:3 红点不再压字、地形等高线观感正常、PNG 导出实际 1206×906 用时 1.8 秒且界面如实报尺寸与插值说明、SVG/HTML/PDF 本地保存成功、缓存统计 0 张 0 KB。真机-only 遗留：真 4K 尺寸、存相册、4K 内存峰值、Duo 折叠屏安全区。
