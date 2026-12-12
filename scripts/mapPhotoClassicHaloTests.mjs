@@ -93,9 +93,10 @@ test('classic HTML: .title carries the same text-shadow as .sub', () => {
   assert.ok(html.includes('<div class="title">SHENZHEN</div>'));
 });
 
-test('classic SVG: no title text is drawn (so no SVG stroke leg exists)', () => {
+test('classic SVG: title drawn with halo stroke (parity fix 2026-12-13)', () => {
   const svg = buildMapSvg(baseState);
-  assert.ok(!svg.includes('>SHENZHEN<'), 'classic title must not appear in the standalone SVG');
+  assert.ok(svg.includes('>SHENZHEN<'), 'classic title now appears in the standalone SVG');
+  assert.ok(svg.includes('paint-order=\"stroke\"'), 'classic SVG title carries the halo stroke leg');
   assert.ok(svg.includes('Wutong Mountain (943 m)'));
 });
 

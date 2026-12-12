@@ -196,6 +196,9 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
         { titleStyle: 'data', titlePos: 'right', dataVariant: 'big' },
         { titleStyle: 'data', titlePos: 'right', dataVariant: 'right' },
         { titleStyle: 'classic', titlePos: 'right' },
+        { titleStyle: 'classic', titlePos: 'right', classicVariant: 'right' },
+        { titleStyle: 'classic', titlePos: 'right', classicVariant: 'center' },
+        { titleStyle: 'classic', titlePos: 'right', classicVariant: 'coord' },
       ]) {
         const posterData = { distance: '12.5', climb: '850', altitude: '3200', date: '2026-12-07', weather: '晴 -2°C', calories: '940' };
         const zone = render.titleZoneFor({
@@ -227,7 +230,7 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
         for (const l of pinLabel.lines.filter((x) => x.text)) {
           for (const g of glyphBoxes) {
             if (overlaps(labelBox(l), g)) {
-              findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || cfg.dataVariant || 'classic'} pin-label "${l.text}" overlaps ${g.what}`);
+              findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || cfg.dataVariant || cfg.classicVariant || 'classic'} pin-label "${l.text}" overlaps ${g.what}`);
             }
           }
         }
@@ -236,7 +239,7 @@ test('P2-13 magazine/data/classic title vs pin label overlap matrix', () => {
         const pinBox = { x0: pinPx.x - 9, x1: pinPx.x + 9, y0: pinPx.y - 9, y1: pinPx.y + 9 };
         for (const g of glyphBoxes) {
           if (overlaps(pinBox, g)) {
-            findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || cfg.dataVariant || 'classic'} pin-circle covers ${g.what} pin=(${pinPx.x.toFixed(0)},${pinPx.y.toFixed(0)})`);
+            findings.push(`${p.id} ${ratio.id} ${cfg.titleStyle}/${cfg.titlePos}/${cfg.magVariant || cfg.dataVariant || cfg.classicVariant || 'classic'} pin-circle covers ${g.what} pin=(${pinPx.x.toFixed(0)},${pinPx.y.toFixed(0)})`);
           }
         }
       }
@@ -268,7 +271,8 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   const dataSvg = exporter.buildMapSvg({ ...base, titleStyle: 'data', titlePos: 'right' });
   assert.ok(dataSvg.includes('2026-12-07'), 'data svg date line');
   const classicSvg = exporter.buildMapSvg({ ...base, titleStyle: 'classic', titlePos: 'right' });
-  assert.ok(!classicSvg.includes('>CAPE TOWN<'), 'classic svg has no title block (by design)');
+  assert.ok(classicSvg.includes('>CAPE TOWN<') && classicSvg.includes('font-size="26"'), 'classic svg carries title (2026-12-13 parity fix)');
+  assert.ok(!classicSvg.includes('<rect x="8" y="8"'), 'classic standard svg stays frameless');
   const magHtml = exporter.buildExportHtml({ ...base, titleStyle: 'magazine', titlePos: 'center' });
   assert.ok(magHtml.includes('magFrame') && magHtml.includes('CAPE TOWN'), 'magazine html');
   const classicHtml = exporter.buildExportHtml({ ...base, titleStyle: 'classic', titlePos: 'right' });
@@ -386,6 +390,58 @@ test('P2-15 data variants: cells/hero honesty + SVG/HTML export consistency', ()
   assert.ok(bigHtml.includes('dataHero') && bigHtml.includes('12.5 KM'), 'big html');
   const rightHtml = exporter.buildExportHtml({ ...base, dataVariant: 'right' });
   assert.ok(rightHtml.includes('dataTitleRight'), 'right html');
+});
+
+test('P2-16 classic variants: geometry + SVG/HTML export consistency', () => {
+  assert.deepEqual(render.CLASSIC_VARIANTS.map((v) => v.id), ['classic', 'right', 'center', 'coord']);
+  assert.equal(render.normalizeClassicVariant('bogus'), 'classic');
+  assert.equal(render.normalizeClassicVariant(undefined), 'classic');
+  const p = presets.getPreset('cape-town');
+  const mapH = mapHeightFor(RATIOS[1]); // 4:3, shortest map
+  const raw = render.linesToPolylines(p.data, LAYOUT_W, mapH);
+  const base = {
+    preset: p, style: styles.getStyle('grid'), polylines: raw,
+    mapWidth: LAYOUT_W, mapHeight: mapH,
+    pinPx: proj.project(p.pin.lng, p.pin.lat, p.data.properties.bbox, LAYOUT_W, mapH),
+    cityEn: p.cityEn, subtitle: p.subtitle, locationName: p.locationName,
+    scaleKm: 5, scalePx: 80, pinCoords: proj.formatCoord(p.pin.lat, p.pin.lng),
+    posterData: {}, conversionChoice: 'auto', slope: null, photoDataUri: null,
+    totalWidth: LAYOUT_W, totalHeight: Math.round((LAYOUT_W * 3) / 4), mapHeightPx: mapH,
+    titleStyle: 'classic', titlePos: 'right',
+  };
+  // Zones: standard unchanged (y1 66, left), right mirrored, center
+  // centred, coord taller (coords + rule).
+  const zStd = render.titleZoneFor({ titleStyle: 'classic', cityEn: p.cityEn, subtitle: p.subtitle, mapWidth: LAYOUT_W });
+  assert.equal(zStd.x0, 0); assert.equal(zStd.y1, 66);
+  const zRight = render.titleZoneFor({ titleStyle: 'classic', classicVariant: 'right', cityEn: p.cityEn, subtitle: p.subtitle, mapWidth: LAYOUT_W });
+  assert.equal(zRight.x1, LAYOUT_W); assert.equal(zRight.y1, 66);
+  const zCenter = render.titleZoneFor({ titleStyle: 'classic', classicVariant: 'center', cityEn: p.cityEn, subtitle: p.subtitle, mapWidth: LAYOUT_W });
+  assert.ok(Math.abs((zCenter.x0 + zCenter.x1) / 2 - LAYOUT_W / 2) < 1, 'center zone centred');
+  const zCoord = render.titleZoneFor({ titleStyle: 'classic', classicVariant: 'coord', cityEn: p.cityEn, subtitle: p.subtitle, mapWidth: LAYOUT_W });
+  assert.equal(zCoord.y1, 88);
+  // SVG: title in every variant; frame except standard; coord carries
+  // pin coords + rule; right/center anchored.
+  const stdSvg = exporter.buildMapSvg({ ...base });
+  assert.ok(stdSvg.includes('>CAPE TOWN<') && !stdSvg.includes('<rect x="8" y="8"'), 'classic standard svg title, no frame');
+  const rightSvg = exporter.buildMapSvg({ ...base, classicVariant: 'right' });
+  assert.ok(rightSvg.includes('text-anchor="end"') && rightSvg.includes('<rect x="8" y="8"'), 'classic right svg anchored + frame');
+  const centerSvg = exporter.buildMapSvg({ ...base, classicVariant: 'center' });
+  assert.ok(centerSvg.includes('text-anchor="middle"') && centerSvg.includes('<rect x="8" y="8"'), 'classic center svg anchored + frame');
+  const coordSvg = exporter.buildMapSvg({ ...base, classicVariant: 'coord' });
+  assert.ok(coordSvg.includes(base.pinCoords) && coordSvg.includes('<line x1="16" y1="82"'), 'classic coord svg coords + rule');
+  assert.ok(coordSvg.includes('<rect x="8" y="8"'), 'classic coord svg frame');
+  const bogusSvg = exporter.buildMapSvg({ ...base, classicVariant: 'bogus' });
+  assert.ok(bogusSvg.includes('>CAPE TOWN<') && !bogusSvg.includes('<rect x="8" y="8"'), 'bogus variant = standard classic');
+  // HTML/PDF overlay: same variants, title drawn once (SVG part empty).
+  const rightHtml = exporter.buildExportHtml({ ...base, classicVariant: 'right' });
+  assert.ok(rightHtml.includes('titleRight') && rightHtml.includes('magFrame'), 'classic right html');
+  assert.equal(rightHtml.split('CAPE TOWN').length - 1, 1, 'classic title not doubled in html');
+  const centerHtml = exporter.buildExportHtml({ ...base, classicVariant: 'center' });
+  assert.ok(centerHtml.includes('titleCenter'), 'classic center html');
+  const coordHtml = exporter.buildExportHtml({ ...base, classicVariant: 'coord' });
+  assert.ok(coordHtml.includes('classicCoord') && coordHtml.includes(base.pinCoords) && coordHtml.includes('classicRule'), 'classic coord html');
+  const stdHtml = exporter.buildExportHtml({ ...base });
+  assert.ok(stdHtml.includes('CAPE TOWN') && !stdHtml.includes('class="magFrame"'), 'classic standard html frameless');
 });
 
 test('P2-9 cache: single-current eviction, stats, clear to zero', async () => {

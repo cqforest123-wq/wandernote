@@ -30,7 +30,7 @@ import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Sto
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
-import { DATA_VARIANTS, MAGAZINE_VARIANTS, contourRings, dataCells, dataGridMetrics, dataHero, posterDataLines, wrapTextLines, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, mapOffsetYForPin, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleGlyphBoxes, titleLabelZones, titleZoneFor, translatePoints, stampCityFontSize, verticalTitleMetrics } from '../../lib/mapPhoto/render';
+import { CLASSIC_VARIANTS, DATA_VARIANTS, MAGAZINE_VARIANTS, contourRings, dataCells, dataGridMetrics, dataHero, posterDataLines, wrapTextLines, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, mapOffsetYForPin, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleGlyphBoxes, titleLabelZones, titleZoneFor, translatePoints, stampCityFontSize, verticalTitleMetrics } from '../../lib/mapPhoto/render';
 import { availableConversions, conversionKindLabel, conversionLine } from '../../lib/mapPhoto/convert';
 import { formatKm, gradeRoads, gradeSegmentsToPolylines, slopeLegendItems, slopeLegendLine, slopeLegendWidths } from '../../lib/mapPhoto/grade';
 import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
@@ -114,6 +114,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Data variants (2026-12-13): classic 标准 / grid 数据格 / big 大数字 /
   // right 右上. Geometry shared with export via render.js.
   const [dataVariant, setDataVariant] = useState('classic');
+  // Classic variants (2026-12-13): classic 标准 / right 右上 / center
+  // 居中 / coord 坐标横线. Geometry shared with export via render.js.
+  const [classicVariant, setClassicVariant] = useState('classic');
   // P0-2 高光海报：极简数据版的数据（预设里没有里程/爬升/日期/消耗，
   // 全由用户填；空项不显示）。P1-2 加消耗一项，供“米饭碗数”换算用。posterStatus 是“一键套用”后的确认文案。
   const [posterData, setPosterData] = useState({ distance: '', climb: '', altitude: '', date: '', weather: '', calories: '' });
@@ -199,8 +202,8 @@ export default function MapPhotoScreen({ navigation }) {
   // line and the data date tail). Pin geography is unchanged; drag
   // math subtracts the shift back out (movePinToPx).
   const glyphBoxes = useMemo(
-    () => titleGlyphBoxes({ titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleGlyphBoxes({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const mapOffsetY = useMemo(
     () => mapOffsetYForPin(pinPxRaw, glyphBoxes, mapHeightPx),
@@ -246,12 +249,12 @@ export default function MapPhotoScreen({ navigation }) {
   // pin-label flip (keep the location name inside the right edge), and
   // subtitle shadow colour (dark shadow for light text, light for dark).
   const titleZone = useMemo(
-    () => titleZoneFor({ titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleZoneFor({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const labelZones = useMemo(
-    () => titleLabelZones({ titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, dataVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleLabelZones({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
+    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW],
   );
   const subShadowColor = textShadowColorFor(style);
   // Boxes of the other map labels (peak + waters, after their own nudge
@@ -464,7 +467,7 @@ export default function MapPhotoScreen({ navigation }) {
   // P0-2 一键套用高光海报：把当前选中的海报模板一次成图。杂志版：
   // 大标题 + 副标题 + 坐标 + 细框，右上；数据版：小标题 + 数据行 +
   // 细框，左上（日期空着时填今天）。只改标题与排版，不动照片、
-  // 地点、风格与叠加层。经典标题没有细框与坐标行，一键套用时只提示。
+  // 地点、风格与叠加层。经典标题四种版式（标准无框，右上/居中带细框，坐标横线带坐标+细框）。
   const applyPosterTemplate = () => {
     if (titleStyle === 'magazine') {
       if (magVariant === 'classic' || magVariant === 'minimal') setTitlePos('right');
@@ -474,7 +477,10 @@ export default function MapPhotoScreen({ navigation }) {
       setPosterData((d) => (d.date ? d : { ...d, date: new Date().toISOString().slice(0, 10) }));
       setPosterStatus('已套用极简数据版高光海报：小标题 + 里程 / 爬升 / 日期 + 细框一次成图。换照片与标题即可导出 PNG（4K）。');
     } else {
-      setPosterStatus('经典标题没有细框与坐标行：点“杂志标题版”或“极简数据版”，再点一键套用。');
+      const vLabel = (CLASSIC_VARIANTS.find((v) => v.id === classicVariant) || {}).label || '标准';
+      setPosterStatus(classicVariant === 'coord'
+        ? `已套用经典标题（${vLabel}）高光海报：大标题 + 副标题 + 坐标 + 细横线 + 细框一次成图。换照片与标题即可导出 PNG（4K）。`
+        : `已套用经典标题（${vLabel}）高光海报：大标题 + 副标题${classicVariant === 'classic' ? '' : ' + 细框'}一次成图。换照片与标题即可导出 PNG（4K）。`);
     }
   };
 
@@ -583,7 +589,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, magVariant, dataVariant, pinCoords, posterData, conversionChoice,
+      titleStyle, titlePos, magVariant, dataVariant, classicVariant, pinCoords, posterData, conversionChoice,
       // Stamp variant date fallback: today, so preview (same expression)
       // and PDF/SVG/HTML print the same date; posterData.date wins.
       stampDate: new Date().toISOString().slice(0, 10),
@@ -917,13 +923,20 @@ export default function MapPhotoScreen({ navigation }) {
           {posterDataLines(posterData).map((dl, i) => <Text key={i} style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{dl}</Text>)}
           {convLine ? <Text style={[s.convLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{convLine}</Text> : null}
         </View>
-      ) : (
+      ) : classicVariant === 'coord' ? (
         <View style={s.titleBlock} pointerEvents="none">
+          <Text style={[s.cityEn, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
+          <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          <Text style={[s.cityCoordClassic, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
+          <View style={[s.ruleClassic, { backgroundColor: style.textColor }]} />
+        </View>
+      ) : (
+        <View style={classicVariant === 'right' ? s.titleBlockClassicRight : classicVariant === 'center' ? s.titleBlockClassicCenter : s.titleBlock} pointerEvents="none">
           <Text style={[s.cityEn, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
           <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
         </View>
       )}
-      {titleStyle === 'magazine' || titleStyle === 'data' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
+      {titleStyle === 'magazine' || titleStyle === 'data' || classicVariant !== 'classic' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
       <View style={s.scaleBar} pointerEvents="none">
         <View style={[s.scaleLine, { width: scalePx, backgroundColor: style.textColor }]} />
         <Text style={[s.scaleText, { color: style.textColor }]}>0 — {scale.km} km</Text>
@@ -1101,6 +1114,18 @@ export default function MapPhotoScreen({ navigation }) {
               </>
             ) : null}
           </View>
+          {titleStyle === 'classic' ? (
+            <>
+              <View style={s.row}>
+                {CLASSIC_VARIANTS.map((v) => (
+                  <TouchableOpacity key={v.id} style={[s.chip, classicVariant === v.id && s.chipOn]} onPress={() => setClassicVariant(v.id)}>
+                    <Text style={[s.chipText, classicVariant === v.id && s.chipTextOn]}>{v.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <Text style={s.miniText}>经典标题四种版式：标准（大标题 + 副标题，左上，无框）、右上（镜像到右上，带细框）、居中（顶部居中，带细框）、坐标横线（左上大标题 + 副标题 + 经纬度 + 细横线，带细框）。坐标随红点自动更新：{pinCoords}。四种导出 PNG / PDF / SVG 时一起进图，预览与导出一致。</Text>
+            </>
+          ) : null}
           {titleStyle === 'magazine' ? (
             <Text style={s.miniText}>杂志标题四种版式：标准（衬线大写地名 + 斜体副标题 + 经纬度 + 细横线，右上/居中）、极简小字（同版式小一号）、竖排（地名逐字竖排在右缘，副标题与坐标在左上）、日期印章（左上双圈印章，地名 + 日期 + 坐标，日期取极简数据版里填的日期、没填用今天）。坐标随红点自动更新：{pinCoords}。四种都带地图细框，导出 PNG / PDF / SVG 时一起进图，预览与导出一致。</Text>
           ) : null}
@@ -1310,6 +1335,10 @@ const s = StyleSheet.create({
   // from overlay.opacity; left/top/width/height are set inline too.
   overlayWrap: { position: 'absolute' },
   titleBlock: { position: 'absolute', left: 16, top: 14 },
+  titleBlockClassicRight: { position: 'absolute', right: 16, top: 14, alignItems: 'flex-end' },
+  titleBlockClassicCenter: { position: 'absolute', left: 0, right: 0, top: 14, alignItems: 'center' },
+  cityCoordClassic: { color: '#fff', fontSize: 10, letterSpacing: 2, marginTop: 4, opacity: 0.9, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  ruleClassic: { width: 120, height: 1, marginTop: 8, opacity: 0.8 },
   titleBlockMagRight: { position: 'absolute', right: 16, top: 14, alignItems: 'flex-end' },
   titleBlockMagCenter: { position: 'absolute', left: 0, right: 0, top: 12, alignItems: 'center' },
   // P0-2 data poster (preview geometry mirrors dataTitleSvg in
