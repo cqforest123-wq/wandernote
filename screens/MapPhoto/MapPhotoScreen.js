@@ -39,6 +39,7 @@ import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../li
 import { fetchMapDataForCenter, listPendingRequests, requestRegion } from '../../lib/mapPhoto/downloader';
 import { cacheStats, clearCache, clearPendingRequests, getCachedMapData, saveMapData } from '../../lib/mapPhoto/cache';
 import { pointInBbox } from '../../lib/mapPhoto/osm';
+import { captureWithFallback, diskCheck, diskShortMessage, formatBytes, photosPermissionDecision, requiredFreeBytes, verifySavedFile } from '../../lib/mapPhoto/exportGuard';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -638,25 +639,33 @@ export default function MapPhotoScreen({ navigation }) {
       { label: '2K', target: target2k, pixelRatio: target2k.w / layoutW },
       { label: '3 倍', target: { w: layoutW * 3, h: totalHeight * 3 }, pixelRatio: 3 },
     ];
+    // Pre-check free disk space (exportGuard): a 4K PNG plus its copies
+    // needs tens of MB; failing mid-write on a full phone used to surface
+    // as a cryptic capture error. A failed check never blocks export.
+    try {
+      const free = await FileSystem.getFreeDiskStorageAsync();
+      const check = diskCheck(free, requiredFreeBytes(target4k.w, target4k.h));
+      if (!check.ok) {
+        setExportStatus(diskShortMessage(check));
+        setExporting(false);
+        return;
+      }
+    } catch (e) { /* check unavailable: proceed */ }
+    // Each level gets a 30s timeout: a capture hung under memory pressure
+    // falls back to 2K / 3x instead of leaving the button disabled.
     let uri = null;
     let level = null;
-    let lastErr = null;
-    for (const lv of levels) {
-      try {
-        uri = await captureRef(previewRef, {
-          format: 'png',
-          quality: 1,
-          result: 'tmpfile',
-          pixelRatio: lv.pixelRatio,
-        });
-        level = lv;
-        break;
-      } catch (e) {
-        lastErr = e;
-      }
-    }
-    if (!uri || !level) {
-      setExportStatus(`PNG 导出失败：${lastErr?.message || lastErr}（可改用下面的 PDF / SVG 导出）`);
+    try {
+      const captured = await captureWithFallback(levels, (lv) => captureRef(previewRef, {
+        format: 'png',
+        quality: 1,
+        result: 'tmpfile',
+        pixelRatio: lv.pixelRatio,
+      }), 30000);
+      uri = captured.uri;
+      level = captured.level;
+    } catch (e) {
+      setExportStatus(`PNG 导出失败：${e?.message || e}（可改用下面的 PDF / SVG 导出）`);
       setExporting(false);
       return;
     }
@@ -683,15 +692,28 @@ export default function MapPhotoScreen({ navigation }) {
       } catch (e) {
         actualSize = null;
       }
+      // Verify the copy actually landed before claiming success; a
+      // zero-byte file (disk full mid-copy) must not read as saved.
+      let fileSizeNote = '';
+      try {
+        const info = await FileSystem.getInfoAsync(savedUri);
+        const verified = verifySavedFile(info);
+        if (!verified.ok) {
+          setExportStatus(`PNG 导出失败：保存的文件${verified.reason}，多半是空间不够。清一点空间再试，或改用下面的 PDF / SVG 导出。`);
+          setExporting(false);
+          return;
+        }
+        fileSizeNote = `，文件 ${formatBytes(verified.size)}`;
+      } catch (e) { /* cannot verify: keep the honest size text below */ }
       let photosNote = '';
       try {
-        const perm = await MediaLibrary.requestPermissionsAsync();
-        if (perm.granted) {
-          await MediaLibrary.saveToLibraryAsync(uri);
-          photosNote = '，已存到系统相册';
-        } else {
-          photosNote = '（未给相册权限，只存到 App 本地目录）';
+        // Write-only is enough to save and asks for less than full access.
+        const perm = await MediaLibrary.requestPermissionsAsync(true);
+        const decision = photosPermissionDecision(perm);
+        if (decision.canSave) {
+          await MediaLibrary.saveToLibraryAsync(savedUri);
         }
+        photosNote = decision.note;
       } catch (e) {
         photosNote = '（存相册失败，只存到 App 本地目录）';
       }
@@ -711,7 +733,7 @@ export default function MapPhotoScreen({ navigation }) {
         ? `原照片约 ${photoSize.w}×${photoSize.h}，低于${compareLabel}，本次为插值放大（线稿和文字仍锐利）；`
         : '';
       setExportStatus(
-        `高清 PNG 已保存${photosNote}：\n${savedUri}\n${sizeText}，用时 ${secs} 秒\n${fellBack}${clampedNote}${upscaled}本地临时地图已删除（只留当前一张）。`,
+        `高清 PNG 已保存${photosNote}：\n${savedUri}\n${sizeText}${fileSizeNote}，用时 ${secs} 秒\n${fellBack}${clampedNote}${upscaled}本地临时地图已删除（只留当前一张）。`,
       );
     } catch (e) {
       setExportStatus(`PNG 导出失败：${e?.message || e}（可改用下面的 PDF / SVG 导出）`);
