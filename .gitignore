@@ -53,3 +53,6 @@ ios/**/*.xcuserdata/
 supabase/.temp/
 # local env files (all variants)
 .env
+
+scripts/preset-build-report.*
+**/__pycache__/

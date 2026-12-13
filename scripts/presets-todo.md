@@ -1,16 +1,8 @@
 # 预设待办清单（2026-12-13 欧洲扩充批次后）
 
-已生成 33 城。以下为用户目的地缺口，本批因 Geofabrik 包下载量过大
-（mini 代理单流约 350KB/s、并行聚合约 1-2MB/s）未生成，管线已通，
-下次批次并行预下载后用 `build-requested-regions.py --pbf` 分阶段切。
-
+已生成 38 城。2026-12-13 欧洲批次新增布鲁塞尔、阿姆斯特丹、科隆、法兰克福、慕尼黑；由 `scripts/build-europe-feb-cities.py` 生成并验证。五个完整 Geofabrik 包保留在 `/Volumes/1T/geofabrik-europe/`。以下为剩余待办城市。
 | 城市 | 中心 (lat, lng) | Geofabrik 包 | 包大小 |
 |---|---|---|---|
-| 布鲁塞尔 Brussels | 50.8503, 4.3517 | europe/belgium-latest | 701MB |
-| 阿姆斯特丹 Amsterdam | 52.3676, 4.9041 | europe/netherlands-latest | 1.42GB |
-| 科隆 Cologne | 50.9375, 6.9603 | europe/germany/nordrhein-westfalen-latest | 920MB |
-| 法兰克福 Frankfurt | 50.1109, 8.6821 | europe/germany/hessen-latest | 349MB |
-| 慕尼黑 Munich | 48.1351, 11.5820 | europe/germany/bayern-latest | 861MB |
 | 赫尔辛基 Helsinki | 60.1699, 24.9384 | europe/finland-latest | 780MB |
 | 奥克兰 Auckland | -36.8485, 174.7633 | australia-oceania/new-zealand/new-zealand-latest | 408MB（已下约 168MB 断点在 /Volumes/1T/geofabrik-europe/，curl -C - 续） |
 | 汉密尔顿 Hamilton | -37.7870, 175.2793 | 同新西兰包 | 同上 |
