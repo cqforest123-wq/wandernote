@@ -192,5 +192,27 @@ class OneClick(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(report_dir, "preset-build-report.md")))
 
 
+class ExportContract(unittest.TestCase):
+    def test_js_export_shape_and_version_guard(self):
+        # Exact shape lib/mapPhoto/pendingRequests.js buildRequestsExport
+        # emits (pinned on the JS side in mapPhotoPendingTests.mjs).
+        doc = {"version": 1, "exportedAt": "2026-12-13T00:00:00.000Z", "requests": [
+            {"id": "29.56,106.55", "center": {"lat": 29.56, "lng": 106.55},
+             "label": "Alpha Town", "requestedAt": 123},
+        ]}
+        todo, skipped = br.prepare_requests(doc["requests"], set(), set())
+        self.assertEqual([x["id"] for x in todo], ["alpha-town"])
+        self.assertEqual(skipped, [])
+        # A future export version fails loudly, never silently misread.
+        with tempfile.TemporaryDirectory() as d:
+            bad = os.path.join(d, "map-requests-export.json")
+            with open(bad, "w") as f:
+                json.dump({"version": 2, "requests": doc["requests"]}, f)
+            r = subprocess.run(
+                [sys.executable, os.path.join(HERE, "build-requested-regions.py"),
+                 "--requests", bad], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("unsupported requests export version", r.stderr)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -391,6 +391,13 @@ def main():
         ap.error("--requests is required unless --validate-only")
     with open(args.requests) as f:
         doc = json.load(f)
+    # Export contract (lib/mapPhoto/pendingRequests.js
+    # buildRequestsExport): {version: 1, exportedAt, requests:[{id,
+    # center:{lat,lng}, label, requestedAt}]}. A bare list is the old
+    # hand-written form and stays accepted; a newer version must fail
+    # loudly here instead of being silently misread.
+    if isinstance(doc, dict) and doc.get("version", 1) != 1:
+        ap.error(f"unsupported requests export version: {doc.get('version')!r} (expected 1)")
     requests = doc.get("requests", doc if isinstance(doc, list) else [])
     if not requests:
         print("no pending requests in the file - nothing to do")

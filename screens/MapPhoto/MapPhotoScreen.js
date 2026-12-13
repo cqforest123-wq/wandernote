@@ -37,9 +37,9 @@ import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unpro
 import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
 import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../lib/mapPhoto/styles';
 import { fetchMapDataForCenter, listPendingRequests, requestRegion } from '../../lib/mapPhoto/downloader';
-import { cacheStats, clearCache, clearPendingRequests, getCachedMapData, saveMapData } from '../../lib/mapPhoto/cache';
+import { cacheStats, clearCache, clearPendingRequests, getCachedMapData, removePendingRequest, saveMapData } from '../../lib/mapPhoto/cache';
 import { pointInBbox } from '../../lib/mapPhoto/osm';
-import { buildRequestsExport } from '../../lib/mapPhoto/pendingRequests';
+import { buildRequestsExport, findPendingDuplicate, formatRequestedAt, pendingPresetCoverage } from '../../lib/mapPhoto/pendingRequests';
 import { captureWithFallback, diskCheck, diskShortMessage, formatBytes, photosPermissionDecision, requiredFreeBytes, verifySavedFile } from '../../lib/mapPhoto/exportGuard';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
@@ -296,6 +296,16 @@ export default function MapPhotoScreen({ navigation }) {
     }
   };
 
+  // Pending-todo hints (2026-12-13): duplicate / preset-coverage are
+  // computed from the same pure rules the export uses, so what the
+  // editor warns about is exactly what would dedupe or be stale.
+  const presetCoverageList = useMemo(
+    () => MAP_PHOTO_PRESETS.map((p) => ({ id: p.id, label: `${p.cityCn}·${p.short}`, bbox: p.data?.properties?.bbox })),
+    [],
+  );
+  const pinPendingDuplicate = findPendingDuplicate(pendingRequests, pin);
+  const pinPresetCoverage = pendingPresetCoverage(pin, presetCoverageList);
+
   useEffect(() => {
     let alive = true;
     cacheStats()
@@ -329,10 +339,10 @@ export default function MapPhotoScreen({ navigation }) {
     setExportStatus('');
   };
 
-  const doRequestRegion = async () => {
+  const doRequestRegion = async (coords = pin, label = locationName) => {
     try {
-      const r = await requestRegion(pin, locationName);
-      setDownloadStatus(r.added ? `已记录采集申请：${locationName}（${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}），下次在电脑上同步时补上。待办共 ${r.total} 个。` : '这个地方已经在采集待办里了。');
+      const r = await requestRegion(coords, label);
+      setDownloadStatus(r.added ? `已记录采集申请：${label}（${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}），下次在电脑上同步时补上。待办共 ${r.total} 个。` : '这个地方已经在采集待办里了（约 1 公里内算同一个，不用重复申请）。');
       refreshPendingRequests();
     } catch (e) {
       setDownloadStatus(`记录申请失败：${e?.message || e}`);
@@ -383,7 +393,7 @@ export default function MapPhotoScreen({ navigation }) {
       setMapSource('download');
       setDownloadStatus(
         `已下载当前地图：${res.total} 条线，${Math.round(res.bytes / 1024)} KB，本次取数 ${(res.fetchMs / 1000).toFixed(1)} 秒（只留这一张，离开或导出后删除）${
-          res.partial ? '；注意：该地区中心太密，有部分小块没取到，线稿可能有缺口' : ''
+          res.partial ? '；注意：该地区中心太密，有部分小块没取到，线稿可能有缺口，可点下方「申请采集此地」记到待办，电脑上采集补全' : ''
         }`,
       );
       await refreshCacheInfo();
@@ -401,11 +411,14 @@ export default function MapPhotoScreen({ navigation }) {
         setPresetId(fallback.id);
         setMapData(fallback.data);
         setMapSource('preset');
-        setDownloadStatus(`下载失败：${msg}。已自动切换到最近的离线预设（${fallback.cityCn}·${fallback.short}），红点和文字没动，不用等下载。`);
+        setDownloadStatus(`下载失败：${msg}。已自动切换到最近的离线预设（${fallback.cityCn}·${fallback.short}），红点和文字没动，不用等下载。想要这个位置自己的线稿，可点下方「申请采集此地」记到待办。`);
         return false;
       }
-      setDownloadStatus(`下载失败：${msg}（仍显示原来的地图）`);
-      Alert.alert('地图下载失败', `${msg}\n\n已保留原来的地图，换个位置或检查网络后重试。`);
+      setDownloadStatus(`下载失败：${msg}（仍显示原来的地图）。手机上取不到的地方可点下方「申请采集此地」，记到本地待办，下次在电脑上同步采集。`);
+      Alert.alert('地图下载失败', `${msg}\n\n已保留原来的地图。可以换个位置或检查网络后重试；也可以把这个位置记到采集待办，下次在电脑上同步时从 Geofabrik 采集补上（只存手机本地，不发服务器）。`, [
+        { text: '知道了', style: 'cancel' },
+        { text: '申请采集此地', onPress: () => doRequestRegion(coords, label || locationName) },
+      ]);
       return false;
     } finally {
       setDownloading(false);
@@ -514,14 +527,37 @@ export default function MapPhotoScreen({ navigation }) {
     }
   };
 
-  const doClearRequests = async () => {
+  const doRemoveRequest = async (r) => {
     try {
-      await clearPendingRequests();
-      setPendingRequests([]);
-      setRequestsStatus('采集待办已清空。');
+      const res = await removePendingRequest(r.id);
+      await refreshPendingRequests();
+      setRequestsStatus(res.removed ? `已删除待办：${r.label || '未命名'}（还剩 ${res.total} 个）。` : '这条待办已经不在列表里了。');
     } catch (e) {
-      setRequestsStatus(`清空待办失败：${e?.message || e}`);
+      setRequestsStatus(`删除待办失败：${e?.message || e}`);
     }
+  };
+
+  const doClearRequests = () => {
+    if (!pendingRequests.length) {
+      setRequestsStatus('采集待办已经是空的。');
+      return;
+    }
+    Alert.alert('清空采集待办？', `共 ${pendingRequests.length} 个，清空后不能恢复（已导出的 JSON 不受影响）。只想删某一条，点那条右边的「删除」。`, [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '清空',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await clearPendingRequests();
+            setPendingRequests([]);
+            setRequestsStatus('采集待办已清空。');
+          } catch (e) {
+            setRequestsStatus(`清空待办失败：${e?.message || e}`);
+          }
+        },
+      },
+    ]);
   };
 
   const movePinToPx = (x, y) => {
@@ -1231,19 +1267,32 @@ export default function MapPhotoScreen({ navigation }) {
             <Text style={s.miniText}>按国家：{cacheInfo.byCountry.map((g) => `${g.country} ${g.entries.length} 个`).join(' · ')}</Text>
           ) : null}
           <View style={s.row}>
-            <TouchableOpacity style={s.chip} onPress={doRequestRegion}>
-              <Text style={s.chipText}>申请采集此地</Text>
+            <TouchableOpacity style={s.chip} onPress={() => doRequestRegion()}>
+              <Text style={s.chipText}>{pinPendingDuplicate ? '红点已在采集待办' : '申请采集此地'}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={s.chip} onPress={doClearCache}>
               <Text style={s.chipText}>清空缓存</Text>
             </TouchableOpacity>
           </View>
+          {pinPendingDuplicate ? (
+            <Text style={s.miniText}>红点位置已在采集待办里：{pinPendingDuplicate.label || '未命名'}（约 1 公里内算同一个，不用重复申请；待办在下方可删）。</Text>
+          ) : pinPresetCoverage && pinPresetCoverage.id !== presetId ? (
+            <Text style={s.miniText}>红点已被离线预设「{pinPresetCoverage.label}」覆盖，申请采集会和预设重复，一般不用申请。</Text>
+          ) : null}
           {pendingRequests.length ? (
             <View>
               <Text style={s.miniText}>采集待办（{pendingRequests.length} 个，只在手机本地，没发到服务器）：</Text>
-              {pendingRequests.map((r) => (
-                <Text key={r.id} style={s.miniText}>· {r.label || '未命名'}（{r.center.lat.toFixed(4)}, {r.center.lng.toFixed(4)}）</Text>
-              ))}
+              {pendingRequests.map((r) => {
+                const covered = pendingPresetCoverage(r.center, presetCoverageList);
+                return (
+                  <View key={r.id} style={s.row}>
+                    <Text style={[s.miniText, s.flex]}>· {r.label || '未命名'}（{r.center.lat.toFixed(4)}, {r.center.lng.toFixed(4)}）· {formatRequestedAt(r.requestedAt)}{covered ? ` · 已被预设「${covered.label}」覆盖，可删` : ''}</Text>
+                    <TouchableOpacity style={s.chip} onPress={() => doRemoveRequest(r)}>
+                      <Text style={s.chipText}>删除</Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
             </View>
           ) : null}
           <View style={s.row}>
