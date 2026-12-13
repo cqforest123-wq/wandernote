@@ -71,6 +71,10 @@ REGIONS = [
     ("germany", 5, 47, 15, 55, "europe/germany-latest.osm.pbf", "Germany", "Europe"),
     ("netherlands", 3, 50, 8, 54, "europe/netherlands-latest.osm.pbf", "Netherlands", "Europe"),
     ("switzerland", 6, 45, 11, 48, "europe/switzerland-latest.osm.pbf", "Switzerland", "Europe"),
+    ("belgium", 2.5, 49.5, 6.5, 51.5, "europe/belgium-latest.osm.pbf", "Belgium", "Europe"),
+    ("luxembourg", 5.7, 49.4, 6.6, 50.2, "europe/luxembourg-latest.osm.pbf", "Luxembourg", "Europe"),
+    ("liechtenstein", 9.4, 47.0, 9.7, 47.3, "europe/liechtenstein-latest.osm.pbf", "Liechtenstein", "Europe"),
+    ("finland", 19, 59, 32, 71, "europe/finland-latest.osm.pbf", "Finland", "Europe"),
     ("austria", 9, 46, 17, 49, "europe/austria-latest.osm.pbf", "Austria", "Europe"),
     ("spain", -10, 35, 5, 44, "europe/spain-latest.osm.pbf", "Spain", "Europe"),
     ("uk-london", -0.6, 51.3, 0.4, 51.8, "europe/united-kingdom/england/greater-london-latest.osm.pbf", "United Kingdom", "Europe"),
@@ -92,11 +96,46 @@ def slugify(label, lat, lng):
     return s or f"req-{lat:.2f}-{lng:.2f}".replace(".", "p").replace("-", "m")
 
 
+# Coarse country outlines (lng, lat) for the overlapping European boxes:
+# rectangles cannot separate Cologne from the Netherlands, Munich from
+# Austria, or Como/Milan from Switzerland. Polygon matches win over
+# bbox matches; both fall back to smallest area.
+POLYGONS = {
+    "liechtenstein": [(9.47, 47.27), (9.64, 47.27), (9.64, 47.05), (9.47, 47.05)],
+    "luxembourg": [(5.75, 50.18), (6.13, 50.13), (6.53, 49.87), (6.35, 49.45), (5.85, 49.45)],
+    "belgium": [(2.55, 51.35), (4.8, 51.35), (5.6, 51.0), (6.4, 49.9), (5.9, 49.5), (4.2, 49.9), (2.9, 50.8)],
+    "netherlands": [(3.4, 51.4), (5.0, 53.4), (7.2, 53.4), (7.0, 52.0), (6.8, 51.8), (6.0, 50.75), (5.6, 51.0), (4.8, 51.35), (3.4, 51.35)],
+    "germany": [(6.0, 53.6), (8.0, 54.9), (14.0, 54.0), (14.4, 51.0), (12.0, 49.0), (13.8, 48.6), (12.9, 47.6), (10.0, 47.3), (7.6, 47.6), (6.1, 49.5), (6.0, 51.0), (6.8, 51.8), (7.0, 52.0), (7.2, 53.4)],
+    "switzerland": [(5.95, 46.45), (6.8, 47.6), (8.5, 47.7), (9.6, 47.5), (10.45, 46.9), (9.9, 46.2), (8.9, 45.95), (7.0, 46.05), (6.05, 46.1)],
+    "austria": [(9.7, 47.3), (12.9, 47.6), (13.8, 48.6), (16.9, 48.4), (17.2, 47.9), (14.0, 46.6), (10.4, 46.7)],
+    "italy": [(6.8, 45.2), (7.9, 46.4), (9.0, 46.5), (10.4, 46.7), (12.3, 46.6), (13.7, 45.6), (13.6, 44.5), (18.5, 40.2), (16.0, 38.0), (15.7, 40.0), (12.0, 42.0), (10.3, 43.5), (7.8, 43.9), (6.6, 44.2)],
+    "france": [(-4.8, 48.4), (0.0, 49.7), (2.0, 51.1), (6.1, 49.5), (7.6, 47.6), (6.75, 46.0), (6.6, 44.2), (7.5, 43.6), (3.0, 42.4), (-1.8, 43.4), (-1.2, 45.7)],
+}
+
+
+def _in_polygon(lng, lat, poly):
+    inside = False
+    j = len(poly) - 1
+    for i in range(len(poly)):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if (yi > lat) != (yj > lat) and lng < (xj - xi) * (lat - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
 def find_region(lat, lng):
-    for r in REGIONS:
-        if r[1] <= lng <= r[3] and r[2] <= lat <= r[4]:
-            return r
-    return None
+    by_name = {r[0]: r for r in REGIONS}
+    poly_matches = [by_name[n] for n, poly in POLYGONS.items()
+                    if n in by_name and _in_polygon(lng, lat, poly)]
+    if poly_matches:
+        return min(poly_matches, key=lambda r: (r[3] - r[1]) * (r[4] - r[2]))
+    matches = [r for r in REGIONS
+               if r[1] <= lng <= r[3] and r[2] <= lat <= r[4]]
+    if not matches:
+        return None
+    return min(matches, key=lambda r: (r[3] - r[1]) * (r[4] - r[2]))
 
 
 def url_exists(url):

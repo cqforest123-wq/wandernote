@@ -214,5 +214,25 @@ class ExportContract(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0)
             self.assertIn("unsupported requests export version", r.stderr)
 
+
+class FindRegion(unittest.TestCase):
+    def test_europe_cities_map_to_own_country(self):
+        # Overlapping coarse boxes must not steal neighbouring cities.
+        cases = {
+            "italy": [(41.9028, 12.4964), (45.8081, 9.0852), (45.4642, 9.19)],
+            "switzerland": [(47.3769, 8.5417), (46.2044, 6.1432)],
+            "liechtenstein": [(47.141, 9.5209)],
+            "belgium": [(50.8503, 4.3517)],
+            "luxembourg": [(49.6116, 6.1319)],
+            "netherlands": [(52.3676, 4.9041)],
+            "germany": [(50.9375, 6.9603), (48.1351, 11.582)],
+            "denmark": [(55.6761, 12.5683)],
+            "finland": [(60.1699, 24.9384)],
+            "france": [(48.8566, 2.3522)],
+        }
+        for name, pts in cases.items():
+            for lat, lng in pts:
+                self.assertEqual(br.find_region(lat, lng)[0], name, (lat, lng))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -168,3 +168,269 @@ continent / country 按总表里的地区写；`night: false`；`skyColor` 默�
 乞力马扎罗是稀疏区，估计各 <0.5 MB；合计估计新增 5–9 MB，
 执行完预设数据总量约 15–19 MB。App 可以大一点没关系（用户 2026-12-02
 定），不用为省体积砍数据。
+
+
+# Preset entries built from phone requests 2026-12-13T14:11:42
+
+Already registered into `lib/mapPhoto/presets.js`; kept here as a record.
+
+// vaduz - Vaduz (47.141,9.5209), from liechtenstein-latest.osm.pbf
+import vaduz from './data/vaduz.js';
+  {
+    id: 'vaduz',
+    continent: '',
+    country: '',
+    cityEn: 'VADUZ',
+    cityCn: 'Vaduz',
+    short: 'Vaduz',
+    subtitle: '',
+    locationName: 'Vaduz',
+    locationCn: 'Vaduz',
+    center: { lat: 47.141, lng: 9.5209 },
+    pin: { lat: 47.141, lng: 9.5209 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: vaduz,
+  },
+
+
+# Preset entries built from phone requests 2026-12-13T14:11:43
+
+Already registered into `lib/mapPhoto/presets.js`; kept here as a record.
+
+// luxembourg - Luxembourg (49.6116,6.1319), from luxembourg-latest.osm.pbf
+import luxembourg from './data/luxembourg.js';
+  {
+    id: 'luxembourg',
+    continent: '',
+    country: '',
+    cityEn: 'LUXEMBOURG',
+    cityCn: 'Luxembourg',
+    short: 'Luxembourg',
+    subtitle: '',
+    locationName: 'Luxembourg',
+    locationCn: 'Luxembourg',
+    center: { lat: 49.6116, lng: 6.1319 },
+    pin: { lat: 49.6116, lng: 6.1319 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: luxembourg,
+  },
+
+
+# Preset entries built from phone requests 2026-12-13T14:24:29
+
+Already registered into `lib/mapPhoto/presets.js`; kept here as a record.
+
+// rome - Rome (41.9028,12.4964), from centro-latest.osm.pbf
+import rome from './data/rome.js';
+  {
+    id: 'rome',
+    continent: '',
+    country: '',
+    cityEn: 'ROME',
+    cityCn: 'Rome',
+    short: 'Rome',
+    subtitle: '',
+    locationName: 'Rome',
+    locationCn: 'Rome',
+    center: { lat: 41.9028, lng: 12.4964 },
+    pin: { lat: 41.9028, lng: 12.4964 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: rome,
+  },
+
+// florence - Florence (43.7696,11.2558), from centro-latest.osm.pbf
+import florence from './data/florence.js';
+  {
+    id: 'florence',
+    continent: '',
+    country: '',
+    cityEn: 'FLORENCE',
+    cityCn: 'Florence',
+    short: 'Florence',
+    subtitle: '',
+    locationName: 'Florence',
+    locationCn: 'Florence',
+    center: { lat: 43.7696, lng: 11.2558 },
+    pin: { lat: 43.7696, lng: 11.2558 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: florence,
+  },
+
+// pisa - Pisa (43.7228,10.4017), from centro-latest.osm.pbf
+import pisa from './data/pisa.js';
+  {
+    id: 'pisa',
+    continent: '',
+    country: '',
+    cityEn: 'PISA',
+    cityCn: 'Pisa',
+    short: 'Pisa',
+    subtitle: '',
+    locationName: 'Pisa',
+    locationCn: 'Pisa',
+    center: { lat: 43.7228, lng: 10.4017 },
+    pin: { lat: 43.7228, lng: 10.4017 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: pisa,
+  },
+
+
+# Preset entries built from phone requests 2026-12-13T14:28:28
+
+Already registered into `lib/mapPhoto/presets.js`; kept here as a record.
+
+// copenhagen - Copenhagen (55.6761,12.5683), from denmark-latest.osm.pbf
+import copenhagen from './data/copenhagen.js';
+  {
+    id: 'copenhagen',
+    continent: '',
+    country: '',
+    cityEn: 'COPENHAGEN',
+    cityCn: 'Copenhagen',
+    short: 'Copenhagen',
+    subtitle: '',
+    locationName: 'Copenhagen',
+    locationCn: 'Copenhagen',
+    center: { lat: 55.6761, lng: 12.5683 },
+    pin: { lat: 55.6761, lng: 12.5683 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: copenhagen,
+  },
+
+
+# Preset entries built from phone requests 2026-12-13T14:36:25
+
+Already registered into `lib/mapPhoto/presets.js`; kept here as a record.
+
+// venice - Venice (45.4408,12.3155), from nord-est-latest.osm.pbf
+import venice from './data/venice.js';
+  {
+    id: 'venice',
+    continent: '',
+    country: '',
+    cityEn: 'VENICE',
+    cityCn: 'Venice',
+    short: 'Venice',
+    subtitle: '',
+    locationName: 'Venice',
+    locationCn: 'Venice',
+    center: { lat: 45.4408, lng: 12.3155 },
+    pin: { lat: 45.4408, lng: 12.3155 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: venice,
+  },
+
+
+# Preset entries built from phone requests 2026-12-13T14:38:30
+
+Already registered into `lib/mapPhoto/presets.js`; kept here as a record.
+
+// zurich - Zurich (47.3769,8.5417), from switzerland-latest.osm.pbf
+import zurich from './data/zurich.js';
+  {
+    id: 'zurich',
+    continent: '',
+    country: '',
+    cityEn: 'ZURICH',
+    cityCn: 'Zurich',
+    short: 'Zurich',
+    subtitle: '',
+    locationName: 'Zurich',
+    locationCn: 'Zurich',
+    center: { lat: 47.3769, lng: 8.5417 },
+    pin: { lat: 47.3769, lng: 8.5417 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: zurich,
+  },
+
+// geneva - Geneva (46.2044,6.1432), from switzerland-latest.osm.pbf
+import geneva from './data/geneva.js';
+  {
+    id: 'geneva',
+    continent: '',
+    country: '',
+    cityEn: 'GENEVA',
+    cityCn: 'Geneva',
+    short: 'Geneva',
+    subtitle: '',
+    locationName: 'Geneva',
+    locationCn: 'Geneva',
+    center: { lat: 46.2044, lng: 6.1432 },
+    pin: { lat: 46.2044, lng: 6.1432 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: geneva,
+  },
+
+
+# Preset entries built from phone requests 2026-12-13T14:43:48
+
+Already registered into `lib/mapPhoto/presets.js`; kept here as a record.
+
+// milan - Milan (45.4642,9.19), from nord-ovest-latest.osm.pbf
+import milan from './data/milan.js';
+  {
+    id: 'milan',
+    continent: '',
+    country: '',
+    cityEn: 'MILAN',
+    cityCn: 'Milan',
+    short: 'Milan',
+    subtitle: '',
+    locationName: 'Milan',
+    locationCn: 'Milan',
+    center: { lat: 45.4642, lng: 9.19 },
+    pin: { lat: 45.4642, lng: 9.19 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: milan,
+  },
+
+// como - Como (45.8081,9.0852), from nord-ovest-latest.osm.pbf
+import como from './data/como.js';
+  {
+    id: 'como',
+    continent: '',
+    country: '',
+    cityEn: 'COMO',
+    cityCn: 'Como',
+    short: 'Como',
+    subtitle: '',
+    locationName: 'Como',
+    locationCn: 'Como',
+    center: { lat: 45.8081, lng: 9.0852 },
+    pin: { lat: 45.8081, lng: 9.0852 },
+    skyColor: '#5B8DBF',
+    night: false,
+    peak: null,
+    waters: [],
+    data: como,
+  },
