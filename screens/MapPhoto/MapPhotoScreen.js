@@ -15,6 +15,10 @@
 // 按钮（只换底图，模板、标题、坐标、细框、叠加层位置都不动）。
 // PNG 导出直接抓预览（所见即所得）；PDF / SVG / HTML 走 exporter.js
 // 的同几何 dataTitleSvg，预览与导出一致。
+// 高光海报拼贴（2026-12-13 串行第八轮第 6 批）：照片区可拼 2/3/4 张
+// （collage.js 几何），地图与标题不变；PNG 抓预览含拼贴，PDF/SVG
+// 仍单张主照片并明说；照片没选齐时 PNG 导出拦下提示，不出空格子；
+// 批量导出按单图逐张，拼贴暂时收起、批量后恢复。
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert, Image, PanResponder, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
@@ -42,6 +46,7 @@ import { pointInBbox } from '../../lib/mapPhoto/osm';
 import { buildRequestsExport, findPendingDuplicate, formatRequestedAt, pendingPresetCoverage } from '../../lib/mapPhoto/pendingRequests';
 import { captureWithFallback, diskCheck, diskShortMessage, estimatePngBytes, formatBytes, photosPermissionDecision, requiredFreeBytes, verifySavedFile } from '../../lib/mapPhoto/exportGuard';
 import { MAX_BATCH_PHOTOS, batchFileName, batchRequiredFreeBytes, formatBatchSummary, planBatch, runBatch, summarizeBatch } from '../../lib/mapPhoto/batchExport';
+import { COLLAGE_LAYOUTS, collageBatchNote, collageCells, collageCount, collageStatus, normalizeCollageLayout, planCollage } from '../../lib/mapPhoto/collage';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -130,6 +135,11 @@ export default function MapPhotoScreen({ navigation }) {
   // 全由用户填；空项不显示）。P1-2 加消耗一项，供“米饭碗数”换算用。posterStatus 是“一键套用”后的确认文案。
   const [posterData, setPosterData] = useState({ distance: '', climb: '', altitude: '', date: '', weather: '', calories: '' });
   const [posterStatus, setPosterStatus] = useState('');
+  // Highlight collage: layout + picked photos for the photo area.
+  // 'single' keeps the original one-photo behaviour untouched.
+  const [collageLayout, setCollageLayout] = useState('single');
+  const [collagePhotos, setCollagePhotos] = useState([]);
+  const collageInfo = collageStatus(collageLayout, collagePhotos);
   // P1-2 生活化换算：'auto' 跟第一项有数据的换算，三个 chip 可指定一项；每张图最多一句。
   const [conversionChoice, setConversionChoice] = useState('auto');
   const [downloading, setDownloading] = useState(false);
@@ -438,6 +448,10 @@ export default function MapPhotoScreen({ navigation }) {
   // switch to the full-photo background mode and reset the overlay to its
   // default position instead of staying in the classic split layout.
   const pickPhoto = async (opts) => {
+    // Picking a single main photo exits collage mode, so the preview
+    // never shows a stale collage over a freshly picked photo.
+    setCollageLayout('single');
+    setCollagePhotos([]);
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       Alert.alert('需要相册权限', '请在系统设置里允许 WanderNote 访问照片。');
@@ -486,6 +500,46 @@ export default function MapPhotoScreen({ navigation }) {
     }
   };
 
+  // Pick the collage frames for the current layout (multi-pick capped
+  // at the layout count; duplicates/overflow are reported, not hidden).
+  const pickCollagePhotos = async () => {
+    const need = collageCount(collageLayout);
+    if (need <= 1) {
+      setPosterStatus('先选双图 / 三图 / 四图版式，再选拼贴照片。');
+      return;
+    }
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('需要相册权限', '请在系统设置里允许 WanderNote 访问照片。');
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.9,
+      allowsMultipleSelection: true,
+      selectionLimit: need,
+    });
+    if (res.canceled || !res.assets?.length) return;
+    const { items, dropped } = planCollage(res.assets, collageLayout);
+    const stored = [];
+    for (const it of items) {
+      try {
+        stored.push({ ...it, uri: await storeLocalMedia(it.uri) });
+      } catch (e) {
+        stored.push(it);
+      }
+    }
+    setCollagePhotos(stored);
+    const info = collageStatus(collageLayout, stored);
+    setPosterStatus(`${info.text}${dropped ? `（另有 ${dropped} 张未纳入：重复或超过版式张数）` : ''}`);
+  };
+
+  const clearCollage = () => {
+    setCollageLayout('single');
+    setCollagePhotos([]);
+    setPosterStatus('已回到单图版式，拼贴照片已清空（主照片不变）。');
+  };
+
   // P0-2 一键套用高光海报：把当前选中的海报模板一次成图。杂志版：
   // 大标题 + 副标题 + 坐标 + 细框，右上；数据版：小标题 + 数据行 +
   // 细框，左上（日期空着时填今天）。只改标题与排版，不动照片、
@@ -503,6 +557,11 @@ export default function MapPhotoScreen({ navigation }) {
       setPosterStatus(classicVariant === 'coord'
         ? `已套用经典标题（${vLabel}）高光海报：大标题 + 副标题 + 坐标 + 细横线 + 细框一次成图。换照片与标题即可导出 PNG（4K）。`
         : `已套用经典标题（${vLabel}）高光海报：大标题 + 副标题${classicVariant === 'classic' ? '' : ' + 细框'}一次成图。换照片与标题即可导出 PNG（4K）。`);
+    }
+    if (collageLayout !== 'single') {
+      // Template applied, but an incomplete collage still blocks PNG
+      // export - say so now instead of at export time.
+      setPosterStatus((prev) => `${prev}\n${collageInfo.text}`);
     }
   };
 
@@ -656,7 +715,7 @@ export default function MapPhotoScreen({ navigation }) {
       await clearCache().catch(() => {});
       await refreshCacheInfo();
       setExportStatus(`PDF 已保存到本地：${uri}
-本地临时地图已删除（只留当前一张）。`);
+本地临时地图已删除（只留当前一张）。${collageLayout !== 'single' ? '\n注意：PDF 只含单张主照片，拼贴只进 PNG 导出。' : ''}`);
     } catch (e) {
       setExportStatus(`PDF 导出失败：${e?.message || e}`);
     } finally {
@@ -672,7 +731,7 @@ export default function MapPhotoScreen({ navigation }) {
       const { svgUri, htmlUri } = await exportSvgAndHtml(await exportState());
       await clearCache().catch(() => {});
       await refreshCacheInfo();
-      setExportStatus(`已保存到本地：\n${svgUri}\n${htmlUri}\n本地临时地图已删除（只留当前一张）。`);
+      setExportStatus(`已保存到本地：\n${svgUri}\n${htmlUri}\n本地临时地图已删除（只留当前一张）。${collageLayout !== 'single' ? '\n注意：SVG / HTML 只含单张主照片，拼贴只进 PNG 导出。' : ''}`);
     } catch (e) {
       setExportStatus(`保存失败：${e?.message || e}`);
     } finally {
@@ -803,6 +862,10 @@ export default function MapPhotoScreen({ navigation }) {
 
   const doExportPng = async () => {
     if (exporting) return;
+    if (!collageInfo.ready) {
+      setExportStatus(`PNG 导出未开始：${collageInfo.text}`);
+      return;
+    }
     setExporting(true);
     setExportStatus('正在本地生成 4K PNG…');
     try {
@@ -903,6 +966,11 @@ export default function MapPhotoScreen({ navigation }) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const prevPhotoUri = photoUri;
     const prevPhotoSize = photoSize;
+    // Batch is one photo per frame: pause the collage layout for the
+    // run (photos kept) and restore it in finally.
+    const prevCollageLayout = collageLayout;
+    const batchCollageNote = collageBatchNote(collageLayout);
+    if (prevCollageLayout !== 'single') setCollageLayout('single');
     batchCancelRef.current = false;
     setExporting(true);
     setBatchRunning(true);
@@ -935,13 +1003,14 @@ export default function MapPhotoScreen({ navigation }) {
       const summary = formatBatchSummary(summarizeBatch(results), formatBytes);
       const droppedNote = dropped ? `\n另有 ${dropped} 张未纳入（重复或超过 ${MAX_BATCH_PHOTOS} 张上限）。` : '';
       setExportStatus(
-        `${summary}${photosDecision.canSave ? '，已存到系统相册' : photosDecision.note}。${droppedNote}\n本地临时地图已删除（只留当前一张），预览已恢复批量前的照片。`,
+        `${summary}${photosDecision.canSave ? '，已存到系统相册' : photosDecision.note}。${droppedNote}${batchCollageNote ? `\n${batchCollageNote}` : ''}\n本地临时地图已删除（只留当前一张），预览已恢复批量前的照片。`,
       );
     } catch (e) {
       setExportStatus(`批量导出中断：${e?.message || e}`);
     } finally {
       setPhotoUri(prevPhotoUri);
       setPhotoSize(prevPhotoSize);
+      setCollageLayout(prevCollageLayout);
       setBatchRunning(false);
       setExporting(false);
     }
@@ -1139,7 +1208,24 @@ export default function MapPhotoScreen({ navigation }) {
           style={[s.preview, { height: totalHeight }]}
           onLayout={(e) => setLayoutW(Math.round(e.nativeEvent.layout.width))}
         >
-          {photoUri ? (
+          {collageLayout !== 'single' && collagePhotos.length ? (
+            <View style={[s.photo, { height: bgMode === 'full' ? totalHeight : totalHeight - mapHeightPx + 48, backgroundColor: '#fff' }]}>
+              {collageCells(collageLayout, layoutW, bgMode === 'full' ? totalHeight : totalHeight - mapHeightPx + 48).map((cell, i) => (
+                collagePhotos[i] ? (
+                  <Image
+                    key={`${collagePhotos[i].uri}-${i}`}
+                    source={{ uri: collagePhotos[i].uri }}
+                    style={{ position: 'absolute', left: cell.x, top: cell.y, width: cell.w, height: cell.h }}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View key={`empty-${i}`} style={{ position: 'absolute', left: cell.x, top: cell.y, width: cell.w, height: cell.h, backgroundColor: '#222', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={s.photoPlaceholderText}>还差照片</Text>
+                  </View>
+                )
+              ))}
+            </View>
+          ) : photoUri ? (
             <Image
               source={{ uri: photoUri }}
               style={[s.photo, { height: bgMode === 'full' ? totalHeight : totalHeight - mapHeightPx + 48 }]}
@@ -1265,6 +1351,28 @@ export default function MapPhotoScreen({ navigation }) {
           </View>
           <Text style={s.miniText}>点“一键生成高光海报”：按下边选中的模板一次成图（大标题 / 数据行 + 细框），用户只换照片与标题。点“换照片”只换底图，模板、标题、坐标、细框、叠加层位置都不动。</Text>
           {posterStatus ? <Text style={s.status}>{posterStatus}</Text> : null}
+          <View style={s.row}>
+            {COLLAGE_LAYOUTS.map((l) => (
+              <TouchableOpacity key={l.id} style={[s.chip, collageLayout === l.id && s.chipOn]} onPress={() => setCollageLayout(normalizeCollageLayout(l.id))}>
+                <Text style={[s.chipText, collageLayout === l.id && s.chipTextOn]}>{l.label}拼贴</Text>
+              </TouchableOpacity>
+            ))}
+            {collageLayout !== 'single' ? (
+              <>
+                <TouchableOpacity style={s.btn} onPress={pickCollagePhotos}>
+                  <Text style={s.btnText}>选拼贴照片（{collageInfo.have}/{collageInfo.need}）</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.chip} onPress={clearCollage}>
+                  <Text style={s.chipText}>清空拼贴</Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
+          {collageLayout !== 'single' ? (
+            <Text style={s.miniText}>{collageInfo.text}拼贴只占照片区，地图、标题、细框不变；批量导出按单图逐张生成，拼贴会暂时收起、批量后恢复。</Text>
+          ) : (
+            <Text style={s.miniText}>高光海报可拼图：选双图 / 三图 / 四图版式，再选照片拼进照片区，地图与标题不变，一键套模板后导出 PNG 成图。</Text>
+          )}
           <View style={s.row}>
             <TouchableOpacity style={[s.chip, titleStyle === 'classic' && s.chipOn]} onPress={() => setTitleStyle('classic')}>
               <Text style={[s.chipText, titleStyle === 'classic' && s.chipTextOn]}>经典标题</Text>
