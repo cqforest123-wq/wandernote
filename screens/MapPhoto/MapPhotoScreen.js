@@ -40,7 +40,8 @@ import { fetchMapDataForCenter, listPendingRequests, requestRegion } from '../..
 import { cacheStats, clearCache, clearPendingRequests, getCachedMapData, removePendingRequest, saveMapData } from '../../lib/mapPhoto/cache';
 import { pointInBbox } from '../../lib/mapPhoto/osm';
 import { buildRequestsExport, findPendingDuplicate, formatRequestedAt, pendingPresetCoverage } from '../../lib/mapPhoto/pendingRequests';
-import { captureWithFallback, diskCheck, diskShortMessage, formatBytes, photosPermissionDecision, requiredFreeBytes, verifySavedFile } from '../../lib/mapPhoto/exportGuard';
+import { captureWithFallback, diskCheck, diskShortMessage, estimatePngBytes, formatBytes, photosPermissionDecision, requiredFreeBytes, verifySavedFile } from '../../lib/mapPhoto/exportGuard';
+import { MAX_BATCH_PHOTOS, batchFileName, batchRequiredFreeBytes, formatBatchSummary, planBatch, runBatch, summarizeBatch } from '../../lib/mapPhoto/batchExport';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -98,6 +99,14 @@ export default function MapPhotoScreen({ navigation }) {
   const [showSystemMap, setShowSystemMap] = useState(false);
   const [exportStatus, setExportStatus] = useState('');
   const [exporting, setExporting] = useState(false);
+  // Batch export (2026-12-13): multi-pick photos, apply the current
+  // layout to each in turn. photoLoadedRef tracks which uri the preview
+  // Image has actually decoded so a capture never grabs the previous
+  // photo (or a blank frame) mid-swap; batchCancelRef is polled
+  // between photos by runBatch.
+  const [batchRunning, setBatchRunning] = useState(false);
+  const photoLoadedRef = useRef({ uri: null, ok: false });
+  const batchCancelRef = useRef(false);
   const [layoutW, setLayoutW] = useState(360);
   const previewRef = useRef(null);
   // Global on-demand + multi-style (v2): mapData starts as the preset's
@@ -675,27 +684,31 @@ export default function MapPhotoScreen({ navigation }) {
   // exactly as previewed) with react-native-view-shot at 4K pixelRatio,
   // falling back to 2K then 3x if the capture fails (memory on a real
   // phone). No server, no tiles: the capture is the same local composite
-  // the user sees. Saved to Photos and to the local export dir, then the
-  // single current downloaded map is deleted, same as the other paths.
-  const doExportPng = async () => {
-    if (exporting) return;
+  // the user sees. Saved to Photos and to the local export dir.
+  // exportPngOnce is the one pipeline behind both the single-export
+  // button and batch export (2026-12-13): every guard (disk pre-check,
+  // capture timeout/fallback, saved-file verify, Photos permission)
+  // runs per photo either way. It throws with an honest message on
+  // failure and returns the measured facts on success; status text and
+  // cache clearing stay with the caller (batch clears once at the end).
+  // opts: { fileName, sourcePhotoUri, photosDecision } - photosDecision
+  // lets a batch request Photos permission once instead of per photo.
+  const exportPngOnce = async (opts = {}) => {
     if (!previewRef.current) {
-      setExportStatus('PNG 导出失败：预览还没准备好，稍等一下再点。');
-      return;
+      throw new Error('预览还没准备好，稍等一下再点');
     }
-    setExporting(true);
-    setExportStatus('正在本地生成 4K PNG…');
     const startedAt = Date.now();
     // Source photo resolution, for the honest upscaling note. getSize
     // failure must never block the export.
-    let photoSize = null;
-    if (photoUri) {
+    const srcUri = opts.sourcePhotoUri !== undefined ? opts.sourcePhotoUri : photoUri;
+    let srcSize = null;
+    if (srcUri) {
       try {
-        photoSize = await new Promise((resolve) => {
-          Image.getSize(photoUri, (w, h) => resolve({ w, h }), () => resolve(null));
+        srcSize = await new Promise((resolve) => {
+          Image.getSize(srcUri, (w, h) => resolve({ w, h }), () => resolve(null));
         });
       } catch (e) {
-        photoSize = null;
+        srcSize = null;
       }
     }
     const target4k = EXPORT_4K[ratioId] || EXPORT_4K['3:4'];
@@ -708,102 +721,228 @@ export default function MapPhotoScreen({ navigation }) {
     // Pre-check free disk space (exportGuard): a 4K PNG plus its copies
     // needs tens of MB; failing mid-write on a full phone used to surface
     // as a cryptic capture error. A failed check never blocks export.
+    // In a batch this re-runs per photo, so a disk that fills mid-batch
+    // fails the remaining photos honestly instead of writing zeros.
     try {
       const free = await FileSystem.getFreeDiskStorageAsync();
       const check = diskCheck(free, requiredFreeBytes(target4k.w, target4k.h));
-      if (!check.ok) {
-        setExportStatus(diskShortMessage(check));
-        setExporting(false);
-        return;
-      }
-    } catch (e) { /* check unavailable: proceed */ }
+      if (!check.ok) throw new Error(diskShortMessage(check));
+    } catch (e) {
+      if (e?.message && e.message.includes('空间不够')) throw e;
+      /* check unavailable: proceed */
+    }
     // Each level gets a 30s timeout: a capture hung under memory pressure
     // falls back to 2K / 3x instead of leaving the button disabled.
-    let uri = null;
-    let level = null;
+    const captured = await captureWithFallback(levels, (lv) => captureRef(previewRef, {
+      format: 'png',
+      quality: 1,
+      result: 'tmpfile',
+      pixelRatio: lv.pixelRatio,
+    }), 30000);
+    const uri = captured.uri;
+    const level = captured.level;
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const fileName = opts.fileName || `map-photo-${stamp}.png`;
+    let savedUri = uri;
     try {
-      const captured = await captureWithFallback(levels, (lv) => captureRef(previewRef, {
-        format: 'png',
-        quality: 1,
-        result: 'tmpfile',
-        pixelRatio: lv.pixelRatio,
-      }), 30000);
-      uri = captured.uri;
-      level = captured.level;
+      const dir = `${FileSystem.documentDirectory}wandernote-map-photo/`;
+      await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+      savedUri = `${dir}${fileName}`;
+      await FileSystem.copyAsync({ from: uri, to: savedUri });
     } catch (e) {
-      setExportStatus(`PNG 导出失败：${e?.message || e}（可改用下面的 PDF / SVG 导出）`);
-      setExporting(false);
-      return;
+      savedUri = uri;
     }
+    // Honest size: captureRef resolves even when the OS silently clamps
+    // the pixelRatio (simulator: 4K request came back at 3x, 1206x1608),
+    // so measure the file actually written instead of trusting the target.
+    let actualSize = null;
     try {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const fileName = `map-photo-${stamp}.png`;
-      let savedUri = uri;
-      try {
-        const dir = `${FileSystem.documentDirectory}wandernote-map-photo/`;
-        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
-        savedUri = `${dir}${fileName}`;
-        await FileSystem.copyAsync({ from: uri, to: savedUri });
-      } catch (e) {
-        savedUri = uri;
+      actualSize = await new Promise((resolve) => {
+        Image.getSize(savedUri, (w, h) => resolve({ w, h }), () => resolve(null));
+      });
+    } catch (e) {
+      actualSize = null;
+    }
+    // Verify the copy actually landed before claiming success; a
+    // zero-byte file (disk full mid-copy) must not read as saved.
+    let fileSize = null;
+    try {
+      const info = await FileSystem.getInfoAsync(savedUri);
+      const verified = verifySavedFile(info);
+      if (!verified.ok) {
+        throw new Error(`保存的文件${verified.reason}，多半是空间不够。清一点空间再试，或改用下面的 PDF / SVG 导出。`);
       }
-      // Honest size: captureRef resolves even when the OS silently clamps
-      // the pixelRatio (simulator: 4K request came back at 3x, 1206x1608),
-      // so measure the file actually written instead of trusting the target.
-      let actualSize = null;
-      try {
-        actualSize = await new Promise((resolve) => {
-          Image.getSize(savedUri, (w, h) => resolve({ w, h }), () => resolve(null));
-        });
-      } catch (e) {
-        actualSize = null;
+      fileSize = verified.size;
+    } catch (e) {
+      if (e?.message && e.message.startsWith('保存的文件')) throw e;
+      /* cannot verify: keep the honest size text below */
+    }
+    let photosNote = '';
+    try {
+      // Write-only is enough to save and asks for less than full access.
+      const decision = opts.photosDecision
+        || photosPermissionDecision(await MediaLibrary.requestPermissionsAsync(true));
+      if (decision.canSave) {
+        await MediaLibrary.saveToLibraryAsync(savedUri);
       }
-      // Verify the copy actually landed before claiming success; a
-      // zero-byte file (disk full mid-copy) must not read as saved.
-      let fileSizeNote = '';
-      try {
-        const info = await FileSystem.getInfoAsync(savedUri);
-        const verified = verifySavedFile(info);
-        if (!verified.ok) {
-          setExportStatus(`PNG 导出失败：保存的文件${verified.reason}，多半是空间不够。清一点空间再试，或改用下面的 PDF / SVG 导出。`);
-          setExporting(false);
-          return;
-        }
-        fileSizeNote = `，文件 ${formatBytes(verified.size)}`;
-      } catch (e) { /* cannot verify: keep the honest size text below */ }
-      let photosNote = '';
-      try {
-        // Write-only is enough to save and asks for less than full access.
-        const perm = await MediaLibrary.requestPermissionsAsync(true);
-        const decision = photosPermissionDecision(perm);
-        if (decision.canSave) {
-          await MediaLibrary.saveToLibraryAsync(savedUri);
-        }
-        photosNote = decision.note;
-      } catch (e) {
-        photosNote = '（存相册失败，只存到 App 本地目录）';
-      }
+      photosNote = decision.note;
+    } catch (e) {
+      photosNote = '（存相册失败，只存到 App 本地目录）';
+    }
+    return {
+      savedUri,
+      level,
+      levelLabel: level.label,
+      actualSize,
+      fileSize,
+      photosNote,
+      srcSize,
+      secs: ((Date.now() - startedAt) / 1000).toFixed(1),
+    };
+  };
+
+  const doExportPng = async () => {
+    if (exporting) return;
+    setExporting(true);
+    setExportStatus('正在本地生成 4K PNG…');
+    try {
+      const r = await exportPngOnce();
       await clearCache().catch(() => {});
       await refreshCacheInfo();
-      const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
-      const fellBack = level.label !== '4K' ? `4K 抓取失败，已自动降到 ${level.label} 导出；` : '';
-      const sizeText = actualSize
-        ? `实际 ${actualSize.w}×${actualSize.h} 像素`
-        : `${level.label}，约 ${level.target.w}×${level.target.h} 像素`;
-      const clampedNote = actualSize && actualSize.w < level.target.w
-        ? `（目标 ${level.label} 约 ${level.target.w}×${level.target.h} 未达成）；`
+      const fellBack = r.level.label !== '4K' ? `4K 抓取失败，已自动降到 ${r.level.label} 导出；` : '';
+      const sizeText = r.actualSize
+        ? `实际 ${r.actualSize.w}×${r.actualSize.h} 像素`
+        : `${r.level.label}，约 ${r.level.target.w}×${r.level.target.h} 像素`;
+      const clampedNote = r.actualSize && r.actualSize.w < r.level.target.w
+        ? `（目标 ${r.level.label} 约 ${r.level.target.w}×${r.level.target.h} 未达成）；`
         : '';
-      const compareW = actualSize ? actualSize.w : level.target.w;
-      const compareLabel = actualSize ? '实际输出' : level.label;
-      const upscaled = photoSize && photoSize.w < compareW
-        ? `原照片约 ${photoSize.w}×${photoSize.h}，低于${compareLabel}，本次为插值放大（线稿和文字仍锐利）；`
+      const compareW = r.actualSize ? r.actualSize.w : r.level.target.w;
+      const compareLabel = r.actualSize ? '实际输出' : r.level.label;
+      const upscaled = r.srcSize && r.srcSize.w < compareW
+        ? `原照片约 ${r.srcSize.w}×${r.srcSize.h}，低于${compareLabel}，本次为插值放大（线稿和文字仍锐利）；`
         : '';
+      const fileSizeNote = r.fileSize ? `，文件 ${formatBytes(r.fileSize)}` : '';
       setExportStatus(
-        `高清 PNG 已保存${photosNote}：\n${savedUri}\n${sizeText}${fileSizeNote}，用时 ${secs} 秒\n${fellBack}${clampedNote}${upscaled}本地临时地图已删除（只留当前一张）。`,
+        `高清 PNG 已保存${r.photosNote}：\n${r.savedUri}\n${sizeText}${fileSizeNote}，用时 ${r.secs} 秒\n${fellBack}${clampedNote}${upscaled}本地临时地图已删除（只留当前一张）。`,
       );
     } catch (e) {
       setExportStatus(`PNG 导出失败：${e?.message || e}（可改用下面的 PDF / SVG 导出）`);
     } finally {
+      setExporting(false);
+    }
+  };
+
+  // Wait until the preview Image has decoded `uri` (batch photo swap).
+  // Capturing before onLoad would grab the previous photo or a blank
+  // frame - the one failure mode batch adds over single export. A load
+  // error fails this photo only; a timeout proceeds anyway after a
+  // settle delay rather than wedging the whole batch.
+  const waitForPhotoRender = async (uri) => {
+    const deadline = Date.now() + 8000;
+    while (Date.now() < deadline) {
+      const loaded = photoLoadedRef.current;
+      if (loaded.uri === uri) {
+        if (!loaded.ok) throw new Error('这张照片加载失败（文件可能已损坏或不在本机）');
+        break;
+      }
+      await new Promise((resolve) => { setTimeout(resolve, 60); });
+    }
+    // One settle beat for the decoded frame to reach the layer tree.
+    await new Promise((resolve) => { setTimeout(resolve, 250); });
+  };
+
+  // Batch export (2026-12-13): pick up to MAX_BATCH_PHOTOS photos and
+  // apply the current layout (preset/style/title/ratio/pin - everything
+  // except the photo) to each, sequentially through exportPngOnce so
+  // every guard runs per photo. Progress in the status line, cancel
+  // between photos, one failure never stops the rest, summary at the
+  // end, original photo restored afterwards.
+  const doBatchExport = async () => {
+    if (exporting) return;
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('需要相册权限', '请在系统设置里允许 WanderNote 访问照片。');
+      return;
+    }
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.9,
+      allowsMultipleSelection: true,
+      selectionLimit: MAX_BATCH_PHOTOS,
+    });
+    if (res.canceled || !res.assets?.length) return;
+    const { items, dropped } = planBatch(res.assets);
+    if (!items.length) {
+      setExportStatus('批量导出：没选到可用照片。');
+      return;
+    }
+    // Up-front disk check for the whole batch: saved PNGs accumulate,
+    // so passing the single-photo check is not enough. A failed check
+    // never blocks; per-photo checks still run inside exportPngOnce.
+    const target4k = EXPORT_4K[ratioId] || EXPORT_4K['3:4'];
+    try {
+      const free = await FileSystem.getFreeDiskStorageAsync();
+      const needed = batchRequiredFreeBytes(
+        estimatePngBytes(target4k.w, target4k.h),
+        requiredFreeBytes(target4k.w, target4k.h),
+        items.length,
+      );
+      const check = diskCheck(free, needed);
+      if (!check.ok) {
+        setExportStatus(`批量导出未开始：${items.length} 张预计需要约 ${formatBytes(needed)}，手机剩余约 ${formatBytes(check.freeBytes)}，空间不够。清一点空间，或少选几张再试。`);
+        return;
+      }
+    } catch (e) { /* check unavailable: proceed */ }
+    // Photos permission once for the whole batch.
+    let photosDecision = null;
+    try {
+      photosDecision = photosPermissionDecision(await MediaLibrary.requestPermissionsAsync(true));
+    } catch (e) {
+      photosDecision = { canSave: false, note: '（存相册失败，只存到 App 本地目录）' };
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const prevPhotoUri = photoUri;
+    const prevPhotoSize = photoSize;
+    batchCancelRef.current = false;
+    setExporting(true);
+    setBatchRunning(true);
+    setExportStatus(`批量导出开始：共 ${items.length} 张，套用当前版式逐张生成…`);
+    try {
+      const results = await runBatch(items, async (item) => {
+        let uri = item.uri;
+        try {
+          uri = await storeLocalMedia(item.uri);
+        } catch (e) { /* keep picker uri */ }
+        photoLoadedRef.current = { uri: null, ok: false };
+        setPhotoSize({ w: item.width || 0, h: item.height || 0 });
+        setPhotoUri(uri);
+        await waitForPhotoRender(uri);
+        return exportPngOnce({
+          fileName: batchFileName(stamp, item.index, items.length),
+          sourcePhotoUri: uri,
+          photosDecision,
+        });
+      }, {
+        shouldStop: () => batchCancelRef.current,
+        onProgress: (p) => {
+          setExportStatus(
+            `批量导出中：第 ${Math.min(p.done + 1, p.total)} / ${p.total} 张…已完成 ${p.done} 张（成功 ${p.ok}，失败 ${p.failed}）。点“取消批量”可在当前张完成后停下。`,
+          );
+        },
+      });
+      await clearCache().catch(() => {});
+      await refreshCacheInfo();
+      const summary = formatBatchSummary(summarizeBatch(results), formatBytes);
+      const droppedNote = dropped ? `\n另有 ${dropped} 张未纳入（重复或超过 ${MAX_BATCH_PHOTOS} 张上限）。` : '';
+      setExportStatus(
+        `${summary}${photosDecision.canSave ? '，已存到系统相册' : photosDecision.note}。${droppedNote}\n本地临时地图已删除（只留当前一张），预览已恢复批量前的照片。`,
+      );
+    } catch (e) {
+      setExportStatus(`批量导出中断：${e?.message || e}`);
+    } finally {
+      setPhotoUri(prevPhotoUri);
+      setPhotoSize(prevPhotoSize);
+      setBatchRunning(false);
       setExporting(false);
     }
   };
@@ -1001,7 +1140,13 @@ export default function MapPhotoScreen({ navigation }) {
           onLayout={(e) => setLayoutW(Math.round(e.nativeEvent.layout.width))}
         >
           {photoUri ? (
-            <Image source={{ uri: photoUri }} style={[s.photo, { height: bgMode === 'full' ? totalHeight : totalHeight - mapHeightPx + 48 }]} resizeMode="cover" />
+            <Image
+              source={{ uri: photoUri }}
+              style={[s.photo, { height: bgMode === 'full' ? totalHeight : totalHeight - mapHeightPx + 48 }]}
+              resizeMode="cover"
+              onLoad={() => { photoLoadedRef.current = { uri: photoUri, ok: true }; }}
+              onError={() => { photoLoadedRef.current = { uri: photoUri, ok: false }; }}
+            />
           ) : (
             <View style={[s.photoPlaceholder, { height: bgMode === 'full' ? totalHeight : totalHeight - mapHeightPx + 48 }]}>
               <Text style={s.photoPlaceholderText}>{bgMode === 'full' ? '先点“导入照片生成”选一张照片' : '先选一张照片（下面点“选照片”）'}</Text>
@@ -1331,6 +1476,14 @@ export default function MapPhotoScreen({ navigation }) {
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={doExportPng} disabled={exporting}>
               <Text style={s.btnText}>导出 PNG（4K）</Text>
             </TouchableOpacity>
+            <TouchableOpacity style={s.btn} onPress={doBatchExport} disabled={exporting}>
+              <Text style={s.btnText}>批量导出（多选照片）</Text>
+            </TouchableOpacity>
+            {batchRunning ? (
+              <TouchableOpacity style={s.chip} onPress={() => { batchCancelRef.current = true; }}>
+                <Text style={s.chipText}>取消批量</Text>
+              </TouchableOpacity>
+            ) : null}
             {bgMode === 'full' ? null : (
               <>
                 <TouchableOpacity style={s.btn} onPress={doExportPdf} disabled={exporting}>
@@ -1345,6 +1498,7 @@ export default function MapPhotoScreen({ navigation }) {
           {bgMode === 'full' ? (
             <Text style={s.miniText}>全幅背景模式下导出走 PNG（4K），直接抓当前预览，与所见一致；PDF / SVG 按经典上下版式生成，如需用请先切回“经典上下拼贴”。</Text>
           ) : null}
+          <Text style={s.miniText}>批量导出：多选最多 {MAX_BATCH_PHOTOS} 张照片，把当前版式（地图 / 风格 / 标题 / 比例 / 红点都不动）逐张套上去生成 PNG，进度看下面状态行，可中途取消；单张失败不中断其余，空间与保存校验每张都跑。批量期间预览会逐张换照片，完成后恢复。</Text>
           {exportStatus ? <Text style={s.status}>{exportStatus}</Text> : null}
           <Text style={s.note}>
             用完就删：每次只取当前一个 0.08×0.06 度的窗口，渲染、导出完就删，不长期存。离线预设按洲分组，只当示例。搜到新地方时先看本地有没有当前这张，没有再去公共免费 OSM 接口取一次；市区太密取不到时，点“申请采集此地”，电脑端会从 Geofabrik 分省包里切出来补上。
