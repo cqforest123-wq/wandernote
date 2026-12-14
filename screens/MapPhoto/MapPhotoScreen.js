@@ -55,6 +55,7 @@ import { MAP_COLOR_THEMES, applyColorTheme, colorThemeSummary, normalizeColorThe
 import { ANNOTATION_DOT_COLOR, MAX_ANNOTATIONS, MAX_ANNOTATION_TITLE, addAnnotation, annotationLayout, annotationSummaryText, removeAnnotation, renameAnnotation } from '../../lib/mapPhoto/annotations';
 import { MAX_ROUTE_POINTS, ROUTE_COLORS, addHandPoint, parseRouteImport, routeLayout, routeSummaryText, undoRoutePoint } from '../../lib/mapPhoto/route';
 import { FRAME_OPTIONS, frameGeometry, frameSummary, normalizeFrame } from '../../lib/mapPhoto/frame';
+import { MAX_WATERMARK_CHARS, WATERMARK_POSITIONS, WATERMARK_TONES, normalizeWatermarkPos, normalizeWatermarkTone, watermarkLayout, watermarkSummary } from '../../lib/mapPhoto/watermark';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -212,6 +213,11 @@ export default function MapPhotoScreen({ navigation }) {
   // Frame / margin overlay (frame.js): bands/lines over the whole
   // composition, same geometry in preview and every export.
   const [frameStyle, setFrameStyle] = useState('none');
+  // Signature watermark (watermark.js): one user-typed line in a corner,
+  // same layout in preview and every export. Empty = draws nothing.
+  const [watermarkText, setWatermarkText] = useState('');
+  const [watermarkPos, setWatermarkPos] = useState('bottom-right');
+  const [watermarkTone, setWatermarkTone] = useState('light');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -868,6 +874,7 @@ export default function MapPhotoScreen({ navigation }) {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
+      watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
       // and PDF/SVG/HTML print the same date; posterData.date wins.
       stampDate: new Date().toISOString().slice(0, 10),
@@ -1480,6 +1487,15 @@ export default function MapPhotoScreen({ navigation }) {
               </>
             );
           })()}
+          {/* Signature watermark (watermark.js): same watermarkLayout the
+              SVG/HTML/PDF export draws; PNG captures this preview. */}
+          {(() => {
+            const wm = watermarkLayout({ watermarkText, watermarkPos, watermarkTone }, layoutW, totalHeight);
+            if (!wm) return null;
+            return (
+              <Text pointerEvents="none" style={{ position: 'absolute', ...(wm.anchor === 'start' ? { left: wm.pad } : { right: wm.pad }), ...(wm.pos.startsWith('top') ? { top: wm.pad } : { bottom: wm.pad }), color: wm.color, opacity: wm.opacity, fontSize: wm.fontSize, letterSpacing: wm.letterSpacing, fontFamily: 'Georgia', textShadowColor: wm.halo, textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 }}>{wm.text}</Text>
+            );
+          })()}
         </View>
         <Text style={s.belowHint}>{bgMode === 'full'
           ? `拖动地图叠加层可移动位置 · 大小与透明度在下面调 · 红点用微调按钮或系统地图移动 · 地图：${mapSourceLabel}`
@@ -1621,6 +1637,23 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>边框留白（当前：{frameSummary({ frameStyle })}）在整幅画面边缘加细线或留白带：细白线 / 细黑线 / 双白线是内缩描边，白色 / 黑色留白是四边实色带，拍立得底边留白更宽。留白带是盖在画面上的，会盖住画面最外一圈（不缩小重排照片与地图），选之前先看预览边缘有没有重要内容。预览即效果，导出 PNG / PDF 一起进图；独立 SVG 只有地图画布，边框围在地图区，几何同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>署名水印</Text>
+            <TextInput style={[s.input, s.flex]} value={watermarkText} onChangeText={setWatermarkText} placeholder="署名，如 Tao Li · 2026（留空不显示）" maxLength={MAX_WATERMARK_CHARS} />
+          </View>
+          <View style={s.row}>
+            {WATERMARK_POSITIONS.map((p) => (
+              <TouchableOpacity key={p.id} style={[s.chip, watermarkPos === p.id && s.chipOn]} onPress={() => setWatermarkPos(normalizeWatermarkPos(p.id))}>
+                <Text style={[s.chipText, watermarkPos === p.id && s.chipTextOn]}>{p.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+            {WATERMARK_TONES.map((t) => (
+              <TouchableOpacity key={t.id} style={[s.chip, watermarkTone === t.id && s.chipOn]} onPress={() => setWatermarkTone(normalizeWatermarkTone(t.id))}>
+                <Text style={[s.chipText, watermarkTone === t.id && s.chipTextOn]}>{t.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>署名水印（当前：{watermarkSummary({ watermarkText, watermarkPos, watermarkTone })}）在画面一角加一行自己打的署名，分享出去能看出是谁做的。说清楚：这是明着印在图上的文字，不是隐藏防伪水印，别人裁掉边角就没了；文字盖在画面上、不缩小重排照片与地图，太长会自动缩小成一行（最多 {MAX_WATERMARK_CHARS} 字）。留空就完全不显示。预览即效果，导出 PNG / PDF 一起进图；独立 SVG 只有地图画布，署名落在地图区同一角，几何同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
