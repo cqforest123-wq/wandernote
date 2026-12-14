@@ -109,7 +109,7 @@ test('exporter draws annotations through the shared layout, titles escaped', () 
   assert.ok(src.includes('escapeXml(a.title)'), 'user title must be escaped in SVG');
   assert.ok(src.includes('${annotationsSvg}'));
   // HTML/PDF embed buildMapSvg, so annotations ride along there too.
-  assert.ok(src.includes('buildMapSvg(state, { includeMagazine: false, includeWatermark: false })'));
+  assert.ok(src.includes('buildMapSvg(state, { includeMagazine: false, includeWatermark: false, includeScaleBar: false })'));
 });
 
 test('preview draws the same layout and the editor can add / delete / rename', () => {

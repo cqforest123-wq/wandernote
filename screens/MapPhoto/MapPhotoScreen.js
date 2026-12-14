@@ -38,7 +38,7 @@ import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/m
 import { CLASSIC_VARIANTS, DATA_VARIANTS, MAGAZINE_VARIANTS, contourRings, dataCells, dataGridMetrics, dataHero, posterDataLines, wrapTextLines, filterPolylines, lineColorFor, lineOpacityFor, lineWidthFor, linesToPolylines, mapOffsetYForPin, nudgeLabelBelowTitle, pinLabelLayout, posterDataLine, textShadowColorFor, titleGlyphBoxes, titleLabelZones, titleZoneFor, translatePoints, stampCityFontSize, verticalTitleMetrics } from '../../lib/mapPhoto/render';
 import { availableConversions, conversionKindLabel, conversionLine } from '../../lib/mapPhoto/convert';
 import { formatKm, gradeRoads, gradeSegmentsToPolylines, slopeLegendItems, slopeLegendLine, slopeLegendWidths } from '../../lib/mapPhoto/grade';
-import { formatCoord, gcj02ToWgs84, niceScaleKm, project, scaleBarWidthPx, unproject } from '../../lib/mapPhoto/projection';
+import { formatCoord, gcj02ToWgs84, project, unproject } from '../../lib/mapPhoto/projection';
 import { buildExportHtml, buildMapSvg, exportPdf, exportSvgAndHtml } from '../../lib/mapPhoto/exporter';
 import { DEFAULT_MAP_PHOTO_STYLE_ID, MAP_PHOTO_STYLES, getStyle } from '../../lib/mapPhoto/styles';
 import { fetchMapDataForCenter, listPendingRequests, requestRegion } from '../../lib/mapPhoto/downloader';
@@ -56,6 +56,7 @@ import { ANNOTATION_DOT_COLOR, MAX_ANNOTATIONS, MAX_ANNOTATION_TITLE, addAnnotat
 import { MAX_ROUTE_POINTS, ROUTE_COLORS, addHandPoint, parseRouteImport, routeLayout, routeSummaryText, undoRoutePoint } from '../../lib/mapPhoto/route';
 import { FRAME_OPTIONS, frameGeometry, frameSummary, normalizeFrame } from '../../lib/mapPhoto/frame';
 import { MAX_WATERMARK_CHARS, WATERMARK_POSITIONS, WATERMARK_TONES, normalizeWatermarkPos, normalizeWatermarkTone, watermarkLayout, watermarkSummary } from '../../lib/mapPhoto/watermark';
+import { SCALE_BAR_OPTIONS, normalizeScaleBar, scaleBarLayout, scaleBarSummary } from '../../lib/mapPhoto/scaleBar';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -218,6 +219,9 @@ export default function MapPhotoScreen({ navigation }) {
   const [watermarkText, setWatermarkText] = useState('');
   const [watermarkPos, setWatermarkPos] = useState('bottom-right');
   const [watermarkTone, setWatermarkTone] = useState('light');
+  // Scale bar + north arrow (scaleBar.js): on by default, same layout
+  // in preview / PNG / SVG / HTML-PDF; off hides it everywhere.
+  const [scaleBar, setScaleBar] = useState('on');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -377,8 +381,9 @@ export default function MapPhotoScreen({ navigation }) {
   );
   const slopeLegend = useMemo(() => slopeLegendItems(gradedSlope), [gradedSlope]);
   const slopeLegendRow = useMemo(() => slopeLegendWidths(gradedSlope, 9), [gradedSlope]);
-  const scale = bbox ? niceScaleKm(bbox, preset.center.lat) : { km: 5, widthKm: 20 };
-  const scalePx = bbox ? scaleBarWidthPx(scale.km, bbox, preset.center.lat, layoutW) : 100;
+  // Scale bar layout (scaleBar.js): null when hidden or bbox unknown -
+  // no made-up fallback bar. overlayH is the map layer height.
+  const scaleLayout = scaleBarLayout({ scaleBar }, bbox, preset.center.lat, layoutW, mapHeightPx + 48);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -872,7 +877,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1401,10 +1406,15 @@ export default function MapPhotoScreen({ navigation }) {
         </View>
       )}
       {titleStyle === 'magazine' || titleStyle === 'data' || classicVariant !== 'classic' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
-      <View style={s.scaleBar} pointerEvents="none">
-        <View style={[s.scaleLine, { width: scalePx, backgroundColor: style.textColor }]} />
-        <Text style={[s.scaleText, { color: style.textColor }]}>0 — {scale.km} km</Text>
-      </View>
+      {scaleLayout ? (
+        <View style={s.scaleBar} pointerEvents="none">
+          <View style={{ position: 'absolute', left: scaleLayout.x, top: scaleLayout.barY - scaleLayout.barH / 2, width: scaleLayout.halfPx, height: scaleLayout.barH, backgroundColor: style.textColor }} />
+          <View style={{ position: 'absolute', left: scaleLayout.x + scaleLayout.halfPx, top: scaleLayout.barY - scaleLayout.barH / 2, width: scaleLayout.half2Px, height: scaleLayout.barH, backgroundColor: style.textColor, opacity: 0.35 }} />
+          <Text style={{ position: 'absolute', left: scaleLayout.x, top: scaleLayout.labelY - scaleLayout.fontSize, fontSize: scaleLayout.fontSize, color: style.textColor }}>{scaleLayout.label}</Text>
+          <Text style={{ position: 'absolute', left: scaleLayout.north.x - 8, top: scaleLayout.north.tipY - 2, width: 16, textAlign: 'center', fontSize: scaleLayout.fontSize + 2, color: style.textColor }}>↑</Text>
+          <Text style={{ position: 'absolute', left: scaleLayout.north.x - 8, top: scaleLayout.north.labelY - scaleLayout.fontSize, width: 16, textAlign: 'center', fontSize: scaleLayout.fontSize, color: style.textColor }}>N</Text>
+        </View>
+      ) : null}
     </>
   );
 
@@ -1654,6 +1664,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>署名水印（当前：{watermarkSummary({ watermarkText, watermarkPos, watermarkTone })}）在画面一角加一行自己打的署名，分享出去能看出是谁做的。说清楚：这是明着印在图上的文字，不是隐藏防伪水印，别人裁掉边角就没了；文字盖在画面上、不缩小重排照片与地图，太长会自动缩小成一行（最多 {MAX_WATERMARK_CHARS} 字）。留空就完全不显示。预览即效果，导出 PNG / PDF 一起进图；独立 SVG 只有地图画布，署名落在地图区同一角，几何同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>比例尺</Text>
+            {SCALE_BAR_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, scaleBar === o.id && s.chipOn]} onPress={() => setScaleBar(normalizeScaleBar(o.id))}>
+                <Text style={[s.chipText, scaleBar === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>比例尺与指北针（当前：{scaleBarSummary({ scaleBar })}）在地图左下角标出距离（按地图跨度与纬度换算、取 1 / 2 / 5 / 10 / 20 km 整数档），旁边 N 箭头指北（本图北向朝上）。说清楚：这是海报上的距离提示、不是测绘量测，离中心纬度越远比例越有偏差；地图范围还没定下来时不显示，不编造。预览、PNG、PDF、独立 SVG 同一份几何，隐藏就四处都不画。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
@@ -2227,7 +2246,7 @@ const s = StyleSheet.create({
   // fade-strip row as the OSM attribution (SvgText y = mapHeightPx + 34),
   // so the two overlapped on every screenshot. At bottom: 30 the bar sits
   // on the map's bottom edge and the attribution keeps the strip below it.
-  scaleBar: { position: 'absolute', left: 16, bottom: 30 },
+  scaleBar: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 },
   scaleLine: { height: 2, backgroundColor: '#fff', marginBottom: 3 },
   scaleText: { color: '#fff', fontSize: 10 },
   hint: { color: '#999', fontSize: 11, textAlign: 'center' },
