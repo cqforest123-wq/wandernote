@@ -52,6 +52,7 @@ import { COLLAGE_LAYOUTS, collageBatchNote, collageCells, collageCount, collageS
 import { PORTFOLIO_DISPLAY_LIMIT, PORTFOLIO_KIND_LABEL, buildPortfolio, formatPortfolioTime, portfolioSummaryText } from '../../lib/mapPhoto/portfolio';
 import { TITLE_FONTS, TITLE_WEIGHTS, normalizeTitleFont, normalizeTitleWeight, resolveTitleFont, titleFontSummary } from '../../lib/mapPhoto/titleFont';
 import { MAP_COLOR_THEMES, applyColorTheme, colorThemeSummary, normalizeColorTheme } from '../../lib/mapPhoto/colorTheme';
+import { ANNOTATION_DOT_COLOR, MAX_ANNOTATIONS, MAX_ANNOTATION_TITLE, addAnnotation, annotationLayout, annotationSummaryText, removeAnnotation, renameAnnotation } from '../../lib/mapPhoto/annotations';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -238,6 +239,13 @@ export default function MapPhotoScreen({ navigation }) {
   const collageInfo = collageStatus(collageLayout, collagePhotos);
   // P1-2 生活化换算：'auto' 跟第一项有数据的换算，三个 chip 可指定一项；每张图最多一句。
   const [conversionChoice, setConversionChoice] = useState('auto');
+  // Custom annotations (2026-12-14): user-labelled points at relative
+  // map positions (annotations.js). placingAnnotation arms the next
+  // map tap to drop the typed title instead of moving the red pin.
+  const [annotations, setAnnotations] = useState([]);
+  const [annotationTitle, setAnnotationTitle] = useState('');
+  const [annotationStatus, setAnnotationStatus] = useState('');
+  const [placingAnnotation, setPlacingAnnotation] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
   const [cacheInfo, setCacheInfo] = useState(null);
@@ -735,11 +743,51 @@ export default function MapPhotoScreen({ navigation }) {
   const movePinRef = useRef(null);
   movePinRef.current = movePinToPx;
 
+  const finishAddAnnotation = (result) => {
+    if (!result.added) {
+      setAnnotationStatus(result.reason === 'full'
+        ? `标注已满（最多 ${MAX_ANNOTATIONS} 个），删掉一个再加。`
+        : result.reason === 'empty-title'
+          ? '先输入标注标题，再点地图放置。'
+          : '这个位置放不了标注，换个位置再点。');
+      return false;
+    }
+    setAnnotations(result.list);
+    setAnnotationTitle('');
+    setPlacingAnnotation(false);
+    setAnnotationStatus(`已添加标注（共 ${result.list.length} 个）${result.truncated ? `，标题超过 ${MAX_ANNOTATION_TITLE} 字已截断` : ''}。预览与导出 PNG / PDF / SVG 都会带上。`);
+    return true;
+  };
+
+  const placeAnnotationAtPx = (x, y) => {
+    // Same camera-shift undo as movePinToPx: store unshifted fractions.
+    const relX = layoutW > 0 ? x / layoutW : NaN;
+    const relY = mapHeightPx > 0 ? (y - mapOffsetY) / mapHeightPx : NaN;
+    finishAddAnnotation(addAnnotation(annotations, { title: annotationTitle, relX, relY }));
+  };
+  const placeAnnotationRef = useRef(null);
+  placeAnnotationRef.current = placingAnnotation ? placeAnnotationAtPx : null;
+
+  const addAnnotationAtPin = () => {
+    const relX = layoutW > 0 ? pinPxRaw.x / layoutW : NaN;
+    const relY = mapHeightPx > 0 ? pinPxRaw.y / mapHeightPx : NaN;
+    finishAddAnnotation(addAnnotation(annotations, { title: annotationTitle, relX, relY }));
+  };
+
   const mapResponder = useRef({
     onStartShouldSetResponder: () => true,
     onMoveShouldSetResponder: () => true,
-    onResponderMove: (e) => movePinRef.current?.(e.nativeEvent.locationX, e.nativeEvent.locationY),
-    onResponderRelease: (e) => movePinRef.current?.(e.nativeEvent.locationX, e.nativeEvent.locationY),
+    onResponderMove: (e) => {
+      if (placeAnnotationRef.current) return;
+      movePinRef.current?.(e.nativeEvent.locationX, e.nativeEvent.locationY);
+    },
+    onResponderRelease: (e) => {
+      if (placeAnnotationRef.current) {
+        placeAnnotationRef.current(e.nativeEvent.locationX, e.nativeEvent.locationY);
+        return;
+      }
+      movePinRef.current?.(e.nativeEvent.locationX, e.nativeEvent.locationY);
+    },
   }).current;
 
   const searchPlace = async () => {
@@ -783,7 +831,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, pinCoords, posterData, conversionChoice,
+      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, annotations, pinCoords, posterData, conversionChoice,
       // Stamp variant date fallback: today, so preview (same expression)
       // and PDF/SVG/HTML print the same date; posterData.date wins.
       stampDate: new Date().toISOString().slice(0, 10),
@@ -1200,6 +1248,16 @@ export default function MapPhotoScreen({ navigation }) {
             {l.text}
           </SvgText>
         ))}
+        {/* Custom annotations: same annotationLayout + camera shift as
+            the SVG/HTML/PDF export; PNG captures this preview. */}
+        {annotationLayout(annotations, { mapWidth: layoutW, mapHeight: mapHeightPx, mapOffsetY }).map((a) => (
+          <React.Fragment key={a.id}>
+            <Circle cx={a.x} cy={a.y} r="5" fill={ANNOTATION_DOT_COLOR} stroke="#FFFFFF" strokeWidth="1.5" />
+            <SvgText x={a.labelX} y={a.labelY} fill={style.textColor} fontSize="12" fontWeight="bold" fontFamily="Georgia" textAnchor={a.anchor}>
+              {a.title}
+            </SvgText>
+          </React.Fragment>
+        ))}
         <SvgText x="10" y={mapHeightPx + 34} fill={style.textColor} fillOpacity="0.7" fontSize="9">
           {MAP_PHOTO_ATTRIBUTION}
         </SvgText>
@@ -1353,7 +1411,9 @@ export default function MapPhotoScreen({ navigation }) {
         </View>
         <Text style={s.belowHint}>{bgMode === 'full'
           ? `拖动地图叠加层可移动位置 · 大小与透明度在下面调 · 红点用微调按钮或系统地图移动 · 地图：${mapSourceLabel}`
-          : `点按 / 拖动地图可移动红点 · 地图：${mapSourceLabel}${pinInsideMap ? '' : ' · 红点已超出当前地图范围，点下面“下载此地地图”'}`}</Text>
+          : placingAnnotation
+            ? `正在放置标注「${annotationTitle.trim() || '未命名'}」：点一下地图放下（这一下不会移动红点）`
+            : `点按 / 拖动地图可移动红点 · 地图：${mapSourceLabel}${pinInsideMap ? '' : ' · 红点已超出当前地图范围，点下面“下载此地地图”'}`}</Text>
 
         {/* Controls */}
         <View style={s.section}>
@@ -1647,6 +1707,68 @@ export default function MapPhotoScreen({ navigation }) {
           <TextInput style={s.input} value={cityEn} onChangeText={setCityEn} placeholder="城市英文名，如 SHENZHEN" autoCapitalize="characters" />
           <TextInput style={s.input} value={subtitle} onChangeText={setSubtitle} placeholder="副标题，如 GUANGDONG · CHINA" autoCapitalize="characters" />
           <TextInput style={s.input} value={locationName} onChangeText={setLocationName} placeholder="地点名，如 Shenzhen Talent Park" />
+          <Text style={s.sectionTitle}>自定义标注（地图上的黄点 + 标题）</Text>
+          <View style={s.row}>
+            <TextInput style={[s.input, s.flex]} value={annotationTitle} onChangeText={setAnnotationTitle} placeholder={`标注标题，如 观景台（最多 ${MAX_ANNOTATION_TITLE} 字）`} maxLength={MAX_ANNOTATION_TITLE} />
+          </View>
+          <View style={s.row}>
+            <TouchableOpacity
+              style={[s.chip, placingAnnotation && s.chipOn]}
+              onPress={() => {
+                if (!annotationTitle.trim()) {
+                  setAnnotationStatus('先输入标注标题，再点地图放置。');
+                  return;
+                }
+                setPlacingAnnotation((v) => !v);
+                setAnnotationStatus(placingAnnotation ? '已取消放置。' : '回到上方预览，点一下地图放下这个标注（这一下不会移动红点）。');
+              }}
+            >
+              <Text style={[s.chipText, placingAnnotation && s.chipTextOn]}>{placingAnnotation ? '取消放置' : '点地图添加'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.chip} onPress={addAnnotationAtPin}>
+              <Text style={s.chipText}>添加到红点处</Text>
+            </TouchableOpacity>
+            {annotations.length ? (
+              <TouchableOpacity
+                style={s.chip}
+                onPress={() => { setAnnotations([]); setPlacingAnnotation(false); setAnnotationStatus('自定义标注已全部删除。'); }}
+              >
+                <Text style={s.chipText}>清空标注</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          {annotations.map((a) => (
+            <View key={a.id} style={s.row}>
+              <Text style={[s.miniText, s.flex]}>● {a.title}</Text>
+              <TouchableOpacity
+                style={s.chip}
+                onPress={() => {
+                  const r = renameAnnotation(annotations, a.id, annotationTitle);
+                  if (r.renamed) {
+                    setAnnotations(r.list);
+                    setAnnotationTitle('');
+                    setAnnotationStatus(`已改名为「${annotationTitle.trim()}」。`);
+                  } else {
+                    setAnnotationStatus('先在上面输入新标题，再点「改名」。');
+                  }
+                }}
+              >
+                <Text style={s.chipText}>改名</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={s.chip}
+                onPress={() => {
+                  const r = removeAnnotation(annotations, a.id);
+                  setAnnotations(r.list);
+                  setAnnotationStatus(r.removed ? `已删除标注「${a.title}」（还剩 ${r.list.length} 个）。` : '这条标注已经不在列表里了。');
+                }}
+              >
+                <Text style={s.chipText}>删除</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+          {annotationStatus ? <Text style={s.status}>{annotationStatus}</Text> : null}
+          <Text style={s.miniText}>{annotationSummaryText(annotations)}最多 {MAX_ANNOTATIONS} 个，黄点与标题进预览和全部导出（PNG / PDF / SVG）。标注按地图相对位置放，不是经纬度：换城市或下载别的地区后，它还停在地图的同一相对位置，不会跟随真实地点，换图后请核对位置。</Text>
           <Text style={s.sectionTitle}>6 · 搜地名 / 拖红点（系统地理编码，不联网查库）</Text>
           <View style={s.row}>
             <TextInput style={[s.input, s.flex]} value={query} onChangeText={setQuery} placeholder="输入地名，如 巴黎铁塔、东京塔" returnKeyType="search" onSubmitEditing={searchPlace} />

@@ -34,6 +34,7 @@ const fixLib = (s) =>
     .replaceAll("from './convert'", "from './convert.mjs'")
     .replaceAll("from './titleFont'", "from './titleFont.mjs'")
     .replaceAll("from './colorTheme'", "from './colorTheme.mjs'")
+    .replaceAll("from './annotations'", "from './annotations.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
@@ -64,7 +65,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
