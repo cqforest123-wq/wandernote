@@ -87,10 +87,10 @@ const RATIOS = [
 ];
 const mapHeightFor = (ratio) => Math.round((Math.round((LAYOUT_W * ratio.h) / ratio.w) * ratio.mapPct) / 100);
 
-test('P2-2 presets: 47 presets, pin/center inside bbox, real contours, renderable', () => {
+test('P2-2 presets: 49 presets, pin/center inside bbox, real contours, renderable', () => {
   const list = presets.MAP_PHOTO_PRESETS;
-  assert.equal(list.length, 47, `expected 47 presets, got ${list.length}`);
-  assert.equal(new Set(list.map((p) => p.id)).size, 47, 'preset ids unique');
+  assert.equal(list.length, 49, `expected 49 presets, got ${list.length}`);
+  assert.equal(new Set(list.map((p) => p.id)).size, 49, 'preset ids unique');
   for (const p of list) {
     const bbox = p.data?.properties?.bbox;
     assert.ok(Array.isArray(bbox) && bbox.length === 4, `${p.id} bbox`);
