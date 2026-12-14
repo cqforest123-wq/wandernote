@@ -31,7 +31,7 @@ import MapView, { Marker } from 'react-native-maps';
 import { captureRef } from 'react-native-view-shot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MediaLibrary from 'expo-media-library';
-import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Polyline, Rect, Text as SvgText, Stop } from 'react-native-svg';
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
@@ -58,6 +58,7 @@ import { FRAME_OPTIONS, frameGeometry, frameSummary, normalizeFrame } from '../.
 import { MAX_WATERMARK_CHARS, WATERMARK_POSITIONS, WATERMARK_TONES, normalizeWatermarkPos, normalizeWatermarkTone, watermarkLayout, watermarkSummary } from '../../lib/mapPhoto/watermark';
 import { SCALE_BAR_OPTIONS, normalizeScaleBar, scaleBarLayout, scaleBarSummary } from '../../lib/mapPhoto/scaleBar';
 import { GRATICULE_OPTIONS, graticuleLayout, graticuleSummary, normalizeGraticule } from '../../lib/mapPhoto/graticule';
+import { RANGE_RINGS_OPTIONS, normalizeRangeRings, rangeRingsLayout, rangeRingsSummary } from '../../lib/mapPhoto/rangeRings';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -226,6 +227,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Graticule (graticule.js): lat/lng grid, off by default so existing
   // posters keep their look; same layout in preview / PNG / SVG / HTML.
   const [graticule, setGraticule] = useState('off');
+  // Range rings (rangeRings.js): distance ellipses around the pin,
+  // off by default so existing posters keep their exact look.
+  const [rangeRings, setRangeRings] = useState('off');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -392,6 +396,10 @@ export default function MapPhotoScreen({ navigation }) {
   // falls inside the bbox. mapOffsetY keeps latitude lines registered
   // with the shifted linework.
   const graticuleGrid = graticuleLayout({ graticule }, bbox, layoutW, mapHeightPx, mapOffsetY);
+  // Range rings layout (rangeRings.js): null when hidden or bbox/pin
+  // cannot support honest radii. Centred on the same shifted pinPx
+  // the preview draws, so rings and pin stay registered.
+  const rangeRingsGrid = rangeRingsLayout({ rangeRings }, bbox, preset.center.lat, pinPx, layoutW, mapHeightPx);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -885,7 +893,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1269,6 +1277,23 @@ export default function MapPhotoScreen({ navigation }) {
                   strokeWidth={graticuleGrid.strokeWidth} strokeOpacity={graticuleGrid.opacity} />
                 <SvgText x={l.labelX} y={l.labelY} fill={style.textColor} fillOpacity={graticuleGrid.labelOpacity}
                   fontSize={graticuleGrid.fontSize}>{l.label}</SvgText>
+              </React.Fragment>
+            ))}
+          </>
+        ) : null}
+        {/* 距离圈 (rangeRings.js): same layout as the SVG export;
+            dashed ellipses around the pin, under labels and pin. */}
+        {rangeRingsGrid ? (
+          <>
+            {rangeRingsGrid.rings.map((r) => (
+              <React.Fragment key={`rr${r.km}`}>
+                <Ellipse cx={rangeRingsGrid.cx} cy={rangeRingsGrid.cy} rx={r.rx} ry={r.ry} fill="none"
+                  stroke={style.textColor} strokeWidth={rangeRingsGrid.strokeWidth}
+                  strokeOpacity={rangeRingsGrid.opacity} strokeDasharray="4 3" />
+                {r.labelVisible ? (
+                  <SvgText x={r.labelX} y={r.labelY} fill={style.textColor} fillOpacity={rangeRingsGrid.labelOpacity}
+                    fontSize={rangeRingsGrid.fontSize} textAnchor="middle">{r.label}</SvgText>
+                ) : null}
               </React.Fragment>
             ))}
           </>
@@ -1713,6 +1738,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>经纬网格（当前：{graticuleSummary({ graticule })}）在地图上叠一层坐标网格：竖线是整数经度、横线是整数纬度，边缘标 106.5°E / 29.5°N 这样的坐标，间隔按地图跨度自动取 0.01°–5° 的整数档。默认隐藏，不改变现有画面。说清楚：这是海报上的坐标提示、不是测绘网格，坐标只跟地图范围一样准；范围里没有整数经纬线时不显示，不编造。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>距离圈</Text>
+            {RANGE_RINGS_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, rangeRings === o.id && s.chipOn]} onPress={() => setRangeRings(normalizeRangeRings(o.id))}>
+                <Text style={[s.chipText, rangeRings === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>距离圈（当前：{rangeRingsSummary({ rangeRings })}）以红点为圆心画三圈等距虚线，间隔按地图跨度自动取 0.5–50 km 整数档、圈顶标距离，一眼看出离红点多远。默认隐藏，不改变现有画面。说清楚：这是海报上的距离提示、不是测绘量距，横竖比例被画幅拉伸时圈会是椭圆（那是这张画布上的真实形状），离中心纬度越远越有偏差；圈顶标签落到画外时只藏标签不挪位置。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
