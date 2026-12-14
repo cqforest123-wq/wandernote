@@ -86,7 +86,7 @@ test('preview applies the same face and offers font/weight chips', () => {
   assert.ok(src.includes('TITLE_WEIGHTS.map'));
   assert.ok((src.match(/titleFontStyle/g) || []).length >= 8);
   assert.ok((src.match(/titleSubFontStyle/g) || []).length >= 10);
-  assert.ok(src.includes('titleFont, titleWeight, colorTheme, annotations, pinCoords'));
+  assert.ok(src.includes('titleFont, titleWeight, colorTheme, annotations, route, bbox, pinCoords'));
 });
 
 test('render title zone/glyph widths scale by the font factor', () => {

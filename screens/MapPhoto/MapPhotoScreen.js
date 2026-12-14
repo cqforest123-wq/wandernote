@@ -53,6 +53,7 @@ import { PORTFOLIO_DISPLAY_LIMIT, PORTFOLIO_KIND_LABEL, buildPortfolio, formatPo
 import { TITLE_FONTS, TITLE_WEIGHTS, normalizeTitleFont, normalizeTitleWeight, resolveTitleFont, titleFontSummary } from '../../lib/mapPhoto/titleFont';
 import { MAP_COLOR_THEMES, applyColorTheme, colorThemeSummary, normalizeColorTheme } from '../../lib/mapPhoto/colorTheme';
 import { ANNOTATION_DOT_COLOR, MAX_ANNOTATIONS, MAX_ANNOTATION_TITLE, addAnnotation, annotationLayout, annotationSummaryText, removeAnnotation, renameAnnotation } from '../../lib/mapPhoto/annotations';
+import { MAX_ROUTE_POINTS, ROUTE_COLORS, addHandPoint, parseRouteImport, routeLayout, routeSummaryText, undoRoutePoint } from '../../lib/mapPhoto/route';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -246,6 +247,13 @@ export default function MapPhotoScreen({ navigation }) {
   const [annotationTitle, setAnnotationTitle] = useState('');
   const [annotationStatus, setAnnotationStatus] = useState('');
   const [placingAnnotation, setPlacingAnnotation] = useState(false);
+  // Route track (2026-12-14): hand-drawn relative points or imported
+  // WGS-84 geo points (route.js). drawingRoute arms map taps/drags to
+  // append route points instead of moving the red pin.
+  const [route, setRoute] = useState(null);
+  const [drawingRoute, setDrawingRoute] = useState(false);
+  const [routeImportText, setRouteImportText] = useState('');
+  const [routeStatus, setRouteStatus] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState('');
   const [cacheInfo, setCacheInfo] = useState(null);
@@ -774,14 +782,38 @@ export default function MapPhotoScreen({ navigation }) {
     finishAddAnnotation(addAnnotation(annotations, { title: annotationTitle, relX, relY }));
   };
 
+  const drawRouteAtPx = (x, y) => {
+    // Same camera-shift undo as annotations: store unshifted fractions.
+    const relX = layoutW > 0 ? x / layoutW : NaN;
+    const relY = mapHeightPx > 0 ? (y - mapOffsetY) / mapHeightPx : NaN;
+    const r = addHandPoint(route, relX, relY);
+    if (r.added) {
+      setRoute(r.route);
+      if (r.replaced) setRouteStatus('已用手绘路线替换导入路线（两种坐标不能混在一条线里）。');
+      else if (r.route.points.length === 2) setRouteStatus('路线已连成线，可继续点按 / 拖动加点，点「结束手绘」完成。');
+    } else if (r.reason === 'full') {
+      setRouteStatus(`路线点已满（最多 ${MAX_ROUTE_POINTS} 个），撤销一点或清空再画。`);
+    }
+  };
+  const drawRouteRef = useRef(null);
+  drawRouteRef.current = drawingRoute ? drawRouteAtPx : null;
+
   const mapResponder = useRef({
     onStartShouldSetResponder: () => true,
     onMoveShouldSetResponder: () => true,
     onResponderMove: (e) => {
+      if (drawRouteRef.current) {
+        drawRouteRef.current(e.nativeEvent.locationX, e.nativeEvent.locationY);
+        return;
+      }
       if (placeAnnotationRef.current) return;
       movePinRef.current?.(e.nativeEvent.locationX, e.nativeEvent.locationY);
     },
     onResponderRelease: (e) => {
+      if (drawRouteRef.current) {
+        drawRouteRef.current(e.nativeEvent.locationX, e.nativeEvent.locationY);
+        return;
+      }
       if (placeAnnotationRef.current) {
         placeAnnotationRef.current(e.nativeEvent.locationX, e.nativeEvent.locationY);
         return;
@@ -831,7 +863,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, annotations, pinCoords, posterData, conversionChoice,
+      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       // Stamp variant date fallback: today, so preview (same expression)
       // and PDF/SVG/HTML print the same date; posterData.date wins.
       stampDate: new Date().toISOString().slice(0, 10),
@@ -1242,6 +1274,27 @@ export default function MapPhotoScreen({ navigation }) {
             );
           })()
         ) : null}
+        {/* Route track: same routeLayout + camera shift as the
+            SVG/HTML/PDF export; PNG captures this preview. A single
+            hand point shows as a dot until the second point lands. */}
+        {(() => {
+          const rl = routeLayout(route, { mapWidth: layoutW, mapHeight: mapHeightPx, mapOffsetY, bbox });
+          if (rl) {
+            return (
+              <>
+                <Polyline points={rl.pointsStr} fill="none" stroke={rl.color}
+                  strokeWidth={rl.width} strokeOpacity="0.95" strokeLinejoin="round" strokeLinecap="round" />
+                <Circle cx={rl.start.x} cy={rl.start.y} r="4" fill="#00C853" stroke="#FFFFFF" strokeWidth="1.5" />
+                <Circle cx={rl.end.x} cy={rl.end.y} r="4" fill={rl.color} stroke="#FFFFFF" strokeWidth="1.5" />
+              </>
+            );
+          }
+          if (route?.source === 'hand' && route.points?.length === 1) {
+            const p = route.points[0];
+            return <Circle cx={p.relX * layoutW} cy={p.relY * mapHeightPx + mapOffsetY} r="4" fill="#00C853" stroke="#FFFFFF" strokeWidth="1.5" />;
+          }
+          return null;
+        })()}
         <Circle cx={pinPx.x} cy={pinPx.y} r="7" fill="#FF2D2D" stroke="#FFFFFF" strokeWidth="2" />
         {pinLabel.lines.map((l, i) => (
           <SvgText key={i} x={l.x} y={l.y} fill={style.textColor} fontSize={l.fontSize} fontWeight="bold" textAnchor={l.anchor}>
@@ -1411,9 +1464,11 @@ export default function MapPhotoScreen({ navigation }) {
         </View>
         <Text style={s.belowHint}>{bgMode === 'full'
           ? `拖动地图叠加层可移动位置 · 大小与透明度在下面调 · 红点用微调按钮或系统地图移动 · 地图：${mapSourceLabel}`
-          : placingAnnotation
-            ? `正在放置标注「${annotationTitle.trim() || '未命名'}」：点一下地图放下（这一下不会移动红点）`
-            : `点按 / 拖动地图可移动红点 · 地图：${mapSourceLabel}${pinInsideMap ? '' : ' · 红点已超出当前地图范围，点下面“下载此地地图”'}`}</Text>
+          : drawingRoute
+            ? '正在手绘路线：点按或拖动地图加点（不会移动红点），点下面「结束手绘」完成'
+            : placingAnnotation
+              ? `正在放置标注「${annotationTitle.trim() || '未命名'}」：点一下地图放下（这一下不会移动红点）`
+              : `点按 / 拖动地图可移动红点 · 地图：${mapSourceLabel}${pinInsideMap ? '' : ' · 红点已超出当前地图范围，点下面“下载此地地图”'}`}</Text>
 
         {/* Controls */}
         <View style={s.section}>
@@ -1769,6 +1824,96 @@ export default function MapPhotoScreen({ navigation }) {
           ))}
           {annotationStatus ? <Text style={s.status}>{annotationStatus}</Text> : null}
           <Text style={s.miniText}>{annotationSummaryText(annotations)}最多 {MAX_ANNOTATIONS} 个，黄点与标题进预览和全部导出（PNG / PDF / SVG）。标注按地图相对位置放，不是经纬度：换城市或下载别的地区后，它还停在地图的同一相对位置，不会跟随真实地点，换图后请核对位置。</Text>
+          <Text style={s.sectionTitle}>路线轨迹（手绘或导入，叠在地图上）</Text>
+          <View style={s.row}>
+            <TouchableOpacity
+              style={[s.chip, drawingRoute && s.chipOn]}
+              onPress={() => {
+                setDrawingRoute((v) => !v);
+                setPlacingAnnotation(false);
+                setRouteStatus(drawingRoute
+                  ? `手绘结束。${routeSummaryText(route, routeLayout(route, { mapWidth: layoutW, mapHeight: mapHeightPx, mapOffsetY, bbox }))}`
+                  : bgMode === 'full'
+                    ? '全幅背景模式下地图是叠加层、不能手绘，请先切回经典上下拼贴再画。'
+                    : '回到上方预览，点按或拖动地图画路线（不会移动红点）；绿点是起点。');
+                if (!drawingRoute && bgMode === 'full') setDrawingRoute(false);
+              }}
+            >
+              <Text style={[s.chipText, drawingRoute && s.chipTextOn]}>{drawingRoute ? '结束手绘' : '手绘路线'}</Text>
+            </TouchableOpacity>
+            {route?.points?.length ? (
+              <TouchableOpacity
+                style={s.chip}
+                onPress={() => {
+                  const r = undoRoutePoint(route);
+                  setRoute(r.route);
+                  setRouteStatus(r.removed ? `已撤销一个点（还剩 ${r.route?.points?.length || 0} 个）。` : '没有可撤销的点。');
+                }}
+              >
+                <Text style={s.chipText}>撤销一点</Text>
+              </TouchableOpacity>
+            ) : null}
+            {route?.points?.length ? (
+              <TouchableOpacity
+                style={s.chip}
+                onPress={() => { setRoute(null); setDrawingRoute(false); setRouteStatus('路线轨迹已清空。'); }}
+              >
+                <Text style={s.chipText}>清空路线</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <View style={s.row}>
+            <Text style={s.miniText}>路线颜色：</Text>
+            {ROUTE_COLORS.map((c) => {
+              const on = (route?.colorId || 'orange') === c.id;
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[s.chip, on && s.chipOn]}
+                  onPress={() => setRoute((prev) => (prev ? { ...prev, colorId: c.id } : { source: 'hand', colorId: c.id, points: [] }))}
+                >
+                  <Text style={[s.chipText, on && s.chipTextOn]}><Text style={{ color: c.value }}>●</Text> {c.label}{on ? ' ✓' : ''}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <TextInput
+            style={[s.input, { minHeight: 64 }]}
+            value={routeImportText}
+            onChangeText={setRouteImportText}
+            placeholder={'粘贴导入：GPX 文本、GeoJSON，或每行一个「纬度,经度」'}
+            multiline
+          />
+          <View style={s.row}>
+            <TouchableOpacity
+              style={s.chip}
+              onPress={() => {
+                const r = parseRouteImport(routeImportText, route?.colorId);
+                if (!r.route) {
+                  setRouteStatus(r.reason === 'empty'
+                    ? '先把 GPX / GeoJSON / 经纬度文本粘贴到上面框里。'
+                    : r.reason === 'too-few'
+                      ? '只读到 1 个有效点，路线至少要 2 个点。'
+                      : '没读出有效坐标：支持 GPX 的 trkpt、GeoJSON LineString、每行「纬度,经度」。');
+                  return;
+                }
+                setRoute(r.route);
+                setDrawingRoute(false);
+                const rl = routeLayout(r.route, { mapWidth: layoutW, mapHeight: mapHeightPx, mapOffsetY, bbox });
+                const fmt = r.format === 'gpx' ? 'GPX' : r.format === 'geojson' ? 'GeoJSON' : '经纬度行';
+                setRouteStatus(`已导入 ${fmt} 路线。${routeSummaryText(r.route, rl)}${r.skipped ? `跳过 ${r.skipped} 条无效记录。` : ''}${r.sampledFrom ? `原轨迹 ${r.sampledFrom} 个点，已均匀抽稀到 ${MAX_ROUTE_POINTS} 个保留形状。` : ''}`);
+              }}
+            >
+              <Text style={s.chipText}>导入路线</Text>
+            </TouchableOpacity>
+            {routeImportText ? (
+              <TouchableOpacity style={s.chip} onPress={() => setRouteImportText('')}>
+                <Text style={s.chipText}>清空输入</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          {routeStatus ? <Text style={s.status}>{routeStatus}</Text> : null}
+          <Text style={s.miniText}>{routeSummaryText(route, routeLayout(route, { mapWidth: layoutW, mapHeight: mapHeightPx, mapOffsetY, bbox }))}绿点为起点，路线进预览和全部导出（PNG / PDF / SVG）。坐标口径：手绘按地图相对位置放、不是经纬度，换城市或下载别的地区后停在同一相对位置、不跟随真实地点；导入按 WGS-84 经纬度投影、跟随真实地点，国内高德/腾讯导出的 GCJ-02 坐标不会自动纠偏、会偏几百米，请先转成 WGS-84 再导入。最多 {MAX_ROUTE_POINTS} 个点。</Text>
           <Text style={s.sectionTitle}>6 · 搜地名 / 拖红点（系统地理编码，不联网查库）</Text>
           <View style={s.row}>
             <TextInput style={[s.input, s.flex]} value={query} onChangeText={setQuery} placeholder="输入地名，如 巴黎铁塔、东京塔" returnKeyType="search" onSubmitEditing={searchPlace} />
