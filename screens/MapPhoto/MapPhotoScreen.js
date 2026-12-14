@@ -62,6 +62,7 @@ import { RANGE_RINGS_OPTIONS, normalizeRangeRings, rangeRingsLayout, rangeRingsS
 import { COMPASS_OPTIONS, compassLayout, compassSummary, normalizeCompass } from '../../lib/mapPhoto/compass';
 import { CROSSHAIR_OPTIONS, crosshairLayout, crosshairSummary, normalizeCrosshair } from '../../lib/mapPhoto/crosshair';
 import { CORNER_COORDS_OPTIONS, cornerCoordsLayout, cornerCoordsSummary, normalizeCornerCoords } from '../../lib/mapPhoto/cornerCoords';
+import { EXTENT_STRIP_OPTIONS, extentPillBg, extentStripLayout, extentStripSummary, normalizeExtentStrip } from '../../lib/mapPhoto/extentStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -242,6 +243,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Corner coordinates (cornerCoords.js): bbox corner labels +
   // ticks, off by default.
   const [cornerCoords, setCornerCoords] = useState('off');
+  // Extent strip (extentStrip.js): covered width x height km +
+  // approx area pill, off by default.
+  const [extentStrip, setExtentStrip] = useState('off');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -421,6 +425,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Corner coordinates layout (cornerCoords.js): null when hidden,
   // bbox invalid, or canvas too small; same geometry as export.
   const cornerCoordsGrid = cornerCoordsLayout({ cornerCoords }, bbox, layoutW, mapHeightPx);
+  // Extent strip layout (extentStrip.js): null when hidden, bbox
+  // invalid, or canvas too narrow; same geometry as export.
+  const extentStripGrid = extentStripLayout({ extentStrip }, bbox, layoutW, mapHeightPx);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -914,7 +921,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1358,6 +1365,18 @@ export default function MapPhotoScreen({ navigation }) {
                   textAnchor={c.anchor}>{c.label}</SvgText>
               </React.Fragment>
             ))}
+          </>
+        ) : null}
+
+        {/* 图幅范围条 (extentStrip.js): bottom-centre pill with
+            covered width x height km + approx area. */}
+        {extentStripGrid ? (
+          <>
+            <Rect x={extentStripGrid.pillX} y={extentStripGrid.pillY} width={extentStripGrid.pillW} height={extentStripGrid.pillH} rx={extentStripGrid.pillRx}
+              fill={extentPillBg(style.textColor)} fillOpacity={extentStripGrid.bgOpacity} />
+            <SvgText x={extentStripGrid.textX} y={extentStripGrid.textY} fill={style.textColor}
+              fillOpacity={extentStripGrid.labelOpacity} fontSize={extentStripGrid.fontSize}
+              textAnchor="middle">{extentStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -1855,6 +1874,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>四角坐标（当前：{cornerCoordsSummary({ cornerCoords })}）在地图四个角标出这张图覆盖范围的经纬度，带小角标，一眼知道海报画的是哪一片。默认隐藏，不改变现有画面。说清楚：标的是地图范围四角的坐标、不是拍照位置（拍照位置看红点），只跟地图范围一样准、不是测绘点位；画布太小时整组不画，不截断文字。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>图幅范围</Text>
+            {EXTENT_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, extentStrip === o.id && s.chipOn]} onPress={() => setExtentStrip(normalizeExtentStrip(o.id))}>
+                <Text style={[s.chipText, extentStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>图幅范围（当前：{extentStripSummary({ extentStrip })}）在地图底部居中标出这张图覆盖的地面大小：宽 × 高公里数和约面积。默认隐藏，不改变现有画面。说清楚：按经纬度跨度估算的近似值（经度按中心纬度修正），真实地面不是矩形、墨卡托投影随纬度拉伸，只作读图参照、不是测绘量测；画布太窄时整条不画，不截断文字。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
