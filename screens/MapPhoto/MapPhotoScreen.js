@@ -21,7 +21,7 @@
 // 批量导出按单图逐张，拼贴暂时收起、批量后恢复。
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Image, PanResponder, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View,
+  Alert, Image, PanResponder, ScrollView, Share, StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
@@ -49,6 +49,7 @@ import { captureWithFallback, diskCheck, diskShortMessage, estimatePngBytes, for
 import { MAX_BATCH_PHOTOS, batchFileName, batchRequiredFreeBytes, formatBatchSummary, planBatch, runBatch, summarizeBatch } from '../../lib/mapPhoto/batchExport';
 import { FAVORITES_KEY, buildPresetSections, parseFavorites, toggleFavorite } from '../../lib/mapPhoto/presetSearch';
 import { COLLAGE_LAYOUTS, collageBatchNote, collageCells, collageCount, collageStatus, normalizeCollageLayout, planCollage } from '../../lib/mapPhoto/collage';
+import { PORTFOLIO_DISPLAY_LIMIT, PORTFOLIO_KIND_LABEL, buildPortfolio, formatPortfolioTime, portfolioSummaryText } from '../../lib/mapPhoto/portfolio';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -111,6 +112,64 @@ export default function MapPhotoScreen({ navigation }) {
       return next;
     });
   };
+  // Portfolio (2026-12-14): exported works already in the app-local
+  // wandernote-map-photo/ folder, listed for re-share / delete.
+  // Pure classification/totals in lib/mapPhoto/portfolio.js; this
+  // screen only does file IO. Deleting removes the local file only -
+  // a copy saved to Photos at export time is untouched, and the
+  // confirm dialog says so.
+  const [portfolio, setPortfolio] = useState(() => buildPortfolio([]));
+  const [portfolioStatus, setPortfolioStatus] = useState('');
+  const refreshPortfolio = async () => {
+    try {
+      const dir = `${FileSystem.documentDirectory}wandernote-map-photo/`;
+      const info = await FileSystem.getInfoAsync(dir);
+      if (!info.exists) { setPortfolio(buildPortfolio([])); return; }
+      const names = await FileSystem.readDirectoryAsync(dir);
+      const entries = await Promise.all(names.map(async (name) => {
+        try {
+          const fi = await FileSystem.getInfoAsync(`${dir}${name}`);
+          return { name, size: fi.exists && !fi.isDirectory ? fi.size : undefined, modificationTime: fi.modificationTime };
+        } catch (e) { return { name }; }
+      }));
+      setPortfolio(buildPortfolio(entries));
+    } catch (e) {
+      setPortfolioStatus(`作品集读取失败：${e?.message || e}`);
+    }
+  };
+  useEffect(() => { refreshPortfolio(); }, []);
+  const shareWork = async (work) => {
+    try {
+      const uri = `${FileSystem.documentDirectory}wandernote-map-photo/${work.name}`;
+      await Share.share({ title: `地图照片 ${PORTFOLIO_KIND_LABEL[work.kind]}`, url: uri });
+    } catch (e) {
+      setPortfolioStatus(`分享失败：${e?.message || e}`);
+    }
+  };
+  const deleteWork = (work) => {
+    Alert.alert(
+      '删除这件作品？',
+      `${work.name}\n只删 App 本地这份，导出时存进系统相册的那份不受影响。`,
+      [
+        { text: '取消', style: 'cancel' },
+        {
+          text: '删除', style: 'destructive',
+          onPress: async () => {
+            try {
+              await FileSystem.deleteAsync(
+                `${FileSystem.documentDirectory}wandernote-map-photo/${work.name}`,
+                { idempotent: true },
+              );
+              setPortfolioStatus(`已删除 ${work.name}（相册里的副本还在）。`);
+            } catch (e) {
+              setPortfolioStatus(`删除失败：${e?.message || e}`);
+            }
+            refreshPortfolio();
+          },
+        },
+      ],
+    );
+  };
   const preset = getPreset(presetId);
   const [photoUri, setPhotoUri] = useState(null);
   const [cityEn, setCityEn] = useState(preset.cityEn);
@@ -124,6 +183,8 @@ export default function MapPhotoScreen({ navigation }) {
   const [showSystemMap, setShowSystemMap] = useState(false);
   const [exportStatus, setExportStatus] = useState('');
   const [exporting, setExporting] = useState(false);
+  // Any export (single/batch/PDF/SVG) ending refreshes the portfolio.
+  useEffect(() => { if (!exporting) refreshPortfolio(); }, [exporting]);
   // Batch export (2026-12-13): multi-pick photos, apply the current
   // layout to each in turn. photoLoadedRef tracks which uri the preview
   // Image has actually decoded so a capture never grabs the previous
@@ -725,7 +786,15 @@ export default function MapPhotoScreen({ navigation }) {
     setExporting(true);
     setExportStatus('正在本地生成…');
     try {
-      const uri = await exportPdf(await exportState());
+      let uri = await exportPdf(await exportState());
+      try {
+        const dir = `${FileSystem.documentDirectory}wandernote-map-photo/`;
+        await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const dest = `${dir}map-photo-${stamp}.pdf`;
+        await FileSystem.copyAsync({ from: uri, to: dest });
+        uri = dest;
+      } catch (e) { /* temp uri still reported honestly below */ }
       await clearCache().catch(() => {});
       await refreshCacheInfo();
       setExportStatus(`PDF 已保存到本地：${uri}
@@ -1667,6 +1736,46 @@ export default function MapPhotoScreen({ navigation }) {
           </Text>
           <Text style={s.note}>数据：海岸线与道路为 OpenStreetMap 简化矢量（{MAP_PHOTO_ATTRIBUTION}，ODbL），
             海岸线另与 Natural Earth 10m（公共领域）核对；线稿仅作照片装饰，不作导航。</Text>
+
+          <Text style={s.sectionTitle}>8 · 作品集（已导出的地图照片，本地）</Text>
+          <Text style={s.miniText}>{portfolioSummaryText(portfolio, formatBytes)}</Text>
+          <View style={s.row}>
+            <TouchableOpacity style={s.chip} onPress={refreshPortfolio}>
+              <Text style={s.chipText}>刷新作品集</Text>
+            </TouchableOpacity>
+          </View>
+          {portfolio.works.slice(0, PORTFOLIO_DISPLAY_LIMIT).map((work) => (
+            <View key={work.name} style={s.portfolioRow}>
+              {work.kind === 'png' ? (
+                <Image
+                  source={{ uri: `${FileSystem.documentDirectory}wandernote-map-photo/${work.name}` }}
+                  style={s.portfolioThumb}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={[s.portfolioThumb, s.portfolioThumbText]}>
+                  <Text style={s.portfolioKind}>{work.kind.toUpperCase()}</Text>
+                </View>
+              )}
+              <View style={s.flex}>
+                <Text style={s.portfolioName} numberOfLines={1}>{PORTFOLIO_KIND_LABEL[work.kind]} · {formatPortfolioTime(work.time)}</Text>
+                <Text style={s.miniText} numberOfLines={1}>
+                  {work.size != null ? formatBytes(work.size) : '大小未知'} · {work.name}
+                </Text>
+              </View>
+              <TouchableOpacity style={s.chip} onPress={() => shareWork(work)}>
+                <Text style={s.chipText}>分享</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.chip} onPress={() => deleteWork(work)}>
+                <Text style={s.chipText}>删除</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+          {portfolio.total > PORTFOLIO_DISPLAY_LIMIT ? (
+            <Text style={s.miniText}>只显示最新 {PORTFOLIO_DISPLAY_LIMIT} 件，共 {portfolio.total} 件；删掉一些旧的后点“刷新作品集”能看到更早的。</Text>
+          ) : null}
+          {portfolioStatus ? <Text style={s.status}>{portfolioStatus}</Text> : null}
+          <Text style={s.note}>作品集只列 App 本地 wandernote-map-photo/ 里已导出的文件；删除只删本地这份，导出时存进系统相册的副本不受影响。分享走系统分享表，不上传到任何服务器。</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -1778,4 +1887,9 @@ const s = StyleSheet.create({
   systemMap: { width: '100%', height: 180, borderRadius: 8, marginTop: 8 },
   status: { color: '#A5D6A7', fontSize: 12, marginTop: 8, lineHeight: 18 },
   note: { color: '#999', fontSize: 12, lineHeight: 18, marginTop: 10 },
+  portfolioRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  portfolioThumb: { width: 44, height: 44, borderRadius: 6, backgroundColor: '#222' },
+  portfolioThumbText: { alignItems: 'center', justifyContent: 'center' },
+  portfolioKind: { color: '#aaa', fontSize: 11, fontWeight: '700' },
+  portfolioName: { color: '#eee', fontSize: 13, fontWeight: '600' },
 });
