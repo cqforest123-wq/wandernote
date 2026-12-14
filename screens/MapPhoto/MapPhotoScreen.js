@@ -31,7 +31,7 @@ import MapView, { Marker } from 'react-native-maps';
 import { captureRef } from 'react-native-view-shot';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MediaLibrary from 'expo-media-library';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Polyline, Rect, Text as SvgText, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, Line, LinearGradient, Polygon, Polyline, Rect, Text as SvgText, Stop } from 'react-native-svg';
 import { storeLocalMedia } from '../../lib/localMedia';
 import { searchPlaces } from '../../lib/placeSearch';
 import { MAP_PHOTO_ATTRIBUTION, MAP_PHOTO_PRESETS, getPreset } from '../../lib/mapPhoto/presets';
@@ -59,6 +59,7 @@ import { MAX_WATERMARK_CHARS, WATERMARK_POSITIONS, WATERMARK_TONES, normalizeWat
 import { SCALE_BAR_OPTIONS, normalizeScaleBar, scaleBarLayout, scaleBarSummary } from '../../lib/mapPhoto/scaleBar';
 import { GRATICULE_OPTIONS, graticuleLayout, graticuleSummary, normalizeGraticule } from '../../lib/mapPhoto/graticule';
 import { RANGE_RINGS_OPTIONS, normalizeRangeRings, rangeRingsLayout, rangeRingsSummary } from '../../lib/mapPhoto/rangeRings';
+import { COMPASS_OPTIONS, compassLayout, compassSummary, normalizeCompass } from '../../lib/mapPhoto/compass';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -230,6 +231,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Range rings (rangeRings.js): distance ellipses around the pin,
   // off by default so existing posters keep their exact look.
   const [rangeRings, setRangeRings] = useState('off');
+  // Compass rose (compass.js): eight-point bearing rose, off by
+  // default; the scale bar N arrow stays the plain north cue.
+  const [compass, setCompass] = useState('off');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -400,6 +404,9 @@ export default function MapPhotoScreen({ navigation }) {
   // cannot support honest radii. Centred on the same shifted pinPx
   // the preview draws, so rings and pin stay registered.
   const rangeRingsGrid = rangeRingsLayout({ rangeRings }, bbox, preset.center.lat, pinPx, layoutW, mapHeightPx);
+  // Compass rose layout (compass.js): null when hidden or canvas
+  // too small; top-right corner, same geometry as the SVG export.
+  const compassGrid = compassLayout({ compass }, layoutW, mapHeightPx);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -893,7 +900,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1296,6 +1303,25 @@ export default function MapPhotoScreen({ navigation }) {
                 ) : null}
               </React.Fragment>
             ))}
+          </>
+        ) : null}
+        {/* 方位罗盘 (compass.js): same layout as the SVG export;
+            ring + eight ticks + labels + filled north arrow. */}
+        {compassGrid ? (
+          <>
+            <Circle cx={compassGrid.cx} cy={compassGrid.cy} r={compassGrid.radius} fill="none"
+              stroke={style.textColor} strokeWidth={compassGrid.strokeWidth}
+              strokeOpacity={compassGrid.ringOpacity} />
+            {compassGrid.points.map((p) => (
+              <React.Fragment key={`cp${p.id}`}>
+                <Line x1={p.x1} y1={p.y1} x2={p.x2} y2={p.y2}
+                  stroke={style.textColor} strokeWidth={compassGrid.strokeWidth}
+                  strokeOpacity={compassGrid.tickOpacity} />
+                <SvgText x={p.labelX} y={p.labelY} fill={style.textColor} fillOpacity={compassGrid.labelOpacity}
+                  fontSize={p.labelFontSize} textAnchor="middle">{p.label}</SvgText>
+              </React.Fragment>
+            ))}
+            <Polygon points={compassGrid.northArrow.pointsStr} fill={style.textColor} fillOpacity="0.95" />
           </>
         ) : null}
         {/* P1 坡度着色层：只在开关打开时画，盖在原线稿之上（略粗 0.6px，
@@ -1747,6 +1773,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>距离圈（当前：{rangeRingsSummary({ rangeRings })}）以红点为圆心画三圈等距虚线，间隔按地图跨度自动取 0.5–50 km 整数档、圈顶标距离，一眼看出离红点多远。默认隐藏，不改变现有画面。说清楚：这是海报上的距离提示、不是测绘量距，横竖比例被画幅拉伸时圈会是椭圆（那是这张画布上的真实形状），离中心纬度越远越有偏差；圈顶标签落到画外时只藏标签不挪位置。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>方位罗盘</Text>
+            {COMPASS_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, compass === o.id && s.chipOn]} onPress={() => setCompass(normalizeCompass(o.id))}>
+                <Text style={[s.chipText, compass === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>方位罗盘（当前：{compassSummary({ compass })}）在地图右上角画一个八方位罗盘：N / E / S / W 主方位加 NE / SE / SW / NW，北向是实心箭头。默认隐藏，不改变现有画面。说清楚：这张地图本来就是北向朝上，罗盘只是读图时认方向的参照，不是实测朝向，也不含磁偏角；它在右上角，可能和右侧标题重叠，介意就关掉。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
