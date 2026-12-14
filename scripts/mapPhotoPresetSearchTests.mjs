@@ -1,0 +1,124 @@
+// Map Photo preset search / favorites tests (2026-12-14 batch).
+// Run on the build machine:  node scripts/mapPhotoPresetSearchTests.mjs
+// Covers lib/mapPhoto/presetSearch.js against the real 49-preset
+// registry fields (parsed from presets.js, data files not loaded):
+// search tokens, continent grouping counts, favorites pinning and
+// the shown/total reconciliation invariant.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wandernote-preset-search-'));
+fs.copyFileSync(path.join(root, 'lib/mapPhoto/presetSearch.js'), path.join(tmp, 'presetSearch.mjs'));
+const {
+  CONTINENT_ORDER, normalizeSearchText, searchPresets, sanitizeFavorites,
+  toggleFavorite, parseFavorites, buildPresetSections,
+} = await import(path.join(tmp, 'presetSearch.mjs'));
+
+// Parse the real registry entries (id/continent/country/city fields)
+// without importing the bundled GeoJSON data modules.
+const src = fs.readFileSync(path.join(root, 'lib/mapPhoto/presets.js'), 'utf8');
+const presets = [];
+for (const block of src.split(/\n  \{\n/).slice(1)) {
+  const field = (name) => {
+    const m = block.match(new RegExp(`${name}: '([^']*)'`));
+    return m ? m[1] : '';
+  };
+  if (!field('id')) continue;
+  presets.push({
+    id: field('id'), continent: field('continent'), country: field('country'),
+    cityEn: field('cityEn'), cityCn: field('cityCn'), short: field('short'),
+    subtitle: field('subtitle'), locationName: field('locationName'),
+    locationCn: field('locationCn'),
+  });
+}
+
+test('registry parses to 49 presets with known continent counts', () => {
+  assert.equal(presets.length, 49);
+  const counts = {};
+  for (const p of presets) counts[p.continent] = (counts[p.continent] || 0) + 1;
+  assert.deepEqual(counts, {
+    Asia: 7, Europe: 20, 'North America': 8,
+    'South America': 1, Africa: 8, Oceania: 5,
+  });
+  assert.equal(new Set(presets.map((p) => p.id)).size, 49);
+});
+
+test('normalize: case, spaces, diacritics; Chinese untouched', () => {
+  assert.equal(normalizeSearchText('  PARIS '), 'paris');
+  assert.equal(normalizeSearchText('Vágar'), 'vagar');
+  assert.equal(normalizeSearchText('基督城  新西兰'), '基督城 新西兰');
+  assert.equal(normalizeSearchText(null), '');
+});
+
+test('search: Chinese, English, country, continent, landmark, AND tokens', () => {
+  assert.deepEqual(searchPresets(presets, '巴黎').map((p) => p.id), ['paris']);
+  assert.deepEqual(searchPresets(presets, 'paris').map((p) => p.id), ['paris']);
+  assert.equal(searchPresets(presets, 'new zealand').length, 4);
+  assert.equal(searchPresets(presets, '新西兰').length, 4);
+  assert.equal(searchPresets(presets, '意大利').length, 6);
+  assert.equal(searchPresets(presets, '美国').length, 8);
+  assert.equal(searchPresets(presets, '欧洲').length, 20);
+  assert.equal(searchPresets(presets, 'europe').length, 20);
+  assert.deepEqual(searchPresets(presets, '欧洲 巴黎').map((p) => p.id), ['paris']);
+  assert.deepEqual(searchPresets(presets, '亚洲 巴黎'), []);
+  assert.deepEqual(searchPresets(presets, '解放碑').map((p) => p.id), ['chongqing']);
+  assert.equal(searchPresets(presets, '').length, 49);
+  assert.equal(searchPresets(presets, '不存在的地方xyz').length, 0);
+});
+
+test('favorites: sanitize, toggle order, parse failures', () => {
+  assert.deepEqual(
+    sanitizeFavorites(['paris', 'nope', 'paris', 42, 'rome'], presets),
+    ['paris', 'rome'],
+  );
+  assert.deepEqual(sanitizeFavorites('paris', presets), []);
+  assert.deepEqual(toggleFavorite(['rome'], 'paris'), ['paris', 'rome']);
+  assert.deepEqual(toggleFavorite(['paris', 'rome'], 'paris'), ['rome']);
+  assert.deepEqual(parseFavorites('["rome","bogus"]', presets), ['rome']);
+  assert.deepEqual(parseFavorites('{broken', presets), []);
+  assert.deepEqual(parseFavorites(null, presets), []);
+});
+
+test('sections: continent order and counts reconcile to 49', () => {
+  const r = buildPresetSections(presets, {});
+  assert.deepEqual(r.sections.map((s) => s.key), CONTINENT_ORDER);
+  assert.deepEqual(r.sections.map((s) => s.count), [7, 20, 8, 1, 8, 5]);
+  assert.deepEqual(r.sections.map((s) => s.label),
+    ['亚洲', '欧洲', '北美洲', '南美洲', '非洲', '大洋洲']);
+  assert.equal(r.total, 49);
+  assert.equal(r.shown, 49);
+  assert.equal(r.reconciles, true);
+});
+
+test('sections: favorites pin on top, moved not duplicated', () => {
+  const r = buildPresetSections(presets, { favoriteIds: ['paris', 'chongqing'] });
+  assert.equal(r.sections[0].key, 'favorites');
+  assert.deepEqual(r.sections[0].items.map((p) => p.id), ['paris', 'chongqing']);
+  const europe = r.sections.find((s) => s.key === 'Europe');
+  const asia = r.sections.find((s) => s.key === 'Asia');
+  assert.equal(europe.count, 19);
+  assert.equal(asia.count, 6);
+  assert.equal(r.shown, 49);
+  assert.equal(r.favoriteCount, 2);
+  assert.equal(r.reconciles, true);
+});
+
+test('sections: search narrows, favorites stay pinned, empty is honest', () => {
+  const r = buildPresetSections(presets, { query: '新西兰', favoriteIds: ['paris', 'auckland'] });
+  assert.equal(r.sections[0].key, 'favorites');
+  assert.deepEqual(r.sections[0].items.map((p) => p.id), ['auckland']);
+  assert.equal(r.shown, 4);
+  assert.equal(r.favoritesShown, 1);
+  assert.equal(r.reconciles, true);
+
+  const none = buildPresetSections(presets, { query: '不存在的地方xyz', favoriteIds: ['paris'] });
+  assert.deepEqual(none.sections, []);
+  assert.equal(none.shown, 0);
+  assert.equal(none.total, 49);
+  assert.equal(none.reconciles, true);
+});

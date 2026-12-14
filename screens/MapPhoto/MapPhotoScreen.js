@@ -29,6 +29,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
 import MapView, { Marker } from 'react-native-maps';
 import { captureRef } from 'react-native-view-shot';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as MediaLibrary from 'expo-media-library';
 import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Text as SvgText, Stop } from 'react-native-svg';
 import { storeLocalMedia } from '../../lib/localMedia';
@@ -46,6 +47,7 @@ import { pointInBbox } from '../../lib/mapPhoto/osm';
 import { buildRequestsExport, findPendingDuplicate, formatRequestedAt, pendingPresetCoverage } from '../../lib/mapPhoto/pendingRequests';
 import { captureWithFallback, diskCheck, diskShortMessage, estimatePngBytes, formatBytes, photosPermissionDecision, requiredFreeBytes, verifySavedFile } from '../../lib/mapPhoto/exportGuard';
 import { MAX_BATCH_PHOTOS, batchFileName, batchRequiredFreeBytes, formatBatchSummary, planBatch, runBatch, summarizeBatch } from '../../lib/mapPhoto/batchExport';
+import { FAVORITES_KEY, buildPresetSections, parseFavorites, toggleFavorite } from '../../lib/mapPhoto/presetSearch';
 import { COLLAGE_LAYOUTS, collageBatchNote, collageCells, collageCount, collageStatus, normalizeCollageLayout, planCollage } from '../../lib/mapPhoto/collage';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
@@ -86,11 +88,29 @@ const EXPORT_2K = {
   '1:1': { w: 1920, h: 1920 },
 };
 
-const CONTINENT_CN = { Asia: '亚洲', Europe: '欧洲', 'North America': '北美洲', 'South America': '南美洲', Africa: '非洲', Oceania: '大洋洲' };
-const CONTINENT_ORDER = ['Asia', 'Europe', 'North America', 'South America', 'Africa', 'Oceania'];
+// Continent order/labels live in lib/mapPhoto/presetSearch.js
+// (search + favorites + grouping, 2026-12-14 batch).
 
 export default function MapPhotoScreen({ navigation }) {
   const [presetId, setPresetId] = useState('shenzhen-dapeng');
+  // Preset search + favorites (2026-12-14): 49 chips grouped by
+  // continent, favorites pinned on top, stored locally only.
+  const [presetQuery, setPresetQuery] = useState('');
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    AsyncStorage.getItem(FAVORITES_KEY)
+      .then((raw) => { if (alive) setFavoriteIds(parseFavorites(raw, MAP_PHOTO_PRESETS)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const togglePresetFavorite = (id) => {
+    setFavoriteIds((prev) => {
+      const next = toggleFavorite(prev, id);
+      AsyncStorage.setItem(FAVORITES_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  };
   const preset = getPreset(presetId);
   const [photoUri, setPhotoUri] = useState(null);
   const [cityEn, setCityEn] = useState(preset.cityEn);
@@ -149,16 +169,10 @@ export default function MapPhotoScreen({ navigation }) {
   const [pendingRequests, setPendingRequests] = useState([]);
   const [requestsStatus, setRequestsStatus] = useState('');
   const style = getStyle(styleId);
-  const presetGroups = useMemo(() => {
-    const groups = {};
-    for (const pr of MAP_PHOTO_PRESETS) {
-      const key = pr.continent || 'Other';
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(pr);
-    }
-    return CONTINENT_ORDER.filter((c) => groups[c]).map((c) => ({ continent: c, items: groups[c] }))
-      .concat(Object.keys(groups).filter((c) => !CONTINENT_ORDER.includes(c)).map((c) => ({ continent: c, items: groups[c] })));
-  }, []);
+  const presetSections = useMemo(
+    () => buildPresetSections(MAP_PHOTO_PRESETS, { query: presetQuery, favoriteIds }),
+    [presetQuery, favoriteIds],
+  );
 
   const ratio = RATIOS.find((r) => r.id === ratioId) || RATIOS[0];
   const totalHeight = Math.round((layoutW * ratio.h) / ratio.w);
@@ -1300,16 +1314,47 @@ export default function MapPhotoScreen({ navigation }) {
           <Text style={s.sectionTitle}>1 · 照片与预设</Text>
           <View style={s.row}>
             <TouchableOpacity style={s.btn} onPress={pickPhoto}><Text style={s.btnText}>选照片</Text></TouchableOpacity>
-            {presetGroups.map((g) => (
-              <View key={g.continent} style={s.groupRow}>
-                <Text style={s.groupLabel}>{CONTINENT_CN[g.continent] || g.continent}</Text>
+            <Text style={s.miniText}>离线预设 {presetSections.total} 城{presetQuery ? ` · 找到 ${presetSections.shown} 城` : ''}{presetSections.favoriteCount ? ` · 收藏 ${presetSections.favoriteCount} 城置顶` : ''}，点 ☆ 收藏</Text>
+          </View>
+          <View style={s.row}>
+            <TextInput
+              style={[s.input, s.flex, s.searchInput]}
+              value={presetQuery}
+              onChangeText={setPresetQuery}
+              placeholder="搜预设：中文 / English / 国家 / 洲，如 巴黎、新西兰、europe"
+              placeholderTextColor="#777"
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+            {presetQuery ? (
+              <TouchableOpacity style={s.chip} onPress={() => setPresetQuery('')}>
+                <Text style={s.chipText}>清空</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <View style={s.row}>
+            {presetSections.sections.map((g) => (
+              <View key={g.key} style={s.groupRow}>
+                <Text style={s.groupLabel}>{g.label} {g.count}</Text>
                 {g.items.map((p) => (
-                  <TouchableOpacity key={p.id} style={[s.chip, presetId === p.id && s.chipOn]} onPress={() => applyPreset(p.id)}>
-                    <Text style={[s.chipText, presetId === p.id && s.chipTextOn]}>{p.cityCn}·{p.short || ''}</Text>
-                  </TouchableOpacity>
+                  <View key={p.id} style={s.presetChipWrap}>
+                    <TouchableOpacity style={[s.chip, presetId === p.id && s.chipOn]} onPress={() => applyPreset(p.id)}>
+                      <Text style={[s.chipText, presetId === p.id && s.chipTextOn]}>{p.cityCn}·{p.short || ''}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={s.starBtn}
+                      onPress={() => togglePresetFavorite(p.id)}
+                      accessibilityLabel={favoriteIds.includes(p.id) ? `取消收藏${p.cityCn}` : `收藏${p.cityCn}`}
+                    >
+                      <Text style={[s.starText, favoriteIds.includes(p.id) && s.starTextOn]}>{favoriteIds.includes(p.id) ? '★' : '☆'}</Text>
+                    </TouchableOpacity>
+                  </View>
                 ))}
               </View>
             ))}
+            {presetSections.shown === 0 ? (
+              <Text style={s.miniText}>没有匹配「{presetQuery}」的离线预设（共 {presetSections.total} 城）。换个关键词，或在下方地图上选点下载当地地图。</Text>
+            ) : null}
           </View>
           <Text style={s.sectionTitle}>2 · 比例与地图高度</Text>
           <View style={s.row}>
@@ -1712,7 +1757,12 @@ const s = StyleSheet.create({
   sectionTitle: { color: '#fff', fontSize: 15, fontWeight: '700', marginTop: 14, marginBottom: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   groupRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, width: '100%', marginBottom: 6 },
-  groupLabel: { color: '#888', fontSize: 12, width: 44 },
+  groupLabel: { color: '#888', fontSize: 12, width: 64 },
+  searchInput: { marginBottom: 0, minWidth: 220 },
+  presetChipWrap: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  starBtn: { paddingHorizontal: 4, paddingVertical: 8 },
+  starText: { color: '#777', fontSize: 16 },
+  starTextOn: { color: '#FFC107' },
   btn: { backgroundColor: '#2E7D32', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 },
   btnPrimary: { backgroundColor: '#1565C0' },
   btnText: { color: '#fff', fontSize: 14, fontWeight: '600' },
