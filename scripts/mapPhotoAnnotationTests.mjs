@@ -116,7 +116,7 @@ test('preview draws the same layout and the editor can add / delete / rename', (
   const src = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   assert.ok(src.includes("from '../../lib/mapPhoto/annotations'"));
   assert.ok(src.includes('annotationLayout(annotations, { mapWidth: layoutW, mapHeight: mapHeightPx, mapOffsetY })'));
-  assert.ok(src.includes('colorTheme, annotations, route, bbox, pinCoords'), 'export state carries annotations');
+  assert.ok(src.includes('colorTheme, frameStyle, annotations, route, bbox, pinCoords'), 'export state carries annotations');
   assert.ok(src.includes('点地图添加'));
   assert.ok(src.includes('添加到红点处'));
   assert.ok(src.includes('removeAnnotation(annotations, a.id)'));

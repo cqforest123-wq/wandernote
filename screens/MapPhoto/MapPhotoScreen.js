@@ -54,6 +54,7 @@ import { TITLE_FONTS, TITLE_WEIGHTS, normalizeTitleFont, normalizeTitleWeight, r
 import { MAP_COLOR_THEMES, applyColorTheme, colorThemeSummary, normalizeColorTheme } from '../../lib/mapPhoto/colorTheme';
 import { ANNOTATION_DOT_COLOR, MAX_ANNOTATIONS, MAX_ANNOTATION_TITLE, addAnnotation, annotationLayout, annotationSummaryText, removeAnnotation, renameAnnotation } from '../../lib/mapPhoto/annotations';
 import { MAX_ROUTE_POINTS, ROUTE_COLORS, addHandPoint, parseRouteImport, routeLayout, routeSummaryText, undoRoutePoint } from '../../lib/mapPhoto/route';
+import { FRAME_OPTIONS, frameGeometry, frameSummary, normalizeFrame } from '../../lib/mapPhoto/frame';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -208,6 +209,9 @@ export default function MapPhotoScreen({ navigation }) {
   // colours), separate from map style (widths/kinds/contours) and from
   // title style/font. Default original = style's own colours.
   const [colorTheme, setColorTheme] = useState('original');
+  // Frame / margin overlay (frame.js): bands/lines over the whole
+  // composition, same geometry in preview and every export.
+  const [frameStyle, setFrameStyle] = useState('none');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -863,7 +867,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, annotations, route, bbox, pinCoords, posterData, conversionChoice,
+      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       // Stamp variant date fallback: today, so preview (same expression)
       // and PDF/SVG/HTML print the same date; posterData.date wins.
       stampDate: new Date().toISOString().slice(0, 10),
@@ -1461,6 +1465,21 @@ export default function MapPhotoScreen({ navigation }) {
               {mapLayer}
             </View>
           )}
+          {/* Frame / margin overlay (frame.js): same frameGeometry the
+              SVG/HTML/PDF export draws; PNG captures this preview. */}
+          {(() => {
+            const fg = frameGeometry(frameStyle, layoutW, totalHeight);
+            return (
+              <>
+                {fg.bands.map((b, i) => (
+                  <View key={`fb${i}`} pointerEvents="none" style={{ position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, backgroundColor: b.color, opacity: b.opacity }} />
+                ))}
+                {fg.lines.map((l, i) => (
+                  <View key={`fl${i}`} pointerEvents="none" style={{ position: 'absolute', left: l.x, top: l.y, width: l.w, height: l.h, borderWidth: l.strokeWidth, borderColor: l.color, opacity: l.opacity }} />
+                ))}
+              </>
+            );
+          })()}
         </View>
         <Text style={s.belowHint}>{bgMode === 'full'
           ? `拖动地图叠加层可移动位置 · 大小与透明度在下面调 · 红点用微调按钮或系统地图移动 · 地图：${mapSourceLabel}`
@@ -1593,6 +1612,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>配色主题（当前：{colorThemeSummary({ colorTheme })}）只换地图底色、线条与文字颜色，不改变线宽疏密、等高线，也不改变标题版式与字体；网格线稿 / 地形等高线保持透明底、照片天空透出，只换线条颜色。预览即效果，导出 PNG / PDF / SVG 与预览一致。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>边框留白</Text>
+            {FRAME_OPTIONS.map((f) => (
+              <TouchableOpacity key={f.id} style={[s.chip, frameStyle === f.id && s.chipOn]} onPress={() => setFrameStyle(normalizeFrame(f.id))}>
+                <Text style={[s.chipText, frameStyle === f.id && s.chipTextOn]}>{f.swatch.map((c, i) => (<Text key={i} style={{ color: c }}>■</Text>))} {f.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>边框留白（当前：{frameSummary({ frameStyle })}）在整幅画面边缘加细线或留白带：细白线 / 细黑线 / 双白线是内缩描边，白色 / 黑色留白是四边实色带，拍立得底边留白更宽。留白带是盖在画面上的，会盖住画面最外一圈（不缩小重排照片与地图），选之前先看预览边缘有没有重要内容。预览即效果，导出 PNG / PDF 一起进图；独立 SVG 只有地图画布，边框围在地图区，几何同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
