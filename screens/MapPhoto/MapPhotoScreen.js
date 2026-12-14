@@ -61,6 +61,7 @@ import { GRATICULE_OPTIONS, graticuleLayout, graticuleSummary, normalizeGraticul
 import { RANGE_RINGS_OPTIONS, normalizeRangeRings, rangeRingsLayout, rangeRingsSummary } from '../../lib/mapPhoto/rangeRings';
 import { COMPASS_OPTIONS, compassLayout, compassSummary, normalizeCompass } from '../../lib/mapPhoto/compass';
 import { CROSSHAIR_OPTIONS, crosshairLayout, crosshairSummary, normalizeCrosshair } from '../../lib/mapPhoto/crosshair';
+import { CORNER_COORDS_OPTIONS, cornerCoordsLayout, cornerCoordsSummary, normalizeCornerCoords } from '../../lib/mapPhoto/cornerCoords';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -238,6 +239,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Centre crosshair (crosshair.js): dashed cross + centre
   // coordinate, off by default.
   const [crosshair, setCrosshair] = useState('off');
+  // Corner coordinates (cornerCoords.js): bbox corner labels +
+  // ticks, off by default.
+  const [cornerCoords, setCornerCoords] = useState('off');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -414,6 +418,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Centre crosshair layout (crosshair.js): null when hidden,
   // bbox invalid, or canvas too small; same geometry as export.
   const crosshairGrid = crosshairLayout({ crosshair }, bbox, layoutW, mapHeightPx);
+  // Corner coordinates layout (cornerCoords.js): null when hidden,
+  // bbox invalid, or canvas too small; same geometry as export.
+  const cornerCoordsGrid = cornerCoordsLayout({ cornerCoords }, bbox, layoutW, mapHeightPx);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -907,7 +914,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1333,6 +1340,24 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={crosshairGrid.labelX} y={crosshairGrid.labelY} fill={style.textColor}
               fillOpacity={crosshairGrid.labelOpacity} fontSize={crosshairGrid.fontSize}
               textAnchor={crosshairGrid.labelAnchor}>{crosshairGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 四角坐标 (cornerCoords.js): bbox corner labels + ticks. */}
+        {cornerCoordsGrid ? (
+          <>
+            {cornerCoordsGrid.corners.map((c) => (
+              <React.Fragment key={`cc${c.id}`}>
+                <Line x1={c.tickH.x1} y1={c.tickH.y1} x2={c.tickH.x2} y2={c.tickH.y2}
+                  stroke={style.textColor} strokeWidth={cornerCoordsGrid.strokeWidth}
+                  strokeOpacity={cornerCoordsGrid.tickOpacity} />
+                <Line x1={c.tickV.x1} y1={c.tickV.y1} x2={c.tickV.x2} y2={c.tickV.y2}
+                  stroke={style.textColor} strokeWidth={cornerCoordsGrid.strokeWidth}
+                  strokeOpacity={cornerCoordsGrid.tickOpacity} />
+                <SvgText x={c.labelX} y={c.labelY} fill={style.textColor}
+                  fillOpacity={cornerCoordsGrid.labelOpacity} fontSize={cornerCoordsGrid.fontSize}
+                  textAnchor={c.anchor}>{c.label}</SvgText>
+              </React.Fragment>
+            ))}
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -1821,6 +1846,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>中心十字（当前：{crosshairSummary({ crosshair })}）在地图正中心画虚线十字加小圆环，旁边标中心坐标。默认隐藏，不改变现有画面。说清楚：标的是这张地图范围正中心的坐标、不是拍照位置（拍照位置看红点），只跟地图范围一样准、不是测绘点位。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>四角坐标</Text>
+            {CORNER_COORDS_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, cornerCoords === o.id && s.chipOn]} onPress={() => setCornerCoords(normalizeCornerCoords(o.id))}>
+                <Text style={[s.chipText, cornerCoords === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>四角坐标（当前：{cornerCoordsSummary({ cornerCoords })}）在地图四个角标出这张图覆盖范围的经纬度，带小角标，一眼知道海报画的是哪一片。默认隐藏，不改变现有画面。说清楚：标的是地图范围四角的坐标、不是拍照位置（拍照位置看红点），只跟地图范围一样准、不是测绘点位；画布太小时整组不画，不截断文字。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
