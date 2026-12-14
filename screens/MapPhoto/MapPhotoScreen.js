@@ -51,6 +51,7 @@ import { FAVORITES_KEY, buildPresetSections, parseFavorites, toggleFavorite } fr
 import { COLLAGE_LAYOUTS, collageBatchNote, collageCells, collageCount, collageStatus, normalizeCollageLayout, planCollage } from '../../lib/mapPhoto/collage';
 import { PORTFOLIO_DISPLAY_LIMIT, PORTFOLIO_KIND_LABEL, buildPortfolio, formatPortfolioTime, portfolioSummaryText } from '../../lib/mapPhoto/portfolio';
 import { TITLE_FONTS, TITLE_WEIGHTS, normalizeTitleFont, normalizeTitleWeight, resolveTitleFont, titleFontSummary } from '../../lib/mapPhoto/titleFont';
+import { MAP_COLOR_THEMES, applyColorTheme, colorThemeSummary, normalizeColorTheme } from '../../lib/mapPhoto/colorTheme';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -201,6 +202,10 @@ export default function MapPhotoScreen({ navigation }) {
   const [mapData, setMapData] = useState(preset.data);
   const [mapSource, setMapSource] = useState('preset');
   const [styleId, setStyleId] = useState(DEFAULT_MAP_PHOTO_STYLE_ID);
+  // Colour theme (2026-12-14): palette only (background / text / line
+  // colours), separate from map style (widths/kinds/contours) and from
+  // title style/font. Default original = style's own colours.
+  const [colorTheme, setColorTheme] = useState('original');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -239,7 +244,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [photoSize, setPhotoSize] = useState(null);
   const [pendingRequests, setPendingRequests] = useState([]);
   const [requestsStatus, setRequestsStatus] = useState('');
-  const style = getStyle(styleId);
+  const style = applyColorTheme(getStyle(styleId), colorTheme);
   const presetSections = useMemo(
     () => buildPresetSections(MAP_PHOTO_PRESETS, { query: presetQuery, favoriteIds }),
     [presetQuery, favoriteIds],
@@ -778,7 +783,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, pinCoords, posterData, conversionChoice,
+      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, pinCoords, posterData, conversionChoice,
       // Stamp variant date fallback: today, so preview (same expression)
       // and PDF/SVG/HTML print the same date; posterData.date wins.
       stampDate: new Date().toISOString().slice(0, 10),
@@ -1464,6 +1469,15 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>配色主题</Text>
+            {MAP_COLOR_THEMES.map((t) => (
+              <TouchableOpacity key={t.id} style={[s.chip, colorTheme === t.id && s.chipOn]} onPress={() => setColorTheme(normalizeColorTheme(t.id))}>
+                <Text style={[s.chipText, colorTheme === t.id && s.chipTextOn]}>{t.swatch.map((c, i) => (<Text key={i} style={{ color: c }}>■</Text>))} {t.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>配色主题（当前：{colorThemeSummary({ colorTheme })}）只换地图底色、线条与文字颜色，不改变线宽疏密、等高线，也不改变标题版式与字体；网格线稿 / 地形等高线保持透明底、照片天空透出，只换线条颜色。预览即效果，导出 PNG / PDF / SVG 与预览一致。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
