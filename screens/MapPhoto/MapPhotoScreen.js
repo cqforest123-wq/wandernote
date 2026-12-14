@@ -50,6 +50,7 @@ import { MAX_BATCH_PHOTOS, batchFileName, batchRequiredFreeBytes, formatBatchSum
 import { FAVORITES_KEY, buildPresetSections, parseFavorites, toggleFavorite } from '../../lib/mapPhoto/presetSearch';
 import { COLLAGE_LAYOUTS, collageBatchNote, collageCells, collageCount, collageStatus, normalizeCollageLayout, planCollage } from '../../lib/mapPhoto/collage';
 import { PORTFOLIO_DISPLAY_LIMIT, PORTFOLIO_KIND_LABEL, buildPortfolio, formatPortfolioTime, portfolioSummaryText } from '../../lib/mapPhoto/portfolio';
+import { TITLE_FONTS, TITLE_WEIGHTS, normalizeTitleFont, normalizeTitleWeight, resolveTitleFont, titleFontSummary } from '../../lib/mapPhoto/titleFont';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -212,6 +213,15 @@ export default function MapPhotoScreen({ navigation }) {
   // Classic variants (2026-12-13): classic 标准 / right 右上 / center
   // 居中 / coord 坐标横线. Geometry shared with export via render.js.
   const [classicVariant, setClassicVariant] = useState('classic');
+  // Title font / weight (2026-12-14): shared definition in
+  // lib/mapPhoto/titleFont.js; preview, SVG and HTML/PDF read the same
+  // resolved face, PNG is a view-shot of the preview. Default Georgia
+  // semibold = the original rendering.
+  const [titleFont, setTitleFont] = useState('georgia');
+  const [titleWeight, setTitleWeight] = useState('semibold');
+  const tf = resolveTitleFont({ titleFont, titleWeight });
+  const titleFontStyle = { fontFamily: tf.rnFamily, fontWeight: tf.weightValue };
+  const titleSubFontStyle = { fontFamily: tf.rnFamily };
   // P0-2 高光海报：极简数据版的数据（预设里没有里程/爬升/日期/消耗，
   // 全由用户填；空项不显示）。P1-2 加消耗一项，供“米饭碗数”换算用。posterStatus 是“一键套用”后的确认文案。
   const [posterData, setPosterData] = useState({ distance: '', climb: '', altitude: '', date: '', weather: '', calories: '' });
@@ -296,8 +306,8 @@ export default function MapPhotoScreen({ navigation }) {
   // line and the data date tail). Pin geography is unchanged; drag
   // math subtracts the shift back out (movePinToPx).
   const glyphBoxes = useMemo(
-    () => titleGlyphBoxes({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleGlyphBoxes({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW, titleFont }),
+    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW, titleFont],
   );
   const mapOffsetY = useMemo(
     () => mapOffsetYForPin(pinPxRaw, glyphBoxes, mapHeightPx),
@@ -343,12 +353,12 @@ export default function MapPhotoScreen({ navigation }) {
   // pin-label flip (keep the location name inside the right edge), and
   // subtitle shadow colour (dark shadow for light text, light for dark).
   const titleZone = useMemo(
-    () => titleZoneFor({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleZoneFor({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW, titleFont }),
+    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW, titleFont],
   );
   const labelZones = useMemo(
-    () => titleLabelZones({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW }),
-    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW],
+    () => titleLabelZones({ titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, conversion: convLine, mapWidth: layoutW, titleFont }),
+    [titleStyle, titlePos, magVariant, dataVariant, classicVariant, cityEn, subtitle, posterData, convLine, layoutW, titleFont],
   );
   const subShadowColor = textShadowColorFor(style);
   // Boxes of the other map labels (peak + waters, after their own nudge
@@ -768,7 +778,7 @@ export default function MapPhotoScreen({ navigation }) {
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
       pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleKm: scale.km, scalePx,
-      titleStyle, titlePos, magVariant, dataVariant, classicVariant, pinCoords, posterData, conversionChoice,
+      titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, pinCoords, posterData, conversionChoice,
       // Stamp variant date fallback: today, so preview (same expression)
       // and PDF/SVG/HTML print the same date; posterData.date wins.
       stampDate: new Date().toISOString().slice(0, 10),
@@ -1192,75 +1202,75 @@ export default function MapPhotoScreen({ navigation }) {
       {titleStyle === 'magazine' && magVariant === 'vertical' ? (
         <>
           <View style={s.titleBlockMagVert} pointerEvents="none">
-            <Text style={[s.cityEnMagVert, { color: style.textColor, textShadowColor: subShadowColor, fontSize: verticalTitleMetrics(cityEn).fontSize, lineHeight: verticalTitleMetrics(cityEn).lineHeight }]}>
+            <Text style={[s.cityEnMagVert, { color: style.textColor, textShadowColor: subShadowColor, fontSize: verticalTitleMetrics(cityEn).fontSize, lineHeight: verticalTitleMetrics(cityEn).lineHeight }, titleFontStyle]}>
               {verticalTitleMetrics(cityEn).letters.join('\n')}
             </Text>
           </View>
           <View style={s.titleBlockMagVertSub} pointerEvents="none">
-            <Text style={[s.citySubMagMin, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-            <Text style={[s.cityCoordMagMin, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
+            <Text style={[s.citySubMagMin, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{subtitle}</Text>
+            <Text style={[s.cityCoordMagMin, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{pinCoords}</Text>
           </View>
         </>
       ) : titleStyle === 'magazine' && magVariant === 'stamp' ? (
         <View style={[s.magStamp, { borderColor: style.textColor }]} pointerEvents="none">
           <View style={[s.magStampInner, { borderColor: style.textColor }]}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.magStampCity, { color: style.textColor, fontSize: stampCityFontSize(cityEn) }]}>{cityEn}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.magStampCity, { color: style.textColor, fontSize: stampCityFontSize(cityEn) }, titleFontStyle]}>{cityEn}</Text>
             <View style={[s.magStampRule, { backgroundColor: style.textColor }]} />
-            <Text style={[s.magStampDate, { color: style.textColor }]}>{posterData.date || new Date().toISOString().slice(0, 10)}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.magStampCoord, { color: style.textColor }]}>{pinCoords}</Text>
+            <Text style={[s.magStampDate, { color: style.textColor }, titleSubFontStyle]}>{posterData.date || new Date().toISOString().slice(0, 10)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[s.magStampCoord, { color: style.textColor }, titleSubFontStyle]}>{pinCoords}</Text>
           </View>
         </View>
       ) : titleStyle === 'magazine' ? (
         <View style={titlePos === 'center' ? s.titleBlockMagCenter : s.titleBlockMagRight} pointerEvents="none">
-          <Text style={[magVariant === 'minimal' ? s.cityEnMagMin : s.cityEnMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
-          <Text style={[magVariant === 'minimal' ? s.citySubMagMin : s.citySubMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-          <Text style={[magVariant === 'minimal' ? s.cityCoordMagMin : s.cityCoordMag, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
+          <Text style={[magVariant === 'minimal' ? s.cityEnMagMin : s.cityEnMag, { color: style.textColor, textShadowColor: subShadowColor }, titleFontStyle]}>{cityEn}</Text>
+          <Text style={[magVariant === 'minimal' ? s.citySubMagMin : s.citySubMag, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{subtitle}</Text>
+          <Text style={[magVariant === 'minimal' ? s.cityCoordMagMin : s.cityCoordMag, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{pinCoords}</Text>
           <View style={[magVariant === 'minimal' ? s.ruleMagMin : s.ruleMag, { backgroundColor: style.textColor }]} />
         </View>
       ) : titleStyle === 'data' && dataVariant === 'grid' ? (
         <View style={s.titleBlockData} pointerEvents="none">
-          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
-          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }, titleFontStyle]}>{cityEn}</Text>
+          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{subtitle}</Text>
           <View style={[s.dataGrid, { width: dataGridMetrics(dataCells(posterData), layoutW).width }]}>
             {dataCells(posterData).map((c) => (
               <View key={c.key} style={[s.dataCell, { width: dataGridMetrics(dataCells(posterData), layoutW).cellW }]}>
-                <Text style={[s.dataCellLabel, { color: style.textColor, textShadowColor: subShadowColor }]}>{c.label}</Text>
-                <Text style={[s.dataCellValue, { color: style.textColor, textShadowColor: subShadowColor }]}>{c.value}</Text>
+                <Text style={[s.dataCellLabel, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{c.label}</Text>
+                <Text style={[s.dataCellValue, { color: style.textColor, textShadowColor: subShadowColor }, titleFontStyle]}>{c.value}</Text>
               </View>
             ))}
           </View>
         </View>
       ) : titleStyle === 'data' && dataVariant === 'big' ? (
         <View style={s.titleBlockData} pointerEvents="none">
-          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
-          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }, titleFontStyle]}>{cityEn}</Text>
+          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{subtitle}</Text>
           {dataHero(posterData).hero ? (
             <>
-              <Text style={[s.dataHeroLabel, { color: style.textColor, textShadowColor: subShadowColor }]}>{dataHero(posterData).hero.label}</Text>
-              <Text style={[s.dataHero, { color: style.textColor, textShadowColor: subShadowColor }]}>{dataHero(posterData).hero.value}</Text>
+              <Text style={[s.dataHeroLabel, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{dataHero(posterData).hero.label}</Text>
+              <Text style={[s.dataHero, { color: style.textColor, textShadowColor: subShadowColor }, titleFontStyle]}>{dataHero(posterData).hero.value}</Text>
             </>
           ) : null}
-          {wrapTextLines(dataHero(posterData).restLine, 40).map((rl, i) => <Text key={i} style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{rl}</Text>)}
-          {convLine && dataHero(posterData).hero ? <Text style={[s.convLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{convLine}</Text> : null}
+          {wrapTextLines(dataHero(posterData).restLine, 40).map((rl, i) => <Text key={i} style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{rl}</Text>)}
+          {convLine && dataHero(posterData).hero ? <Text style={[s.convLine, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{convLine}</Text> : null}
         </View>
       ) : titleStyle === 'data' ? (
         <View style={dataVariant === 'right' ? s.titleBlockDataRight : s.titleBlockData} pointerEvents="none">
-          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
-          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-          {posterDataLines(posterData).map((dl, i) => <Text key={i} style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{dl}</Text>)}
-          {convLine ? <Text style={[s.convLine, { color: style.textColor, textShadowColor: subShadowColor }]}>{convLine}</Text> : null}
+          <Text style={[s.cityEnData, { color: style.textColor, textShadowColor: subShadowColor }, titleFontStyle]}>{cityEn}</Text>
+          <Text style={[s.citySubData, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{subtitle}</Text>
+          {posterDataLines(posterData).map((dl, i) => <Text key={i} style={[s.dataLine, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{dl}</Text>)}
+          {convLine ? <Text style={[s.convLine, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{convLine}</Text> : null}
         </View>
       ) : classicVariant === 'coord' ? (
         <View style={s.titleBlock} pointerEvents="none">
-          <Text style={[s.cityEn, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
-          <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
-          <Text style={[s.cityCoordClassic, { color: style.textColor, textShadowColor: subShadowColor }]}>{pinCoords}</Text>
+          <Text style={[s.cityEn, { color: style.textColor, textShadowColor: subShadowColor }, titleFontStyle]}>{cityEn}</Text>
+          <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{subtitle}</Text>
+          <Text style={[s.cityCoordClassic, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{pinCoords}</Text>
           <View style={[s.ruleClassic, { backgroundColor: style.textColor }]} />
         </View>
       ) : (
         <View style={classicVariant === 'right' ? s.titleBlockClassicRight : classicVariant === 'center' ? s.titleBlockClassicCenter : s.titleBlock} pointerEvents="none">
-          <Text style={[s.cityEn, { color: style.textColor, textShadowColor: subShadowColor }]}>{cityEn}</Text>
-          <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }]}>{subtitle}</Text>
+          <Text style={[s.cityEn, { color: style.textColor, textShadowColor: subShadowColor }, titleFontStyle]}>{cityEn}</Text>
+          <Text style={[s.citySub, { color: style.textColor, textShadowColor: subShadowColor }, titleSubFontStyle]}>{subtitle}</Text>
         </View>
       )}
       {titleStyle === 'magazine' || titleStyle === 'data' || classicVariant !== 'classic' ? <View style={[s.mapFrame, { borderColor: style.textColor, opacity: 0.7 }]} pointerEvents="none" /> : null}
@@ -1566,6 +1576,24 @@ export default function MapPhotoScreen({ navigation }) {
               <Text style={s.miniText}>极简数据版四种版式：标准（小标题 + 数据行，左上）、数据格（填了的字段成格，每行最多三格）、大数字（第一项数据放大，其余小字一行）、右上（标准版镜像到右上）。字段里程 / 爬升 / 海拔 / 消耗 / 日期 / 天气全由你手填，空着不填的项不显示、不编造；数据行现在：{dataLine || '（六项都空着，数据行不显示）'}。生活化换算（最多一句，跟数据行并列、不替代）：{convLine || '（没填里程 / 爬升 / 消耗，不显示）'}</Text>
             </>
           ) : null}
+          <View style={s.row}>
+            <Text style={s.groupLabel}>标题字体</Text>
+            {TITLE_FONTS.map((f) => (
+              <TouchableOpacity key={f.id} style={[s.chip, titleFont === f.id && s.chipOn]} onPress={() => setTitleFont(normalizeTitleFont(f.id))}>
+                <Text style={[s.chipText, titleFont === f.id && s.chipTextOn, { fontFamily: f.rnFamily }]}>{f.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>标题字重</Text>
+            {TITLE_WEIGHTS.map((w) => (
+              <TouchableOpacity key={w.id} style={[s.chip, titleWeight === w.id && s.chipOn]} onPress={() => setTitleWeight(normalizeTitleWeight(w.id))}>
+                <Text style={[s.chipText, titleWeight === w.id && s.chipTextOn, { fontFamily: tf.rnFamily, fontWeight: w.value }]}>{w.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={[s.titleFontSample, titleFontStyle]}>{cityEn} · Aa 123</Text>
+          <Text style={s.miniText}>标题字体与字重对经典 / 杂志 / 极简数据三套版式都生效（当前：{titleFontSummary({ titleFont, titleWeight })}），副标题、坐标与数据行同字体；地图上的山峰 / 水域 / 红点标注保持原字体。预览即样张，导出 PNG / PDF / SVG 一起进图、与预览一致；系统字体、无需下载，打字机等宽字体标题更宽，标注避让已按字体放宽。</Text>
           {style.contour ? (
             <Text style={s.miniText}>{hasRealContours
               ? '地形等高线风格：图中等高线为实测高程数据（Copernicus WorldDEM-30），每 5 条加粗一条为计曲线；海岸线画成蓝色，作水体示意；小路画得更细更密。'
@@ -1880,6 +1908,7 @@ const s = StyleSheet.create({
   chipText: { color: '#ddd', fontSize: 13 },
   chipTextOn: { color: '#000' },
   miniText: { color: '#aaa', fontSize: 12 },
+  titleFontSample: { color: '#fff', fontSize: 22, letterSpacing: 3, marginTop: 8, marginBottom: 4 },
   input: { backgroundColor: '#1E1E1E', color: '#fff', borderWidth: 1, borderColor: '#444', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8, fontSize: 14 },
   flex: { flex: 1 },
   linkBtn: { paddingVertical: 8 },
