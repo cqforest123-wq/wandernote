@@ -60,6 +60,7 @@ import { SCALE_BAR_OPTIONS, normalizeScaleBar, scaleBarLayout, scaleBarSummary }
 import { GRATICULE_OPTIONS, graticuleLayout, graticuleSummary, normalizeGraticule } from '../../lib/mapPhoto/graticule';
 import { RANGE_RINGS_OPTIONS, normalizeRangeRings, rangeRingsLayout, rangeRingsSummary } from '../../lib/mapPhoto/rangeRings';
 import { COMPASS_OPTIONS, compassLayout, compassSummary, normalizeCompass } from '../../lib/mapPhoto/compass';
+import { CROSSHAIR_OPTIONS, crosshairLayout, crosshairSummary, normalizeCrosshair } from '../../lib/mapPhoto/crosshair';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -234,6 +235,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Compass rose (compass.js): eight-point bearing rose, off by
   // default; the scale bar N arrow stays the plain north cue.
   const [compass, setCompass] = useState('off');
+  // Centre crosshair (crosshair.js): dashed cross + centre
+  // coordinate, off by default.
+  const [crosshair, setCrosshair] = useState('off');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -407,6 +411,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Compass rose layout (compass.js): null when hidden or canvas
   // too small; top-right corner, same geometry as the SVG export.
   const compassGrid = compassLayout({ compass }, layoutW, mapHeightPx);
+  // Centre crosshair layout (crosshair.js): null when hidden,
+  // bbox invalid, or canvas too small; same geometry as export.
+  const crosshairGrid = crosshairLayout({ crosshair }, bbox, layoutW, mapHeightPx);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -900,7 +907,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1303,6 +1310,29 @@ export default function MapPhotoScreen({ navigation }) {
                 ) : null}
               </React.Fragment>
             ))}
+          </>
+        ) : null}
+        {/* 中心十字 (crosshair.js): dashed cross through the map
+            centre + ring + centre coordinate label. */}
+        {crosshairGrid ? (
+          <>
+            <Line x1={0} y1={crosshairGrid.cy} x2={crosshairGrid.cx - crosshairGrid.gap} y2={crosshairGrid.cy}
+              stroke={style.textColor} strokeWidth={crosshairGrid.strokeWidth}
+              strokeOpacity={crosshairGrid.lineOpacity} strokeDasharray={crosshairGrid.dash} />
+            <Line x1={crosshairGrid.cx + crosshairGrid.gap} y1={crosshairGrid.cy} x2={layoutW} y2={crosshairGrid.cy}
+              stroke={style.textColor} strokeWidth={crosshairGrid.strokeWidth}
+              strokeOpacity={crosshairGrid.lineOpacity} strokeDasharray={crosshairGrid.dash} />
+            <Line x1={crosshairGrid.cx} y1={0} x2={crosshairGrid.cx} y2={crosshairGrid.cy - crosshairGrid.gap}
+              stroke={style.textColor} strokeWidth={crosshairGrid.strokeWidth}
+              strokeOpacity={crosshairGrid.lineOpacity} strokeDasharray={crosshairGrid.dash} />
+            <Line x1={crosshairGrid.cx} y1={crosshairGrid.cy + crosshairGrid.gap} x2={crosshairGrid.cx} y2={mapHeightPx}
+              stroke={style.textColor} strokeWidth={crosshairGrid.strokeWidth}
+              strokeOpacity={crosshairGrid.lineOpacity} strokeDasharray={crosshairGrid.dash} />
+            <Circle cx={crosshairGrid.cx} cy={crosshairGrid.cy} r={crosshairGrid.ringR} fill="none"
+              stroke={style.textColor} strokeWidth={crosshairGrid.strokeWidth} strokeOpacity="0.85" />
+            <SvgText x={crosshairGrid.labelX} y={crosshairGrid.labelY} fill={style.textColor}
+              fillOpacity={crosshairGrid.labelOpacity} fontSize={crosshairGrid.fontSize}
+              textAnchor={crosshairGrid.labelAnchor}>{crosshairGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -1782,6 +1812,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>方位罗盘（当前：{compassSummary({ compass })}）在地图右上角画一个八方位罗盘：N / E / S / W 主方位加 NE / SE / SW / NW，北向是实心箭头。默认隐藏，不改变现有画面。说清楚：这张地图本来就是北向朝上，罗盘只是读图时认方向的参照，不是实测朝向，也不含磁偏角；它在右上角，可能和右侧标题重叠，介意就关掉。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>中心十字</Text>
+            {CROSSHAIR_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, crosshair === o.id && s.chipOn]} onPress={() => setCrosshair(normalizeCrosshair(o.id))}>
+                <Text style={[s.chipText, crosshair === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>中心十字（当前：{crosshairSummary({ crosshair })}）在地图正中心画虚线十字加小圆环，旁边标中心坐标。默认隐藏，不改变现有画面。说清楚：标的是这张地图范围正中心的坐标、不是拍照位置（拍照位置看红点），只跟地图范围一样准、不是测绘点位。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
