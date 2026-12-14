@@ -57,6 +57,7 @@ import { MAX_ROUTE_POINTS, ROUTE_COLORS, addHandPoint, parseRouteImport, routeLa
 import { FRAME_OPTIONS, frameGeometry, frameSummary, normalizeFrame } from '../../lib/mapPhoto/frame';
 import { MAX_WATERMARK_CHARS, WATERMARK_POSITIONS, WATERMARK_TONES, normalizeWatermarkPos, normalizeWatermarkTone, watermarkLayout, watermarkSummary } from '../../lib/mapPhoto/watermark';
 import { SCALE_BAR_OPTIONS, normalizeScaleBar, scaleBarLayout, scaleBarSummary } from '../../lib/mapPhoto/scaleBar';
+import { GRATICULE_OPTIONS, graticuleLayout, graticuleSummary, normalizeGraticule } from '../../lib/mapPhoto/graticule';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -222,6 +223,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Scale bar + north arrow (scaleBar.js): on by default, same layout
   // in preview / PNG / SVG / HTML-PDF; off hides it everywhere.
   const [scaleBar, setScaleBar] = useState('on');
+  // Graticule (graticule.js): lat/lng grid, off by default so existing
+  // posters keep their look; same layout in preview / PNG / SVG / HTML.
+  const [graticule, setGraticule] = useState('off');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -384,6 +388,10 @@ export default function MapPhotoScreen({ navigation }) {
   // Scale bar layout (scaleBar.js): null when hidden or bbox unknown -
   // no made-up fallback bar. overlayH is the map layer height.
   const scaleLayout = scaleBarLayout({ scaleBar }, bbox, preset.center.lat, layoutW, mapHeightPx + 48);
+  // Graticule layout (graticule.js): null when hidden or no round line
+  // falls inside the bbox. mapOffsetY keeps latitude lines registered
+  // with the shifted linework.
+  const graticuleGrid = graticuleLayout({ graticule }, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -877,7 +885,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1242,6 +1250,29 @@ export default function MapPhotoScreen({ navigation }) {
             strokeWidth={lineWidthFor(style, l.kind, l.index)} strokeOpacity={lineOpacityFor(style, l.kind, l.index)}
             strokeLinejoin="round" strokeLinecap="round" />
         ))}
+        {/* 经纬网格 (graticule.js): same layout as the SVG export;
+            PNG captures this preview. Faint lines over the linework,
+            under labels and pin. */}
+        {graticuleGrid ? (
+          <>
+            {graticuleGrid.lngLines.map((l) => (
+              <React.Fragment key={`glng${l.value}`}>
+                <Polyline points={`${l.x},0 ${l.x},${mapHeightPx}`} fill="none" stroke={style.textColor}
+                  strokeWidth={graticuleGrid.strokeWidth} strokeOpacity={graticuleGrid.opacity} />
+                <SvgText x={l.labelX} y={l.labelY} fill={style.textColor} fillOpacity={graticuleGrid.labelOpacity}
+                  fontSize={graticuleGrid.fontSize} textAnchor="middle">{l.label}</SvgText>
+              </React.Fragment>
+            ))}
+            {graticuleGrid.latLines.map((l) => (
+              <React.Fragment key={`glat${l.value}`}>
+                <Polyline points={`0,${l.y} ${layoutW},${l.y}`} fill="none" stroke={style.textColor}
+                  strokeWidth={graticuleGrid.strokeWidth} strokeOpacity={graticuleGrid.opacity} />
+                <SvgText x={l.labelX} y={l.labelY} fill={style.textColor} fillOpacity={graticuleGrid.labelOpacity}
+                  fontSize={graticuleGrid.fontSize}>{l.label}</SvgText>
+              </React.Fragment>
+            ))}
+          </>
+        ) : null}
         {/* P1 坡度着色层：只在开关打开时画，盖在原线稿之上（略粗 0.6px，
             保证彩色盖住底线），minor / coast / 等高线本身不动，所以与
             6 套风格不冲突；关掉即恢复原线稿。PNG 导出直接抓预览，自动带上。 */}
@@ -1673,6 +1704,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>比例尺与指北针（当前：{scaleBarSummary({ scaleBar })}）在地图左下角标出距离（按地图跨度与纬度换算、取 1 / 2 / 5 / 10 / 20 km 整数档），旁边 N 箭头指北（本图北向朝上）。说清楚：这是海报上的距离提示、不是测绘量测，离中心纬度越远比例越有偏差；地图范围还没定下来时不显示，不编造。预览、PNG、PDF、独立 SVG 同一份几何，隐藏就四处都不画。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>经纬网格</Text>
+            {GRATICULE_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, graticule === o.id && s.chipOn]} onPress={() => setGraticule(normalizeGraticule(o.id))}>
+                <Text style={[s.chipText, graticule === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>经纬网格（当前：{graticuleSummary({ graticule })}）在地图上叠一层坐标网格：竖线是整数经度、横线是整数纬度，边缘标 106.5°E / 29.5°N 这样的坐标，间隔按地图跨度自动取 0.01°–5° 的整数档。默认隐藏，不改变现有画面。说清楚：这是海报上的坐标提示、不是测绘网格，坐标只跟地图范围一样准；范围里没有整数经纬线时不显示，不编造。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
