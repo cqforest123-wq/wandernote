@@ -66,6 +66,7 @@ import { EXTENT_STRIP_OPTIONS, extentPillBg, extentStripLayout, extentStripSumma
 import { PIN_STRIP_OPTIONS, pinPillBg, pinStripLayout, pinStripSummary, normalizePinStrip } from '../../lib/mapPhoto/pinStrip';
 import { DEFAULT_LEGEND_STRIP, LEGEND_STRIP_OPTIONS, legendPillBg, legendStripLayout, legendStripSummary, normalizeLegendStrip } from '../../lib/mapPhoto/legendStrip';
 import { DEFAULT_LENGTH_STRIP, LENGTH_STRIP_OPTIONS, lengthPillBg, lengthStripLayout, lengthStripSummary, normalizeLengthStrip } from '../../lib/mapPhoto/lengthStrip';
+import { DEFAULT_LONGEST_STRIP, LONGEST_STRIP_OPTIONS, longestStripLayout, longestStripSummary, normalizeLongestStrip } from '../../lib/mapPhoto/longestStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -256,6 +257,8 @@ export default function MapPhotoScreen({ navigation }) {
   const [legendStrip, setLegendStrip] = useState(DEFAULT_LEGEND_STRIP);
   // 线条总长按当前实际绘制的简化折线反投影估算，默认隐藏。
   const [lengthStrip, setLengthStrip] = useState(DEFAULT_LENGTH_STRIP);
+  // 最长线条按 lengthStrip 的同一实际绘制测量口径，默认隐藏。
+  const [longestStrip, setLongestStrip] = useState(DEFAULT_LONGEST_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -444,6 +447,7 @@ export default function MapPhotoScreen({ navigation }) {
   // 线条数按当前实际绘制的 polylines 计；路口断段与简化会影响条数。
   const legendStripGrid = legendStripLayout({ legendStrip }, polylines, layoutW, mapHeightPx);
   const lengthStripGrid = lengthStripLayout({ lengthStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const longestStripGrid = longestStripLayout({ longestStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -937,7 +941,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1424,6 +1428,16 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={lengthStripGrid.textX} y={lengthStripGrid.textY} fill={style.textColor}
               fillOpacity={lengthStripGrid.labelOpacity} fontSize={lengthStripGrid.fontSize}
               textAnchor="middle">{lengthStripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 最长线条条：接在线条总长下方；预览与导出共享布局。 */}
+        {longestStripGrid ? (
+          <>
+            <Rect x={longestStripGrid.pillX} y={longestStripGrid.pillY} width={longestStripGrid.pillW} height={longestStripGrid.pillH} rx={longestStripGrid.pillRx}
+              fill={lengthPillBg(style.textColor)} fillOpacity={longestStripGrid.bgOpacity} />
+            <SvgText x={longestStripGrid.textX} y={longestStripGrid.textY} fill={style.textColor}
+              fillOpacity={longestStripGrid.labelOpacity} fontSize={longestStripGrid.fontSize}
+              textAnchor="middle">{longestStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -1957,6 +1971,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线条总长（当前：{lengthStripSummary({ lengthStrip })}）按当前实际绘制的简化折线反投影估算总长，并分列主干道、次干道、海岸线、等高线和其他；分项分别四舍五入后与总长可能相差 1。不是道路里程实测：几何简化会低估弯曲，图幅外或被裁剪部分不计，样式隐藏的线（如次干道关闭、非 topo 的等高线）不进统计，只作图面构成参照。默认隐藏，不改变现有画面；画布太小、bbox 无效、无有效长度或标签放不下时整条不画、不截断。预览、PNG、PDF、独立 SVG 共用同一份折线、bbox 与几何，HTML/PDF 只内嵌该 SVG 一次。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>最长线条</Text>
+            {LONGEST_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, longestStrip === o.id && s.chipOn]} onPress={() => setLongestStrip(normalizeLongestStrip(o.id))}>
+                <Text style={[s.chipText, longestStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>最长线条（当前：{longestStripSummary({ longestStrip })}）从当前实际绘制的简化折线中选长度最长的一条，并标出近似长度与种类；并列取先出现的一条。不是道路里程实测：几何简化会低估弯曲，图幅外或被裁剪部分不计，样式隐藏的线不进统计，只作图面构成参照。默认隐藏，不改变现有画面；无可测长度、画布太小或标签放不下时整条不画、不截断。预览、PNG、PDF、独立 SVG 共用同一份折线、bbox 与几何，HTML/PDF 只内嵌该 SVG 一次。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
