@@ -49,6 +49,7 @@ const fixLib = (s) =>
     .replaceAll("from './legendStrip'", "from './legendStrip.mjs'")
     .replaceAll("from './lengthStrip'", "from './lengthStrip.mjs'")
     .replaceAll("from './longestStrip'", "from './longestStrip.mjs'")
+    .replaceAll("from './densityStrip'", "from './densityStrip.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
@@ -79,7 +80,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
@@ -294,6 +295,9 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   assert.ok(magHtml.includes('magFrame') && magHtml.includes('CAPE TOWN'), 'magazine html');
   const classicHtml = exporter.buildExportHtml({ ...base, titleStyle: 'classic', titlePos: 'right' });
   assert.ok(classicHtml.includes('CAPE TOWN'), 'classic html title');
+  const densitySvg = exporter.buildMapSvg({ ...base, densityStrip: 'on' });
+  assert.match(densitySvg, /线条密度 ≈ .* km\/km²/, 'density strip uses shared measured geometry');
+  assert.equal((densitySvg.match(/线条密度 ≈ /g) || []).length, 1, 'density strip is embedded once');
   assert.equal(exporter.escapeXml('<a>&"'), '&lt;a&gt;&amp;&quot;');
 });
 

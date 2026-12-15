@@ -67,6 +67,7 @@ import { PIN_STRIP_OPTIONS, pinPillBg, pinStripLayout, pinStripSummary, normaliz
 import { DEFAULT_LEGEND_STRIP, LEGEND_STRIP_OPTIONS, legendPillBg, legendStripLayout, legendStripSummary, normalizeLegendStrip } from '../../lib/mapPhoto/legendStrip';
 import { DEFAULT_LENGTH_STRIP, LENGTH_STRIP_OPTIONS, lengthPillBg, lengthStripLayout, lengthStripSummary, normalizeLengthStrip } from '../../lib/mapPhoto/lengthStrip';
 import { DEFAULT_LONGEST_STRIP, LONGEST_STRIP_OPTIONS, longestStripLayout, longestStripSummary, normalizeLongestStrip } from '../../lib/mapPhoto/longestStrip';
+import { DEFAULT_DENSITY_STRIP, DENSITY_STRIP_OPTIONS, densityStripLayout, densityStripSummary, normalizeDensityStrip } from '../../lib/mapPhoto/densityStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -259,6 +260,8 @@ export default function MapPhotoScreen({ navigation }) {
   const [lengthStrip, setLengthStrip] = useState(DEFAULT_LENGTH_STRIP);
   // 最长线条按 lengthStrip 的同一实际绘制测量口径，默认隐藏。
   const [longestStrip, setLongestStrip] = useState(DEFAULT_LONGEST_STRIP);
+  // 线条密度按同一实测总长除 bbox 近似面积，默认隐藏。
+  const [densityStrip, setDensityStrip] = useState(DEFAULT_DENSITY_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -448,6 +451,7 @@ export default function MapPhotoScreen({ navigation }) {
   const legendStripGrid = legendStripLayout({ legendStrip }, polylines, layoutW, mapHeightPx);
   const lengthStripGrid = lengthStripLayout({ lengthStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const longestStripGrid = longestStripLayout({ longestStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const densityStripGrid = densityStripLayout({ densityStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -941,7 +945,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1438,6 +1442,16 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={longestStripGrid.textX} y={longestStripGrid.textY} fill={style.textColor}
               fillOpacity={longestStripGrid.labelOpacity} fontSize={longestStripGrid.fontSize}
               textAnchor="middle">{longestStripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 线条密度条：接在最长线条下方；预览与导出共享布局。 */}
+        {densityStripGrid ? (
+          <>
+            <Rect x={densityStripGrid.pillX} y={densityStripGrid.pillY} width={densityStripGrid.pillW} height={densityStripGrid.pillH} rx={densityStripGrid.pillRx}
+              fill={lengthPillBg(style.textColor)} fillOpacity={densityStripGrid.bgOpacity} />
+            <SvgText x={densityStripGrid.textX} y={densityStripGrid.textY} fill={style.textColor}
+              fillOpacity={densityStripGrid.labelOpacity} fontSize={densityStripGrid.fontSize}
+              textAnchor="middle">{densityStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -1980,6 +1994,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>最长线条（当前：{longestStripSummary({ longestStrip })}）从当前实际绘制的简化折线中选长度最长的一条，并标出近似长度与种类；并列取先出现的一条。不是道路里程实测：几何简化会低估弯曲，图幅外或被裁剪部分不计，样式隐藏的线不进统计，只作图面构成参照。默认隐藏，不改变现有画面；无可测长度、画布太小或标签放不下时整条不画、不截断。预览、PNG、PDF、独立 SVG 共用同一份折线、bbox 与几何，HTML/PDF 只内嵌该 SVG 一次。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线条密度</Text>
+            {DENSITY_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, densityStrip === o.id && s.chipOn]} onPress={() => setDensityStrip(normalizeDensityStrip(o.id))}>
+                <Text style={[s.chipText, densityStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线条密度（当前：{densityStripSummary({ densityStrip })}）显示当前实际绘制的简化折线近似总长除以 bbox 球面近似面积，单位 km/km²。不是道路里程或真实路网密度：几何简化会低估弯曲，图幅外或被裁剪部分不计，样式隐藏的线不进统计；分母按 bbox 估算，真实地面不是矩形且墨卡托投影随纬度拉伸，因此只作图面疏密参照。默认隐藏，不改变现有画面；bbox/面积无效、无可测总长、画布太小或标签放不下时整条不画、不截断。预览、PNG、PDF、独立 SVG 共用同一份折线、bbox 与几何，HTML/PDF 只内嵌该 SVG 一次。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
