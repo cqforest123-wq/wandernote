@@ -44,6 +44,7 @@ const fixLib = (s) =>
     .replaceAll("from './lengthStrip'", "from './lengthStrip.mjs'")
     .replaceAll("from './longestStrip'", "from './longestStrip.mjs'")
     .replaceAll("from './densityStrip'", "from './densityStrip.mjs'")
+    .replaceAll("from './averageStrip'", "from './averageStrip.mjs'")
     .replaceAll("from './styles'", "from './styles.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
@@ -80,6 +81,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/legendStrip.js'), 'legendStrip.mjs', fix
 copyAsMjs(path.join(root, 'lib/mapPhoto/lengthStrip.js'), 'lengthStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/longestStrip.js'), 'longestStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/densityStrip.js'), 'densityStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/averageStrip.js'), 'averageStrip.mjs', fixLib);
 // exporter.js also imports expo-file-system / expo-print (only used by the
 // PNG / PDF save paths, not by buildExportHtml); link the real node_modules
 // so the imports resolve exactly as Metro sees them.

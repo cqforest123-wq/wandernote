@@ -68,6 +68,7 @@ import { DEFAULT_LEGEND_STRIP, LEGEND_STRIP_OPTIONS, legendPillBg, legendStripLa
 import { DEFAULT_LENGTH_STRIP, LENGTH_STRIP_OPTIONS, lengthPillBg, lengthStripLayout, lengthStripSummary, normalizeLengthStrip } from '../../lib/mapPhoto/lengthStrip';
 import { DEFAULT_LONGEST_STRIP, LONGEST_STRIP_OPTIONS, longestStripLayout, longestStripSummary, normalizeLongestStrip } from '../../lib/mapPhoto/longestStrip';
 import { DEFAULT_DENSITY_STRIP, DENSITY_STRIP_OPTIONS, densityStripLayout, densityStripSummary, normalizeDensityStrip } from '../../lib/mapPhoto/densityStrip';
+import { DEFAULT_AVERAGE_STRIP, AVERAGE_STRIP_OPTIONS, averageStripLayout, averageStripSummary, normalizeAverageStrip } from '../../lib/mapPhoto/averageStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -262,6 +263,8 @@ export default function MapPhotoScreen({ navigation }) {
   const [longestStrip, setLongestStrip] = useState(DEFAULT_LONGEST_STRIP);
   // 线条密度按同一实测总长除 bbox 近似面积，默认隐藏。
   const [densityStrip, setDensityStrip] = useState(DEFAULT_DENSITY_STRIP);
+  // 平均线长复用同一简化折线测量口径，默认隐藏。
+  const [averageStrip, setAverageStrip] = useState(DEFAULT_AVERAGE_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -452,6 +455,7 @@ export default function MapPhotoScreen({ navigation }) {
   const lengthStripGrid = lengthStripLayout({ lengthStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const longestStripGrid = longestStripLayout({ longestStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const densityStripGrid = densityStripLayout({ densityStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const averageStripGrid = averageStripLayout({ averageStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -945,7 +949,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1452,6 +1456,16 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={densityStripGrid.textX} y={densityStripGrid.textY} fill={style.textColor}
               fillOpacity={densityStripGrid.labelOpacity} fontSize={densityStripGrid.fontSize}
               textAnchor="middle">{densityStripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 平均线长条：接在线条密度下方；预览与导出共享布局。 */}
+        {averageStripGrid ? (
+          <>
+            <Rect x={averageStripGrid.pillX} y={averageStripGrid.pillY} width={averageStripGrid.pillW} height={averageStripGrid.pillH} rx={averageStripGrid.pillRx}
+              fill={lengthPillBg(style.textColor)} fillOpacity={averageStripGrid.bgOpacity} />
+            <SvgText x={averageStripGrid.textX} y={averageStripGrid.textY} fill={style.textColor}
+              fillOpacity={averageStripGrid.labelOpacity} fontSize={averageStripGrid.fontSize}
+              textAnchor="middle">{averageStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -2003,6 +2017,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线条密度（当前：{densityStripSummary({ densityStrip })}）显示当前实际绘制的简化折线近似总长除以 bbox 球面近似面积，单位 km/km²。不是道路里程或真实路网密度：几何简化会低估弯曲，图幅外或被裁剪部分不计，样式隐藏的线不进统计；分母按 bbox 估算，真实地面不是矩形且墨卡托投影随纬度拉伸，因此只作图面疏密参照。默认隐藏，不改变现有画面；bbox/面积无效、无可测总长、画布太小或标签放不下时整条不画、不截断。预览、PNG、PDF、独立 SVG 共用同一份折线、bbox 与几何，HTML/PDF 只内嵌该 SVG 一次。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>平均线长</Text>
+            {AVERAGE_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, averageStrip === o.id && s.chipOn]} onPress={() => setAverageStrip(normalizeAverageStrip(o.id))}>
+                <Text style={[s.chipText, averageStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>平均线长（当前：{averageStripSummary({ averageStrip })}）为当前实际绘制的简化折线反投影近似总长除以可测折线条数。不是道路真实平均长度：几何简化会低估弯曲，图幅外或裁剪部分不计，样式隐藏的线不进统计；平均值受碎线条数影响，只作图面构成参照。默认隐藏；无有效长度、有效线条、有效 bbox、画布太小或标签放不下时整条不画、不截断。预览、PNG、PDF、独立 SVG 共用同一份折线、bbox 与几何，HTML/PDF 只内嵌该 SVG 一次。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
