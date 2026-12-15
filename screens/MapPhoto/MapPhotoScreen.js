@@ -64,6 +64,7 @@ import { CROSSHAIR_OPTIONS, crosshairLayout, crosshairSummary, normalizeCrosshai
 import { CORNER_COORDS_OPTIONS, cornerCoordsLayout, cornerCoordsSummary, normalizeCornerCoords } from '../../lib/mapPhoto/cornerCoords';
 import { EXTENT_STRIP_OPTIONS, extentPillBg, extentStripLayout, extentStripSummary, normalizeExtentStrip } from '../../lib/mapPhoto/extentStrip';
 import { PIN_STRIP_OPTIONS, pinPillBg, pinStripLayout, pinStripSummary, normalizePinStrip } from '../../lib/mapPhoto/pinStrip';
+import { DEFAULT_LEGEND_STRIP, LEGEND_STRIP_OPTIONS, legendPillBg, legendStripLayout, legendStripSummary, normalizeLegendStrip } from '../../lib/mapPhoto/legendStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -250,6 +251,8 @@ export default function MapPhotoScreen({ navigation }) {
   // Pin strip (pinStrip.js): red-pin coordinates + distance and
   // direction from the map centre pill, off by default.
   const [pinStrip, setPinStrip] = useState('off');
+  // 线条图例统计实际绘制的折线段数，不代表道路数或道路长度。
+  const [legendStrip, setLegendStrip] = useState(DEFAULT_LEGEND_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -435,6 +438,8 @@ export default function MapPhotoScreen({ navigation }) {
   // Pin strip layout (pinStrip.js): null when hidden, pin outside
   // the bbox, or canvas too narrow; same geometry as export.
   const pinStripGrid = pinStripLayout({ pinStrip }, pin, bbox, layoutW, mapHeightPx);
+  // 线条数按当前实际绘制的 polylines 计；路口断段与简化会影响条数。
+  const legendStripGrid = legendStripLayout({ legendStrip }, polylines, layoutW, mapHeightPx);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -928,7 +933,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1395,6 +1400,16 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={pinStripGrid.textX} y={pinStripGrid.textY} fill={style.textColor}
               fillOpacity={pinStripGrid.labelOpacity} fontSize={pinStripGrid.fontSize}
               textAnchor="middle">{pinStripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 线条图例条（legendStrip.js）：地图顶部居中第二行。 */}
+        {legendStripGrid ? (
+          <>
+            <Rect x={legendStripGrid.pillX} y={legendStripGrid.pillY} width={legendStripGrid.pillW} height={legendStripGrid.pillH} rx={legendStripGrid.pillRx}
+              fill={legendPillBg(style.textColor)} fillOpacity={legendStripGrid.bgOpacity} />
+            <SvgText x={legendStripGrid.textX} y={legendStripGrid.textY} fill={style.textColor}
+              fillOpacity={legendStripGrid.labelOpacity} fontSize={legendStripGrid.fontSize}
+              textAnchor="middle">{legendStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -1910,6 +1925,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>红点坐标（当前：{pinStripSummary({ pinStrip })}）在地图顶部居中标出红点（拍照位置）的经纬度、距图幅中心的距离和方位，如「红点 29.6500°N 106.6500°E · 距中心 13.5 km · 东北」。默认隐藏，不改变现有画面。说清楚：距离是球面近似（红点到图幅正中心），方位按八方位取整，只作读图参照、不是测绘量测；红点落在地图范围外或画布太窄时整条不画，不截断文字。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线条图例</Text>
+            {LEGEND_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, legendStrip === o.id && s.chipOn]} onPress={() => setLegendStrip(normalizeLegendStrip(o.id))}>
+                <Text style={[s.chipText, legendStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线条图例（当前：{legendStripSummary({ legendStrip })}）按当前实际绘制的折线段数统计主干道、次干道、海岸线、等高线和其他；数的是线段条数，不是道路条数或长度。OSM 路在路口会断段，简化后条数只作图面构成参照。默认隐藏，不改变现有画面；画布太窄或标签放不下时整条不画、不截断。预览、PNG、PDF、独立 SVG 使用同一份折线和几何。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
