@@ -97,7 +97,7 @@ test('预览与导出引用同一模块，导出统计 state.polylines', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/legendStrip'"));
   assert.ok(screen.includes('legendStripLayout({ legendStrip }, polylines, layoutW, mapHeightPx)'));
-  assert.ok(screen.includes('legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, pinLatLng: pin'));
   assert.ok(exporter.includes("from './legendStrip'"));
   assert.ok(exporter.includes('legendStripSvg(state, state.polylines, mapWidth, mapHeight, textColor)'));
 });
