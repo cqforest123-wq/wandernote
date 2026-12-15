@@ -52,6 +52,7 @@ const fixLib = (s) =>
     .replaceAll("from './densityStrip'", "from './densityStrip.mjs'")
     .replaceAll("from './averageStrip'", "from './averageStrip.mjs'")
     .replaceAll("from './medianStrip'", "from './medianStrip.mjs'")
+    .replaceAll("from './quartileStrip'", "from './quartileStrip.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
@@ -82,7 +83,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
@@ -306,6 +307,9 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   const medianSvg = exporter.buildMapSvg({ ...base, medianStrip: 'on' });
   assert.match(medianSvg, /中位线长 ≈ .* km\/条 · .* 条/, 'median strip uses shared measured geometry');
   assert.equal((medianSvg.match(/中位线长 ≈ /g) || []).length, 1, 'median strip is embedded once');
+  const quartileSvg = exporter.buildMapSvg({ ...base, quartileStrip: 'on' });
+  assert.match(quartileSvg, /线长四分位 Q1≈.* Q3≈.* km · .* 条/, 'quartile strip uses shared measured geometry');
+  assert.equal((quartileSvg.match(/线长四分位 Q1≈/g) || []).length, 1, 'quartile strip is embedded once');
   assert.equal(exporter.escapeXml('<a>&"'), '&lt;a&gt;&amp;&quot;');
 });
 
