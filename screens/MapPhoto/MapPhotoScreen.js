@@ -63,6 +63,7 @@ import { COMPASS_OPTIONS, compassLayout, compassSummary, normalizeCompass } from
 import { CROSSHAIR_OPTIONS, crosshairLayout, crosshairSummary, normalizeCrosshair } from '../../lib/mapPhoto/crosshair';
 import { CORNER_COORDS_OPTIONS, cornerCoordsLayout, cornerCoordsSummary, normalizeCornerCoords } from '../../lib/mapPhoto/cornerCoords';
 import { EXTENT_STRIP_OPTIONS, extentPillBg, extentStripLayout, extentStripSummary, normalizeExtentStrip } from '../../lib/mapPhoto/extentStrip';
+import { PIN_STRIP_OPTIONS, pinPillBg, pinStripLayout, pinStripSummary, normalizePinStrip } from '../../lib/mapPhoto/pinStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -246,6 +247,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Extent strip (extentStrip.js): covered width x height km +
   // approx area pill, off by default.
   const [extentStrip, setExtentStrip] = useState('off');
+  // Pin strip (pinStrip.js): red-pin coordinates + distance and
+  // direction from the map centre pill, off by default.
+  const [pinStrip, setPinStrip] = useState('off');
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -428,6 +432,9 @@ export default function MapPhotoScreen({ navigation }) {
   // Extent strip layout (extentStrip.js): null when hidden, bbox
   // invalid, or canvas too narrow; same geometry as export.
   const extentStripGrid = extentStripLayout({ extentStrip }, bbox, layoutW, mapHeightPx);
+  // Pin strip layout (pinStrip.js): null when hidden, pin outside
+  // the bbox, or canvas too narrow; same geometry as export.
+  const pinStripGrid = pinStripLayout({ pinStrip }, pin, bbox, layoutW, mapHeightPx);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -921,7 +928,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1377,6 +1384,17 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={extentStripGrid.textX} y={extentStripGrid.textY} fill={style.textColor}
               fillOpacity={extentStripGrid.labelOpacity} fontSize={extentStripGrid.fontSize}
               textAnchor="middle">{extentStripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 红点坐标条 (pinStrip.js): top-centre pill with pin
+            coordinates + distance/direction from map centre. */}
+        {pinStripGrid ? (
+          <>
+            <Rect x={pinStripGrid.pillX} y={pinStripGrid.pillY} width={pinStripGrid.pillW} height={pinStripGrid.pillH} rx={pinStripGrid.pillRx}
+              fill={pinPillBg(style.textColor)} fillOpacity={pinStripGrid.bgOpacity} />
+            <SvgText x={pinStripGrid.textX} y={pinStripGrid.textY} fill={style.textColor}
+              fillOpacity={pinStripGrid.labelOpacity} fontSize={pinStripGrid.fontSize}
+              textAnchor="middle">{pinStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -1883,6 +1901,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>图幅范围（当前：{extentStripSummary({ extentStrip })}）在地图底部居中标出这张图覆盖的地面大小：宽 × 高公里数和约面积。默认隐藏，不改变现有画面。说清楚：按经纬度跨度估算的近似值（经度按中心纬度修正），真实地面不是矩形、墨卡托投影随纬度拉伸，只作读图参照、不是测绘量测；画布太窄时整条不画，不截断文字。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>红点坐标</Text>
+            {PIN_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, pinStrip === o.id && s.chipOn]} onPress={() => setPinStrip(normalizePinStrip(o.id))}>
+                <Text style={[s.chipText, pinStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>红点坐标（当前：{pinStripSummary({ pinStrip })}）在地图顶部居中标出红点（拍照位置）的经纬度、距图幅中心的距离和方位，如「红点 29.6500°N 106.6500°E · 距中心 13.5 km · 东北」。默认隐藏，不改变现有画面。说清楚：距离是球面近似（红点到图幅正中心），方位按八方位取整，只作读图参照、不是测绘量测；红点落在地图范围外或画布太窄时整条不画，不截断文字。预览、PNG、PDF、独立 SVG 同一份几何。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
