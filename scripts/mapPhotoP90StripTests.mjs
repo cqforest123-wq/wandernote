@@ -82,7 +82,7 @@ test('预览与导出同源守卫', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/p90Strip'"));
   assert.ok(screen.includes('p90StripLayout({ p90Strip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('rangeStrip, p90Strip, p10Strip, iqrStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, pinLatLng: pin'));
   assert.equal((exporter.match(/\$\{p90StripSvg\(/g) || []).length, 1);
   assert.ok(exporter.indexOf('rangeStripSvg(state') < exporter.indexOf('p90StripSvg(state'));
 });
