@@ -75,6 +75,7 @@ import { DEFAULT_STDDEV_STRIP, STDDEV_STRIP_OPTIONS, stddevStripLayout, stddevSt
 import { DEFAULT_RANGE_STRIP, RANGE_STRIP_OPTIONS, rangeStripLayout, rangeStripSummary, normalizeRangeStrip } from '../../lib/mapPhoto/rangeStrip';
 import { DEFAULT_P90_STRIP, P90_STRIP_OPTIONS, p90StripLayout, p90StripSummary, normalizeP90Strip } from '../../lib/mapPhoto/p90Strip';
 import { DEFAULT_P10_STRIP, P10_STRIP_OPTIONS, p10StripLayout, p10StripSummary, normalizeP10Strip } from '../../lib/mapPhoto/p10Strip';
+import { DEFAULT_IQR_STRIP, IQR_STRIP_OPTIONS, iqrStripLayout, iqrStripSummary, normalizeIqrStrip } from '../../lib/mapPhoto/iqrStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -283,6 +284,8 @@ export default function MapPhotoScreen({ navigation }) {
   const [p90Strip, setP90Strip] = useState(DEFAULT_P90_STRIP);
   // P10 使用同一逐条测量口径，默认隐藏。
   const [p10Strip, setP10Strip] = useState(DEFAULT_P10_STRIP);
+  // IQR 使用相同逐条测量口径，默认隐藏。
+  const [iqrStrip, setIqrStrip] = useState(DEFAULT_IQR_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -480,6 +483,7 @@ export default function MapPhotoScreen({ navigation }) {
   const rangeStripGrid = rangeStripLayout({ rangeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const p90StripGrid = p90StripLayout({ p90Strip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const p10StripGrid = p10StripLayout({ p10Strip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const iqrStripGrid = iqrStripLayout({ iqrStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -973,7 +977,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1550,6 +1554,16 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={p10StripGrid.textX} y={p10StripGrid.textY} fill={style.textColor}
               fillOpacity={p10StripGrid.labelOpacity} fontSize={p10StripGrid.fontSize}
               textAnchor="middle">{p10StripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 线长 IQR 条：接在 P10 条下方；预览与导出共享布局。 */}
+        {iqrStripGrid ? (
+          <>
+            <Rect x={iqrStripGrid.pillX} y={iqrStripGrid.pillY} width={iqrStripGrid.pillW} height={iqrStripGrid.pillH} rx={iqrStripGrid.pillRx}
+              fill={lengthPillBg(style.textColor)} fillOpacity={iqrStripGrid.bgOpacity} />
+            <SvgText x={iqrStripGrid.textX} y={iqrStripGrid.textY} fill={style.textColor}
+              fillOpacity={iqrStripGrid.labelOpacity} fontSize={iqrStripGrid.fontSize}
+              textAnchor="middle">{iqrStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -2164,6 +2178,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长 P10（当前：{p10StripSummary({ p10Strip })}）按可测折线长度排序，以 type-7 线性插值计算第 10 百分位，并披露最短值、中位数、最长值及不可测条数供核对；无可测线时显示“无数据”。未知或不可测长度不计为零。简化折线反投影近似会低估弯曲，图幅外不计，隐藏线不进统计；P10 只作图面构成参照，不是真实道路 P10。默认隐藏；bbox 无效、画布小于 300×140、标签放不下或药丸超出画布时不绘制、不截断。预览与导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长 IQR</Text>
+            {IQR_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, iqrStrip === o.id && s.chipOn]} onPress={() => setIqrStrip(normalizeIqrStrip(o.id))}>
+                <Text style={[s.chipText, iqrStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长 IQR（当前：{iqrStripSummary({ iqrStrip })}）按 type-7 线性插值计算 Q1、Q3 与 Q3-Q1；未知或不可测长度不计为零，无可测线时显示“无数据”。简化折线反投影近似会低估弯曲，图幅外不计，隐藏线不进统计；IQR 只作图面构成参照，不是真实道路 IQR。默认隐藏；bbox 无效、画布小于 300×140、标签放不下或药丸超出画布时整条不画、不截断。预览导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>

@@ -57,6 +57,7 @@ const fixLib = (s) =>
     .replaceAll("from './rangeStrip'", "from './rangeStrip.mjs'")
     .replaceAll("from './p90Strip'", "from './p90Strip.mjs'")
     .replaceAll("from './p10Strip'", "from './p10Strip.mjs'")
+    .replaceAll("from './iqrStrip'", "from './iqrStrip.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
@@ -87,7 +88,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
@@ -324,6 +325,10 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   assert.match(p90Svg, /线长P90 ≈.* km · .* 条/, 'P90 strip uses shared measured geometry');
   assert.equal((p90Svg.match(/线长P90 ≈/g) || []).length, 1, 'P90 strip is embedded once');
   const p10Svg = exporter.buildMapSvg({ ...base, p10Strip: 'on', mapHeight: 420 });
+  const iqrSvg = exporter.buildMapSvg({ ...base, p10Strip: 'on', iqrStrip: 'on', mapHeight: 460 });
+  assert.match(iqrSvg, /线长IQR ≈.* km · 可测 .* 条/, 'IQR strip uses shared measured geometry');
+  assert.equal((iqrSvg.match(/线长IQR ≈/g) || []).length, 1, 'IQR strip is embedded once');
+  assert.ok(iqrSvg.indexOf('线长P10') >= 0 && iqrSvg.indexOf('线长P10') < iqrSvg.indexOf('线长IQR'));
   assert.match(p10Svg, /线长P10 ≈.* km · 可测 .* 条/, 'P10 strip uses shared measured geometry');
   assert.equal((p10Svg.match(/线长P10 ≈/g) || []).length, 1, 'P10 strip is embedded once');
   assert.equal(exporter.escapeXml('<a>&"'), '&lt;a&gt;&amp;&quot;');
