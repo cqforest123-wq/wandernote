@@ -71,6 +71,7 @@ import { DEFAULT_DENSITY_STRIP, DENSITY_STRIP_OPTIONS, densityStripLayout, densi
 import { DEFAULT_AVERAGE_STRIP, AVERAGE_STRIP_OPTIONS, averageStripLayout, averageStripSummary, normalizeAverageStrip } from '../../lib/mapPhoto/averageStrip';
 import { DEFAULT_MEDIAN_STRIP, MEDIAN_STRIP_OPTIONS, medianStripLayout, medianStripSummary, normalizeMedianStrip } from '../../lib/mapPhoto/medianStrip';
 import { DEFAULT_QUARTILE_STRIP, QUARTILE_STRIP_OPTIONS, quartileStripLayout, quartileStripSummary, normalizeQuartileStrip } from '../../lib/mapPhoto/quartileStrip';
+import { DEFAULT_STDDEV_STRIP, STDDEV_STRIP_OPTIONS, stddevStripLayout, stddevStripSummary, normalizeStddevStrip } from '../../lib/mapPhoto/stddevStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -271,6 +272,8 @@ export default function MapPhotoScreen({ navigation }) {
   const [medianStrip, setMedianStrip] = useState(DEFAULT_MEDIAN_STRIP);
   // 线长四分位复用同一简化折线测量口径，默认隐藏。
   const [quartileStrip, setQuartileStrip] = useState(DEFAULT_QUARTILE_STRIP);
+  // 线长总体标准差使用同一简化折线测量口径，默认隐藏。
+  const [stddevStrip, setStddevStrip] = useState(DEFAULT_STDDEV_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -464,6 +467,7 @@ export default function MapPhotoScreen({ navigation }) {
   const averageStripGrid = averageStripLayout({ averageStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const medianStripGrid = medianStripLayout({ medianStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const quartileStripGrid = quartileStripLayout({ quartileStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const stddevStripGrid = stddevStripLayout({ stddevStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -957,7 +961,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1494,6 +1498,16 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={quartileStripGrid.textX} y={quartileStripGrid.textY} fill={style.textColor}
               fillOpacity={quartileStripGrid.labelOpacity} fontSize={quartileStripGrid.fontSize}
               textAnchor="middle">{quartileStripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 线长标准差条：接在四分位条下方；预览与导出共享布局。 */}
+        {stddevStripGrid ? (
+          <>
+            <Rect x={stddevStripGrid.pillX} y={stddevStripGrid.pillY} width={stddevStripGrid.pillW} height={stddevStripGrid.pillH} rx={stddevStripGrid.pillRx}
+              fill={lengthPillBg(style.textColor)} fillOpacity={stddevStripGrid.bgOpacity} />
+            <SvgText x={stddevStripGrid.textX} y={stddevStripGrid.textY} fill={style.textColor}
+              fillOpacity={stddevStripGrid.labelOpacity} fontSize={stddevStripGrid.fontSize}
+              textAnchor="middle">{stddevStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -2072,6 +2086,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长四分位（当前：{quartileStripSummary({ quartileStrip })}）按可测折线长度排序并用线性插值计算 Q1、中位和 Q3。基于简化折线反投影近似，几何简化会低估弯曲，图幅外不计，隐藏线不进统计；只作图面构成参照，不是真实道路四分位。默认隐藏；无可测线、bbox 无效、画布小于 300×140 或标签放不下时整条不画、不截断。预览导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长标准差</Text>
+            {STDDEV_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, stddevStrip === o.id && s.chipOn]} onPress={() => setStddevStrip(normalizeStddevStrip(o.id))}>
+                <Text style={[s.chipText, stddevStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长标准差（当前：{stddevStripSummary({ stddevStrip })}）按可测折线逐条求长度，以总体方差（各长度与均值差平方的平均数，除以 N）开平方得到 σ；CV 为标准差除以均值，表示相对离散程度。几何简化会低估弯曲，图幅外不计，隐藏线不进统计；这些是当前画面折线的近似值，只作图面构成参照，不是真实道路标准差。默认隐藏；无可测线、bbox 无效、画布小于 300×140 或标签放不下时整条不画、不截断。预览与导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
