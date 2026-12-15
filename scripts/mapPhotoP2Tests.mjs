@@ -55,6 +55,7 @@ const fixLib = (s) =>
     .replaceAll("from './quartileStrip'", "from './quartileStrip.mjs'")
     .replaceAll("from './stddevStrip'", "from './stddevStrip.mjs'")
     .replaceAll("from './rangeStrip'", "from './rangeStrip.mjs'")
+    .replaceAll("from './p90Strip'", "from './p90Strip.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
@@ -85,7 +86,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
@@ -318,6 +319,9 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   const rangeSvg = exporter.buildMapSvg({ ...base, rangeStrip: 'on', mapHeight: 320 }); // pillY=206u needs a taller map than this ratio gives
   assert.match(rangeSvg, /线长极差 ≈.* km · .*–.* km · .* 条/, 'range strip uses shared measured geometry');
   assert.equal((rangeSvg.match(/线长极差 ≈/g) || []).length, 1, 'range strip is embedded once');
+  const p90Svg = exporter.buildMapSvg({ ...base, p90Strip: 'on', mapHeight: 380 }); // pillY=228u needs a taller map
+  assert.match(p90Svg, /线长P90 ≈.* km · .* 条/, 'P90 strip uses shared measured geometry');
+  assert.equal((p90Svg.match(/线长P90 ≈/g) || []).length, 1, 'P90 strip is embedded once');
   assert.equal(exporter.escapeXml('<a>&"'), '&lt;a&gt;&amp;&quot;');
 });
 
