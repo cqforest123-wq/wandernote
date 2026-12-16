@@ -835,6 +835,8 @@ P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`�
 
 **线长均方根条（RMS）**：设置节接在调和平均之后，默认隐藏；预览药丸位于 `pillY=386u`，使用 List 懒滚动，不挤占首屏。`lib/mapPhoto/rmsStrip.js` 逐条复用 `lengthStrip.js` 反投影测量，只计正长度可测折线，按 `RMS=√(平均(长度²))` 计算，并先除以最大长度再平方以避免溢出；未知/不可测长度不计为零，同时披露 `unmeasurableLines`、`skippedPoints`、`validLines`。无可测线显示“无数据”，`rmsKm`/`minKm`/`maxKm` 为 `null`；极小正值以足够精度或科学计数法显示，避免归零。布局逐项复算公式并以浮点容差核对算术平均≤RMS≤最大值、标签数值与条数、药丸居中且全在画布内；不一致不绘制。诚实边界：简化折线反投影近似会低估弯曲，图幅外不计，隐藏线不进统计，只作图面构成参照。bbox 无效、画布小于 300×140 或标签放不下整条时不画、不截断。预览与 SVG/PDF/HTML 导出同源。测试：`scripts/mapPhotoRmsStripTests.mjs`，并纳入 `scripts/mapPhotoP2Tests.mjs` 与 ClassicHalo exporter 注册测试。
 
+**线长反调和平均条**：设置节接在 10% Winsorized 平均条之后，默认隐藏；预览药丸位于 `pillY=540u`。`lib/mapPhoto/contraharmonicMeanStrip.js` 逐条复用 `lengthStrip.js` 反投影测量，只计正长度可测折线，按 `Σ(长度²)/Σ长度` 计算，长线权重更高；先按最大长度归一化再平方和求和，避免溢出。与调和/几何/算术平均及均方根互补。未知/不可测长度不计为零，标签披露可测/不可测/跳点数；无可测线显示“无数据”且统计值为 `null`，极小正值以科学计数法显示。布局逐项复算公式、算术平均≤反调和平均≤最大值、标签及药丸几何，不一致不绘制。简化折线反投影会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。预览与 SVG/PDF/HTML 导出同源；已注册 exporter、P2 与 ClassicHalo。测试：`scripts/mapPhotoContraharmonicMeanStripTests.mjs`。
+
 **线长基尼系数条（Gini coefficient）**：设置节接在线长均方根之后，默认隐藏；预览药丸位于 `pillY=408u`。`lib/mapPhoto/giniStrip.js` 逐条复用 `lengthStrip.js` 反投影测量，只计正长度可测折线；长度升序为 `x₁…xₙ` 后按 `G=(2·Σ(i·xᵢ))/(n·Σx)−(n+1)/n` 计算，`i` 从 1 起。单条和全等长线为 0，理论域为 `[0,(n−1)/n]`；未知/不可测不计为零，标签披露可测线、不可测线与跳点数。无可测线显示“无数据”，`gini` 为 `null`；极小正值使用科学计数法，避免归零。布局逐项复算公式及取值域、标签计数和药丸几何，任一不一致不绘制。预览与 SVG/PDF/HTML 导出同源。测试：`scripts/mapPhotoGiniStripTests.mjs`，并纳入 P2 与 ClassicHalo exporter 测试。
 
 

@@ -88,6 +88,7 @@ import { DEFAULT_SKEWNESS_STRIP, SKEWNESS_STRIP_OPTIONS, skewnessStripLayout, sk
 import { DEFAULT_KURTOSIS_STRIP, KURTOSIS_STRIP_OPTIONS, kurtosisStripLayout, kurtosisStripSummary, normalizeKurtosisStrip } from '../../lib/mapPhoto/kurtosisStrip';
 import { DEFAULT_TRIMEAN_STRIP, TRIMEAN_STRIP_OPTIONS, trimeanStripLayout, trimeanStripSummary, normalizeTrimeanStrip } from '../../lib/mapPhoto/trimeanStrip';
 import { DEFAULT_WINSORIZED_MEAN_STRIP, WINSORIZED_MEAN_STRIP_OPTIONS, winsorizedMeanStripLayout, winsorizedMeanStripSummary, normalizeWinsorizedMeanStrip } from '../../lib/mapPhoto/winsorizedMeanStrip';
+import { DEFAULT_CONTRAHARMONIC_MEAN_STRIP, CONTRAHARMONIC_MEAN_STRIP_OPTIONS, contraharmonicMeanStripLayout, contraharmonicMeanStripSummary, normalizeContraharmonicMeanStrip } from '../../lib/mapPhoto/contraharmonicMeanStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -311,6 +312,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [kurtosisStrip, setKurtosisStrip] = useState(DEFAULT_KURTOSIS_STRIP);
   const [trimeanStrip, setTrimeanStrip] = useState(DEFAULT_TRIMEAN_STRIP);
   const [winsorizedMeanStrip, setWinsorizedMeanStrip] = useState(DEFAULT_WINSORIZED_MEAN_STRIP);
+  const [contraharmonicMeanStrip, setContraharmonicMeanStrip] = useState(DEFAULT_CONTRAHARMONIC_MEAN_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -521,6 +523,7 @@ export default function MapPhotoScreen({ navigation }) {
   const kurtosisStripGrid = kurtosisStripLayout({ kurtosisStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const trimeanStripGrid = trimeanStripLayout({ trimeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const winsorizedMeanStripGrid = winsorizedMeanStripLayout({ winsorizedMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const contraharmonicMeanStripGrid = contraharmonicMeanStripLayout({ contraharmonicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1014,7 +1017,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1712,6 +1715,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={winsorizedMeanStripGrid.pillX} y={winsorizedMeanStripGrid.pillY} width={winsorizedMeanStripGrid.pillW} height={winsorizedMeanStripGrid.pillH} rx={winsorizedMeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={winsorizedMeanStripGrid.bgOpacity} />
               <SvgText x={winsorizedMeanStripGrid.textX} y={winsorizedMeanStripGrid.textY} fill={style.textColor} fillOpacity={winsorizedMeanStripGrid.labelOpacity} fontSize={winsorizedMeanStripGrid.fontSize} textAnchor="middle">{winsorizedMeanStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {contraharmonicMeanStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={contraharmonicMeanStripGrid.pillX} y={contraharmonicMeanStripGrid.pillY} width={contraharmonicMeanStripGrid.pillW} height={contraharmonicMeanStripGrid.pillH} rx={contraharmonicMeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={contraharmonicMeanStripGrid.bgOpacity} />
+              <SvgText x={contraharmonicMeanStripGrid.textX} y={contraharmonicMeanStripGrid.textY} fill={style.textColor} fillOpacity={contraharmonicMeanStripGrid.labelOpacity} fontSize={contraharmonicMeanStripGrid.fontSize} textAnchor="middle">{contraharmonicMeanStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2444,6 +2455,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长 10% Winsorized 平均（当前：{winsorizedMeanStripSummary({ winsorizedMeanStrip })}）将可测线长升序排序，每端 k=floor(0.1×可测条数) 条钳制到第 k+1 小与第 n−k 大的边界值，保留全部条数后取算术平均；k=0 时等于算术平均。标签披露可测、不可测、跳点和钳制条数；未知或不可测长度不计为零，无可测线时显示“无数据”且统计值为 null。计算按最大线长缩放以防溢出，极小正值使用科学计数法。简化折线反投影近似会低估弯曲，图幅外不计，隐藏线不进统计；仅作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长反调和平均条</Text>
+            {CONTRAHARMONIC_MEAN_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, contraharmonicMeanStrip === o.id && s.chipOn]} onPress={() => setContraharmonicMeanStrip(normalizeContraharmonicMeanStrip(o.id))}>
+                <Text style={[s.chipText, contraharmonicMeanStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长反调和平均（当前：{contraharmonicMeanStripSummary({ contraharmonicMeanStrip })}）按 Σ(长度²)/Σ长度计算，长度越长权重越高，补充呈现长线影响。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测长度不计为零，标签披露可测/不可测/跳点数。无可测线显示“无数据”，统计值为 null。先按最大长度归一化再计算，避免平方溢出；极小正值使用科学计数法。布局复算公式、算术平均≤反调和平均≤最大值及标签/药丸几何，不一致不绘制。简化折线反投影近似会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=540u；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
