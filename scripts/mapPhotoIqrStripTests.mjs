@@ -84,7 +84,7 @@ test('预览与导出同源、状态顺序及 exporter 只拼接一次且位于 
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/iqrStrip'"));
   assert.ok(screen.includes('iqrStripLayout({ iqrStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, pinLatLng: pin'));
   assert.equal((exporter.match(/\$\{iqrStripSvg\(/g) || []).length, 1);
   assert.ok(exporter.indexOf('p10StripSvg(state') < exporter.indexOf('iqrStripSvg(state'));
   assert.ok(exporter.includes("from './iqrStrip'"));
