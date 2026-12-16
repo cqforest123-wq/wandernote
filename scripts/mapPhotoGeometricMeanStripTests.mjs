@@ -76,7 +76,7 @@ test('预览与导出接线到同一模块及布局', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/geometricMeanStrip'"));
   assert.ok(screen.includes('geometricMeanStripLayout({ geometricMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, pinLatLng: pin'));
   assert.ok(exporter.includes("from './geometricMeanStrip'"));
   assert.equal((exporter.match(/\$\{geometricMeanStripSvg\(/g) || []).length, 1);
   assert.ok(exporter.indexOf('shortestStripSvg(state') < exporter.indexOf('geometricMeanStripSvg(state'));

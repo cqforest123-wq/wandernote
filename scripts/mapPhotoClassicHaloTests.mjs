@@ -60,6 +60,7 @@ const fixLib = (s) =>
     .replaceAll("from './rmsStrip'", "from './rmsStrip.mjs'")
     .replaceAll("from './giniStrip'", "from './giniStrip.mjs'")
     .replaceAll("from './cvStrip'", "from './cvStrip.mjs'")
+    .replaceAll("from './skewnessStrip'", "from './skewnessStrip.mjs'")
     .replaceAll("from './styles'", "from './styles.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
@@ -112,6 +113,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/harmonicMeanStrip.js'), 'harmonicMeanStr
 copyAsMjs(path.join(root, 'lib/mapPhoto/rmsStrip.js'), 'rmsStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/giniStrip.js'), 'giniStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/cvStrip.js'), 'cvStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/skewnessStrip.js'), 'skewnessStrip.mjs', fixLib);
 // exporter.js also imports expo-file-system / expo-print (only used by the
 // PNG / PDF save paths, not by buildExportHtml); link the real node_modules
 // so the imports resolve exactly as Metro sees them.
@@ -205,4 +207,8 @@ test('Gini strip is registered in the ClassicHalo exporter', () => {
 test('CV strip is registered in the ClassicHalo exporter', () => {
   const svg = buildMapSvg({ ...baseState, cvStrip: 'on', mapHeight: 740 });
   assert.match(svg, /线长变异系数 CV=/);
+});
+test('skewness strip is registered in the ClassicHalo exporter', () => {
+  const svg = buildMapSvg({ ...baseState, skewnessStrip: 'on', mapHeight: 760 });
+  assert.match(svg, /线长偏度 g=/);
 });
