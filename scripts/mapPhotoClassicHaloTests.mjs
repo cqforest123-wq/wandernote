@@ -57,6 +57,7 @@ const fixLib = (s) =>
     .replaceAll("from './shortestStrip'", "from './shortestStrip.mjs'")
     .replaceAll("from './geometricMeanStrip'", "from './geometricMeanStrip.mjs'")
     .replaceAll("from './harmonicMeanStrip'", "from './harmonicMeanStrip.mjs'")
+    .replaceAll("from './rmsStrip'", "from './rmsStrip.mjs'")
     .replaceAll("from './styles'", "from './styles.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
@@ -106,6 +107,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/trimmedMeanStrip.js'), 'trimmedMeanStrip
 copyAsMjs(path.join(root, 'lib/mapPhoto/shortestStrip.js'), 'shortestStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/geometricMeanStrip.js'), 'geometricMeanStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/harmonicMeanStrip.js'), 'harmonicMeanStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/rmsStrip.js'), 'rmsStrip.mjs', fixLib);
 // exporter.js also imports expo-file-system / expo-print (only used by the
 // PNG / PDF save paths, not by buildExportHtml); link the real node_modules
 // so the imports resolve exactly as Metro sees them.
@@ -184,4 +186,9 @@ test('magazine + data templates keep their own halo rules (untouched)', () => {
   });
   assert.ok(data.split('.dataCity{')[1].split('}')[0].includes('text-shadow:0 1px 3px '));
   assert.ok(data.includes('<div class="dataCity">SHENZHEN</div>'));
+});
+
+test('RMS strip is registered in the ClassicHalo exporter', () => {
+  const svg = buildMapSvg({ ...baseState, rmsStrip: 'on', mapHeight: 640 });
+  assert.match(svg, /线长均方根 ≈ .* km · 可测 \d+ 条/);
 });
