@@ -79,6 +79,7 @@ import { DEFAULT_IQR_STRIP, IQR_STRIP_OPTIONS, iqrStripLayout, iqrStripSummary, 
 import { DEFAULT_MAD_STRIP, MAD_STRIP_OPTIONS, madStripLayout, madStripSummary, normalizeMadStrip } from '../../lib/mapPhoto/madStrip';
 import { DEFAULT_TRIMMED_MEAN_STRIP, TRIMMED_MEAN_STRIP_OPTIONS, trimmedMeanStripLayout, trimmedMeanStripSummary, normalizeTrimmedMeanStrip } from '../../lib/mapPhoto/trimmedMeanStrip';
 import { DEFAULT_SHORTEST_STRIP, SHORTEST_STRIP_OPTIONS, shortestStripLayout, shortestStripSummary, normalizeShortestStrip } from '../../lib/mapPhoto/shortestStrip';
+import { DEFAULT_GEOMETRIC_MEAN_STRIP, GEOMETRIC_MEAN_STRIP_OPTIONS, geometricMeanStripLayout, geometricMeanStripSummary, normalizeGeometricMeanStrip } from '../../lib/mapPhoto/geometricMeanStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -293,6 +294,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [madStrip, setMadStrip] = useState(DEFAULT_MAD_STRIP);
   const [trimmedMeanStrip, setTrimmedMeanStrip] = useState(DEFAULT_TRIMMED_MEAN_STRIP);
   const [shortestStrip, setShortestStrip] = useState(DEFAULT_SHORTEST_STRIP);
+  const [geometricMeanStrip, setGeometricMeanStrip] = useState(DEFAULT_GEOMETRIC_MEAN_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -494,6 +496,7 @@ export default function MapPhotoScreen({ navigation }) {
   const madStripGrid = madStripLayout({ madStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const trimmedMeanStripGrid = trimmedMeanStripLayout({ trimmedMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const shortestStripGrid = shortestStripLayout({ shortestStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const geometricMeanStripGrid = geometricMeanStripLayout({ geometricMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -987,7 +990,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1604,6 +1607,16 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={shortestStripGrid.textX} y={shortestStripGrid.textY} fill={style.textColor}
               fillOpacity={shortestStripGrid.labelOpacity} fontSize={shortestStripGrid.fontSize}
               textAnchor="middle">{shortestStripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 线长几何平均条：接在最短线条下方；预览与导出共享布局。 */}
+        {geometricMeanStripGrid ? (
+          <>
+            <Rect x={geometricMeanStripGrid.pillX} y={geometricMeanStripGrid.pillY} width={geometricMeanStripGrid.pillW} height={geometricMeanStripGrid.pillH} rx={geometricMeanStripGrid.pillRx}
+              fill={lengthPillBg(style.textColor)} fillOpacity={geometricMeanStripGrid.bgOpacity} />
+            <SvgText x={geometricMeanStripGrid.textX} y={geometricMeanStripGrid.textY} fill={style.textColor}
+              fillOpacity={geometricMeanStripGrid.labelOpacity} fontSize={geometricMeanStripGrid.fontSize}
+              textAnchor="middle">{geometricMeanStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -2254,6 +2267,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>最短线条（当前：{shortestStripSummary({ shortestStrip })}）逐条测量可见折线长度，只取正长度可测线；并列时保留先出现的一条。零长、未知或不可测线不参与最短值，并披露不可测条数；无可测线时显示“无数据”。极小正值会用足够精度或科学计数法显示，不舍入为零。简化折线反投影近似会低估弯曲，图幅外不计，隐藏线不进统计；只作图面构成参照。默认隐藏；bbox 无效、画布小于 300×140、整条标签放不下或药丸超画布时不画、不截断。预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长几何平均</Text>
+            {GEOMETRIC_MEAN_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, geometricMeanStrip === o.id && s.chipOn]} onPress={() => setGeometricMeanStrip(normalizeGeometricMeanStrip(o.id))}>
+                <Text style={[s.chipText, geometricMeanStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长几何平均（当前：{geometricMeanStripSummary({ geometricMeanStrip })}）逐条复用反投影测量，只计正长度可测折线，按 exp(平均 ln 长度) 计算；未知或不可测线不计为零并披露条数。无可测线显示“无数据”，数值为 null；极小正值不舍入成零。逐项复算公式、最小值≤几何平均≤最大值、标签数值与可测条数，并校验药丸居中且位于画布内。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
