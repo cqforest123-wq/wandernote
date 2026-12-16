@@ -85,6 +85,7 @@ import { DEFAULT_RMS_STRIP, RMS_STRIP_OPTIONS, rmsStripLayout, rmsStripSummary, 
 import { DEFAULT_GINI_STRIP, GINI_STRIP_OPTIONS, giniStripLayout, giniStripSummary, normalizeGiniStrip } from '../../lib/mapPhoto/giniStrip';
 import { DEFAULT_CV_STRIP, CV_STRIP_OPTIONS, cvStripLayout, cvStripSummary, normalizeCvStrip } from '../../lib/mapPhoto/cvStrip';
 import { DEFAULT_SKEWNESS_STRIP, SKEWNESS_STRIP_OPTIONS, skewnessStripLayout, skewnessStripSummary, normalizeSkewnessStrip } from '../../lib/mapPhoto/skewnessStrip';
+import { DEFAULT_KURTOSIS_STRIP, KURTOSIS_STRIP_OPTIONS, kurtosisStripLayout, kurtosisStripSummary, normalizeKurtosisStrip } from '../../lib/mapPhoto/kurtosisStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -305,6 +306,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [giniStrip, setGiniStrip] = useState(DEFAULT_GINI_STRIP);
   const [cvStrip, setCvStrip] = useState(DEFAULT_CV_STRIP);
   const [skewnessStrip, setSkewnessStrip] = useState(DEFAULT_SKEWNESS_STRIP);
+  const [kurtosisStrip, setKurtosisStrip] = useState(DEFAULT_KURTOSIS_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -512,6 +514,7 @@ export default function MapPhotoScreen({ navigation }) {
   const giniStripGrid = giniStripLayout({ giniStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const cvStripGrid = cvStripLayout({ cvStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const skewnessStripGrid = skewnessStripLayout({ skewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const kurtosisStripGrid = kurtosisStripLayout({ kurtosisStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1005,7 +1008,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1679,6 +1682,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={skewnessStripGrid.pillX} y={skewnessStripGrid.pillY} width={skewnessStripGrid.pillW} height={skewnessStripGrid.pillH} rx={skewnessStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={skewnessStripGrid.bgOpacity} />
               <SvgText x={skewnessStripGrid.textX} y={skewnessStripGrid.textY} fill={style.textColor} fillOpacity={skewnessStripGrid.labelOpacity} fontSize={skewnessStripGrid.fontSize} textAnchor="middle">{skewnessStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {kurtosisStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={kurtosisStripGrid.pillX} y={kurtosisStripGrid.pillY} width={kurtosisStripGrid.pillW} height={kurtosisStripGrid.pillH} rx={kurtosisStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={kurtosisStripGrid.bgOpacity} />
+              <SvgText x={kurtosisStripGrid.textX} y={kurtosisStripGrid.textY} fill={style.textColor} fillOpacity={kurtosisStripGrid.labelOpacity} fontSize={kurtosisStripGrid.fontSize} textAnchor="middle">{kurtosisStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2384,6 +2395,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长偏度（当前：{skewnessStripSummary({ skewnessStrip })}）逐条复用 lengthStrip 反投影测量，只计正长度可测折线；总体矩偏度 g=m3/m2^(3/2)，中心矩除以 n，按最大长度缩放后计算以避免溢出且偏度不随尺度改变。未知或不可测线不计为零，并披露可测/不可测线数与跳点数。无可测线、单条线或全部等长时偏度为 null，显示无数据/不可定义；正值为右偏、负值为左偏，|g|&lt;0.1 为近对称。极小或极大数值使用科学计数法。逐项复算公式、缩放不变性、标签与药丸几何，不一致不绘制。简化折线反投影会低估弯曲，图幅外和隐藏线不计；仅作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长超额峰度</Text>
+            {KURTOSIS_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, kurtosisStrip === o.id && s.chipOn]} onPress={() => setKurtosisStrip(normalizeKurtosisStrip(o.id))}>
+                <Text style={[s.chipText, kurtosisStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长超额峰度（当前：{kurtosisStripSummary({ kurtosisStrip })}）逐条复用 lengthStrip 反投影测量，只计正长度可测折线；总体矩超额峰度 κ=m4/m2²−3，中心矩除以 n，按最大线长归一化防溢出且尺度不变。未知或不可测线不计为零，披露可测/不可测/跳点数。少于两条或 m2≤1e-24（含等长浮点噪声）时 κ=null，显示无数据/不可定义；κ&gt;0.5 为尖峰，κ&lt;−0.5 为平坦，其间近正态；极小/极大值带符号科学计数显示。逐项复算公式、m2/m4、半尺度不变性、标签与药丸几何，不一致不绘制；360u 标签超宽时精简，仍放不下则不画。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>

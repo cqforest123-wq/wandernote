@@ -54,7 +54,7 @@ test('预览与导出同源、状态传递且导出片段只拼接一次', () =>
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/longestStrip'"));
   assert.ok(screen.includes('longestStripLayout({ longestStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, pinLatLng: pin'));
   assert.ok(exporter.includes("from './longestStrip'"));
   assert.equal((exporter.match(/\$\{longestStripSvg\(/g) || []).length, 1);
 });
