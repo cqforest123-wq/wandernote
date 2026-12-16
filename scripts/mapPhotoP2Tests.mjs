@@ -68,6 +68,7 @@ const fixLib = (s) =>
     .replaceAll("from './cvStrip'", "from './cvStrip.mjs'")
     .replaceAll("from './skewnessStrip'", "from './skewnessStrip.mjs'")
     .replaceAll("from './kurtosisStrip'", "from './kurtosisStrip.mjs'")
+    .replaceAll("from './trimeanStrip'", "from './trimeanStrip.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
@@ -98,7 +99,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'madStrip', 'trimmedMeanStrip', 'shortestStrip', 'geometricMeanStrip', 'harmonicMeanStrip', 'rmsStrip', 'giniStrip', 'cvStrip', 'skewnessStrip', 'kurtosisStrip', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'madStrip', 'trimmedMeanStrip', 'shortestStrip', 'geometricMeanStrip', 'harmonicMeanStrip', 'rmsStrip', 'giniStrip', 'cvStrip', 'skewnessStrip', 'kurtosisStrip', 'trimeanStrip', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
@@ -374,6 +375,9 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   const kurtosisSvg = exporter.buildMapSvg({ ...base, skewnessStrip: 'on', kurtosisStrip: 'on', mapHeight: 800 });
   assert.match(kurtosisSvg, /线长峰度 κ=/);
   assert.ok(kurtosisSvg.indexOf('线长偏度 g=') < kurtosisSvg.indexOf('线长峰度 κ='));
+  const trimeanSvg = exporter.buildMapSvg({ ...base, kurtosisStrip: 'on', trimeanStrip: 'on', mapHeight: 820 });
+  assert.match(trimeanSvg, /线长三均值 ≈/);
+  assert.ok(trimeanSvg.indexOf('线长峰度 κ=') < trimeanSvg.indexOf('线长三均值 ≈'));
   assert.ok(iqrSvg.indexOf('线长P10') >= 0 && iqrSvg.indexOf('线长P10') < iqrSvg.indexOf('线长IQR'));
   assert.match(p10Svg, /线长P10 ≈.* km · 可测 .* 条/, 'P10 strip uses shared measured geometry');
   assert.equal((p10Svg.match(/线长P10 ≈/g) || []).length, 1, 'P10 strip is embedded once');

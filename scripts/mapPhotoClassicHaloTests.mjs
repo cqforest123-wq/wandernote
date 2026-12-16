@@ -62,6 +62,7 @@ const fixLib = (s) =>
     .replaceAll("from './cvStrip'", "from './cvStrip.mjs'")
     .replaceAll("from './skewnessStrip'", "from './skewnessStrip.mjs'")
     .replaceAll("from './kurtosisStrip'", "from './kurtosisStrip.mjs'")
+    .replaceAll("from './trimeanStrip'", "from './trimeanStrip.mjs'")
     .replaceAll("from './styles'", "from './styles.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
@@ -116,6 +117,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/giniStrip.js'), 'giniStrip.mjs', fixLib)
 copyAsMjs(path.join(root, 'lib/mapPhoto/cvStrip.js'), 'cvStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/skewnessStrip.js'), 'skewnessStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/kurtosisStrip.js'), 'kurtosisStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/trimeanStrip.js'), 'trimeanStrip.mjs', fixLib);
 // exporter.js also imports expo-file-system / expo-print (only used by the
 // PNG / PDF save paths, not by buildExportHtml); link the real node_modules
 // so the imports resolve exactly as Metro sees them.
@@ -217,4 +219,8 @@ test('skewness strip is registered in the ClassicHalo exporter', () => {
 test('kurtosis strip is registered in the ClassicHalo exporter', () => {
   const svg = buildMapSvg({ ...baseState, kurtosisStrip: 'on', mapHeight: 780 });
   assert.match(svg, /线长峰度 κ=/);
+});
+test('trimean strip is registered in the ClassicHalo exporter', () => {
+  const svg = buildMapSvg({ ...baseState, trimeanStrip: 'on', mapHeight: 820 });
+  assert.match(svg, /线长三均值 ≈/);
 });
