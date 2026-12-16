@@ -78,6 +78,7 @@ import { DEFAULT_P10_STRIP, P10_STRIP_OPTIONS, p10StripLayout, p10StripSummary, 
 import { DEFAULT_IQR_STRIP, IQR_STRIP_OPTIONS, iqrStripLayout, iqrStripSummary, normalizeIqrStrip } from '../../lib/mapPhoto/iqrStrip';
 import { DEFAULT_MAD_STRIP, MAD_STRIP_OPTIONS, madStripLayout, madStripSummary, normalizeMadStrip } from '../../lib/mapPhoto/madStrip';
 import { DEFAULT_TRIMMED_MEAN_STRIP, TRIMMED_MEAN_STRIP_OPTIONS, trimmedMeanStripLayout, trimmedMeanStripSummary, normalizeTrimmedMeanStrip } from '../../lib/mapPhoto/trimmedMeanStrip';
+import { DEFAULT_SHORTEST_STRIP, SHORTEST_STRIP_OPTIONS, shortestStripLayout, shortestStripSummary, normalizeShortestStrip } from '../../lib/mapPhoto/shortestStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -291,6 +292,7 @@ export default function MapPhotoScreen({ navigation }) {
   // 线长 MAD 使用同一逐条测量口径，默认隐藏。
   const [madStrip, setMadStrip] = useState(DEFAULT_MAD_STRIP);
   const [trimmedMeanStrip, setTrimmedMeanStrip] = useState(DEFAULT_TRIMMED_MEAN_STRIP);
+  const [shortestStrip, setShortestStrip] = useState(DEFAULT_SHORTEST_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -491,6 +493,7 @@ export default function MapPhotoScreen({ navigation }) {
   const iqrStripGrid = iqrStripLayout({ iqrStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const madStripGrid = madStripLayout({ madStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const trimmedMeanStripGrid = trimmedMeanStripLayout({ trimmedMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const shortestStripGrid = shortestStripLayout({ shortestStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -984,7 +987,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1591,6 +1594,16 @@ export default function MapPhotoScreen({ navigation }) {
             <SvgText x={trimmedMeanStripGrid.textX} y={trimmedMeanStripGrid.textY} fill={style.textColor}
               fillOpacity={trimmedMeanStripGrid.labelOpacity} fontSize={trimmedMeanStripGrid.fontSize}
               textAnchor="middle">{trimmedMeanStripGrid.label}</SvgText>
+          </>
+        ) : null}
+        {/* 最短线条条：接在截尾平均条下方；预览与导出共享布局。 */}
+        {shortestStripGrid ? (
+          <>
+            <Rect x={shortestStripGrid.pillX} y={shortestStripGrid.pillY} width={shortestStripGrid.pillW} height={shortestStripGrid.pillH} rx={shortestStripGrid.pillRx}
+              fill={lengthPillBg(style.textColor)} fillOpacity={shortestStripGrid.bgOpacity} />
+            <SvgText x={shortestStripGrid.textX} y={shortestStripGrid.textY} fill={style.textColor}
+              fillOpacity={shortestStripGrid.labelOpacity} fontSize={shortestStripGrid.fontSize}
+              textAnchor="middle">{shortestStripGrid.label}</SvgText>
           </>
         ) : null}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
@@ -2232,6 +2245,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长 10% 截尾平均（当前：{trimmedMeanStripSummary({ trimmedMeanStrip })}）将可测线长排序后，每端各截去 floor(0.1×可测条数) 条，对保留线长取算术平均；可测条数少于 10 时截尾数为 0，结果等于普通平均。未知或不可测长度不计为零，单独披露不可测条数与跳过点数；无可测线时显示“无数据”，数值字段为 null。简化折线反投影近似会低估弯曲，图幅外不计，隐藏线不进统计；只作图面构成参照。默认隐藏；bbox 无效、画布小于 300×140 或整条标签放不下时不画、不截断。预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>最短线条</Text>
+            {SHORTEST_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, shortestStrip === o.id && s.chipOn]} onPress={() => setShortestStrip(normalizeShortestStrip(o.id))}>
+                <Text style={[s.chipText, shortestStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>最短线条（当前：{shortestStripSummary({ shortestStrip })}）逐条测量可见折线长度，只取正长度可测线；并列时保留先出现的一条。零长、未知或不可测线不参与最短值，并披露不可测条数；无可测线时显示“无数据”。极小正值会用足够精度或科学计数法显示，不舍入为零。简化折线反投影近似会低估弯曲，图幅外不计，隐藏线不进统计；只作图面构成参照。默认隐藏；bbox 无效、画布小于 300×140、整条标签放不下或药丸超画布时不画、不截断。预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>

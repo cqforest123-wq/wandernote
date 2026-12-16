@@ -60,6 +60,7 @@ const fixLib = (s) =>
     .replaceAll("from './iqrStrip'", "from './iqrStrip.mjs'")
     .replaceAll("from './madStrip'", "from './madStrip.mjs'")
     .replaceAll("from './trimmedMeanStrip'", "from './trimmedMeanStrip.mjs'")
+    .replaceAll("from './shortestStrip'", "from './shortestStrip.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
@@ -90,7 +91,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'madStrip', 'trimmedMeanStrip', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'madStrip', 'trimmedMeanStrip', 'shortestStrip', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
@@ -338,6 +339,10 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   assert.match(trimmedMeanSvg, /线长10%截尾平均 ≈.* km · 可测/);
   assert.equal((trimmedMeanSvg.match(/线长10%截尾平均 ≈/g) || []).length, 1);
   assert.ok(trimmedMeanSvg.indexOf('线长MAD') < trimmedMeanSvg.indexOf('线长10%截尾平均'));
+  const shortestSvg = exporter.buildMapSvg({ ...base, trimmedMeanStrip: 'on', shortestStrip: 'on', mapHeight: 560 });
+  assert.match(shortestSvg, /最短线条 ≈ .* km · /);
+  assert.equal((shortestSvg.match(/最短线条 ≈/g) || []).length, 1);
+  assert.ok(shortestSvg.indexOf('线长10%截尾平均') < shortestSvg.indexOf('最短线条'));
   assert.ok(iqrSvg.indexOf('线长P10') >= 0 && iqrSvg.indexOf('线长P10') < iqrSvg.indexOf('线长IQR'));
   assert.match(p10Svg, /线长P10 ≈.* km · 可测 .* 条/, 'P10 strip uses shared measured geometry');
   assert.equal((p10Svg.match(/线长P10 ≈/g) || []).length, 1, 'P10 strip is embedded once');
