@@ -101,7 +101,7 @@ test('标签分档、极小 CV 不归零，SVG 标签仅出现一次；预览与
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/stddevStrip'"));
   assert.ok(screen.includes('stddevStripLayout({ stddevStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, pinLatLng: pin'));
   assert.equal((exporter.match(/\$\{stddevStripSvg\(/g) || []).length, 1);
   assert.ok(exporter.indexOf('quartileStripSvg(state') < exporter.indexOf('stddevStripSvg(state'));
 });
