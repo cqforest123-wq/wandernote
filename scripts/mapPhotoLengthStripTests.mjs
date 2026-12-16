@@ -121,7 +121,7 @@ test('预览、导出引用同一模块并传入相同折线与 bbox', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/lengthStrip'"));
   assert.ok(screen.includes('lengthStripLayout({ lengthStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, pinLatLng: pin'));
   assert.ok(exporter.includes("from './lengthStrip'"));
   assert.ok(exporter.includes('lengthStripSvg(state, state.polylines, state.bbox || preset.data?.properties?.bbox, mapWidth, mapHeight, textColor, state.mapOffsetY || 0)'));
 });

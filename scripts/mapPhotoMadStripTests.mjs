@@ -84,7 +84,7 @@ test('pillY 随等比缩放，SVG 同源、顺序与源码守卫', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/madStrip'"));
   assert.ok(screen.includes('madStripLayout({ madStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('p10Strip, iqrStrip, madStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('p10Strip, iqrStrip, madStrip, trimmedMeanStrip, pinLatLng: pin'));
   assert.equal((exporter.match(/\$\{madStripSvg\(/g) || []).length, 1);
   assert.ok(exporter.indexOf('iqrStripSvg(state') < exporter.indexOf('madStripSvg(state'));
   assert.ok(exporter.includes("from './madStrip'"));
