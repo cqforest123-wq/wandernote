@@ -64,6 +64,7 @@ const fixLib = (s) =>
     .replaceAll("from './geometricMeanStrip'", "from './geometricMeanStrip.mjs'")
     .replaceAll("from './harmonicMeanStrip'", "from './harmonicMeanStrip.mjs'")
     .replaceAll("from './rmsStrip'", "from './rmsStrip.mjs'")
+    .replaceAll("from './giniStrip'", "from './giniStrip.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll("from './osm'", "from './osm.mjs'")
     .replaceAll("from './cache'", "from './cache.mjs'")
@@ -94,7 +95,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'madStrip', 'trimmedMeanStrip', 'shortestStrip', 'geometricMeanStrip', 'harmonicMeanStrip', 'rmsStrip', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'madStrip', 'trimmedMeanStrip', 'shortestStrip', 'geometricMeanStrip', 'harmonicMeanStrip', 'rmsStrip', 'giniStrip', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
@@ -358,6 +359,9 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   assert.match(rmsSvg, /线长均方根 ≈ .* km · 可测 \d+ 条/);
   assert.equal((rmsSvg.match(/线长均方根 ≈/g) || []).length, 1);
   assert.ok(rmsSvg.indexOf('线长调和平均') < rmsSvg.indexOf('线长均方根'));
+  const giniSvg = exporter.buildMapSvg({ ...base, rmsStrip: 'on', giniStrip: 'on', mapHeight: 700 });
+  assert.match(giniSvg, /线长基尼系数 G=.* · 可测 \d+ 条/);
+  assert.ok(giniSvg.indexOf('线长均方根') < giniSvg.indexOf('线长基尼系数'));
   assert.ok(iqrSvg.indexOf('线长P10') >= 0 && iqrSvg.indexOf('线长P10') < iqrSvg.indexOf('线长IQR'));
   assert.match(p10Svg, /线长P10 ≈.* km · 可测 .* 条/, 'P10 strip uses shared measured geometry');
   assert.equal((p10Svg.match(/线长P10 ≈/g) || []).length, 1, 'P10 strip is embedded once');

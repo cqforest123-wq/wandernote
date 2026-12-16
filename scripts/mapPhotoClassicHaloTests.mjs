@@ -58,6 +58,7 @@ const fixLib = (s) =>
     .replaceAll("from './geometricMeanStrip'", "from './geometricMeanStrip.mjs'")
     .replaceAll("from './harmonicMeanStrip'", "from './harmonicMeanStrip.mjs'")
     .replaceAll("from './rmsStrip'", "from './rmsStrip.mjs'")
+    .replaceAll("from './giniStrip'", "from './giniStrip.mjs'")
     .replaceAll("from './styles'", "from './styles.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
@@ -108,6 +109,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/shortestStrip.js'), 'shortestStrip.mjs',
 copyAsMjs(path.join(root, 'lib/mapPhoto/geometricMeanStrip.js'), 'geometricMeanStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/harmonicMeanStrip.js'), 'harmonicMeanStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/rmsStrip.js'), 'rmsStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/giniStrip.js'), 'giniStrip.mjs', fixLib);
 // exporter.js also imports expo-file-system / expo-print (only used by the
 // PNG / PDF save paths, not by buildExportHtml); link the real node_modules
 // so the imports resolve exactly as Metro sees them.
@@ -191,4 +193,9 @@ test('magazine + data templates keep their own halo rules (untouched)', () => {
 test('RMS strip is registered in the ClassicHalo exporter', () => {
   const svg = buildMapSvg({ ...baseState, rmsStrip: 'on', mapHeight: 640 });
   assert.match(svg, /线长均方根 ≈ .* km · 可测 \d+ 条/);
+});
+
+test('Gini strip is registered in the ClassicHalo exporter', () => {
+  const svg = buildMapSvg({ ...baseState, giniStrip: 'on', mapHeight: 680 });
+  assert.match(svg, /线长基尼系数 G=.* · 可测 \d+ 条/);
 });
