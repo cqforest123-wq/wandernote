@@ -59,6 +59,7 @@ const fixLib = (s) =>
     .replaceAll("from './harmonicMeanStrip'", "from './harmonicMeanStrip.mjs'")
     .replaceAll("from './rmsStrip'", "from './rmsStrip.mjs'")
     .replaceAll("from './giniStrip'", "from './giniStrip.mjs'")
+    .replaceAll("from './cvStrip'", "from './cvStrip.mjs'")
     .replaceAll("from './styles'", "from './styles.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
@@ -110,6 +111,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/geometricMeanStrip.js'), 'geometricMeanS
 copyAsMjs(path.join(root, 'lib/mapPhoto/harmonicMeanStrip.js'), 'harmonicMeanStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/rmsStrip.js'), 'rmsStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/giniStrip.js'), 'giniStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/cvStrip.js'), 'cvStrip.mjs', fixLib);
 // exporter.js also imports expo-file-system / expo-print (only used by the
 // PNG / PDF save paths, not by buildExportHtml); link the real node_modules
 // so the imports resolve exactly as Metro sees them.
@@ -198,4 +200,9 @@ test('RMS strip is registered in the ClassicHalo exporter', () => {
 test('Gini strip is registered in the ClassicHalo exporter', () => {
   const svg = buildMapSvg({ ...baseState, giniStrip: 'on', mapHeight: 680 });
   assert.match(svg, /线长基尼系数 G=.* · 可测 \d+ 条/);
+});
+
+test('CV strip is registered in the ClassicHalo exporter', () => {
+  const svg = buildMapSvg({ ...baseState, cvStrip: 'on', mapHeight: 740 });
+  assert.match(svg, /线长变异系数 CV=/);
 });
