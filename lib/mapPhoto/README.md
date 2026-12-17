@@ -862,3 +862,5 @@ P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`�
 `meanAbsoluteDeviationStrip.js` 逐条复用 `lengthStrip` 的反投影测量，计算正长度可测折线到算术平均的平均绝对距离 AAD。默认隐藏；无可测线统计值为 null，标签披露可测、不可测和跳点数。预览与 SVG、PDF、HTML 导出共用同一布局，位于中程条下方（pillY=650u）。
 
 **线长 Pearson 第二偏度条（Pearson median skewness）**：`pearsonSkewnessStrip.js` 对线长数组聚合，按 `S=3×(均值−中位数)/总体标准差σ` 计算，偶数条线的中位数取中间两值平均，与 `medianStrip` 一致。只计有限正长度；未知值和无效值分别计数，且可测、未知、无效之和必须等于总条数。有效样本不足两条或 `σ=0` 时结果为 `null` 并披露原因，不用 0 代替；有效系数满足 `|S|≤3`。它不同于三阶中心矩偏度 `g=m3/σ³`，也不同于使用四分位数的 Bowley 偏度 `B=(Q3+Q1−2×median)/(Q3−Q1)`。默认关闭，设置节接在平均绝对偏差条后；预览与 SVG/PDF/HTML 导出共用同一布局，pillY=672u。测试：`scripts/mapPhotoPearsonSkewnessStripTests.mjs`。
+
+**线长 Theil T 不均等条**：在线长基尼系数之后新增设置项，默认关闭，不影响首屏；预览条位于 `pillY=430u`。`theilStrip.js` 对当前可见简化折线逐条反投影测长，Theil T 按 `Σ pᵢ ln(xᵢ/均值)` 计算，`pᵢ=xᵢ/Σx`。与基尼系数通过排序后的累计差距衡量不均等不同，Theil T 来自信息熵偏离，具有可分解性。有效线要求至少两个有效坐标点且长度为正；缺少点数据记未知，坐标无效/不足两点记无效，零长线单列非正。有效、未知、无效之和必须等于输入线条总数；无效数包含非正线，标签同时单独披露其中非正线数；样本少于 2 条或均值为零时 Theil T 为 `null` 并在标签披露原因，不把未知或无效值伪装为 0。基于简化折线的图面估算，弯曲可能被低估，图幅外与隐藏线不计。预览、SVG/PDF/HTML 导出调用同一布局与 SVG。测试：`scripts/mapPhotoTheilStripTests.mjs`。
