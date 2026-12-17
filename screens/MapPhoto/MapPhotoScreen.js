@@ -90,6 +90,7 @@ import { DEFAULT_TRIMEAN_STRIP, TRIMEAN_STRIP_OPTIONS, trimeanStripLayout, trime
 import { DEFAULT_WINSORIZED_MEAN_STRIP, WINSORIZED_MEAN_STRIP_OPTIONS, winsorizedMeanStripLayout, winsorizedMeanStripSummary, normalizeWinsorizedMeanStrip } from '../../lib/mapPhoto/winsorizedMeanStrip';
 import { DEFAULT_CONTRAHARMONIC_MEAN_STRIP, CONTRAHARMONIC_MEAN_STRIP_OPTIONS, contraharmonicMeanStripLayout, contraharmonicMeanStripSummary, normalizeContraharmonicMeanStrip } from '../../lib/mapPhoto/contraharmonicMeanStrip';
 import { DEFAULT_MIDHINGE_STRIP, MIDHINGE_STRIP_OPTIONS, midhingeStripLayout, midhingeStripSummary, normalizeMidhingeStrip } from '../../lib/mapPhoto/midhingeStrip';
+import { DEFAULT_QUARTILE_DISPERSION_STRIP, QUARTILE_DISPERSION_STRIP_OPTIONS, quartileDispersionStripLayout, quartileDispersionStripSummary, normalizeQuartileDispersionStrip } from '../../lib/mapPhoto/quartileDispersionStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -315,6 +316,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [winsorizedMeanStrip, setWinsorizedMeanStrip] = useState(DEFAULT_WINSORIZED_MEAN_STRIP);
   const [contraharmonicMeanStrip, setContraharmonicMeanStrip] = useState(DEFAULT_CONTRAHARMONIC_MEAN_STRIP);
   const [midhingeStrip, setMidhingeStrip] = useState(DEFAULT_MIDHINGE_STRIP);
+  const [quartileDispersionStrip, setQuartileDispersionStrip] = useState(DEFAULT_QUARTILE_DISPERSION_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -527,6 +529,7 @@ export default function MapPhotoScreen({ navigation }) {
   const winsorizedMeanStripGrid = winsorizedMeanStripLayout({ winsorizedMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const contraharmonicMeanStripGrid = contraharmonicMeanStripLayout({ contraharmonicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const midhingeStripGrid = midhingeStripLayout({ midhingeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const quartileDispersionStripGrid = quartileDispersionStripLayout({ quartileDispersionStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1020,7 +1023,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1734,6 +1737,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={midhingeStripGrid.pillX} y={midhingeStripGrid.pillY} width={midhingeStripGrid.pillW} height={midhingeStripGrid.pillH} rx={midhingeStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={midhingeStripGrid.bgOpacity} />
               <SvgText x={midhingeStripGrid.textX} y={midhingeStripGrid.textY} fill={style.textColor} fillOpacity={midhingeStripGrid.labelOpacity} fontSize={midhingeStripGrid.fontSize} textAnchor="middle">{midhingeStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {quartileDispersionStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={quartileDispersionStripGrid.pillX} y={quartileDispersionStripGrid.pillY} width={quartileDispersionStripGrid.pillW} height={quartileDispersionStripGrid.pillH} rx={quartileDispersionStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={quartileDispersionStripGrid.bgOpacity} />
+              <SvgText x={quartileDispersionStripGrid.textX} y={quartileDispersionStripGrid.textY} fill={style.textColor} fillOpacity={quartileDispersionStripGrid.labelOpacity} fontSize={quartileDispersionStripGrid.fontSize} textAnchor="middle">{quartileDispersionStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2484,6 +2495,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长中列数（当前：{midhingeStripSummary({ midhingeStrip })}）定义为（Q1+Q3）/2，Q1/Q3 采用 type-7 线性插值，与四分位、IQR、三均值同口径，可补充概括分布中心。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 Q1、Q3 和中列数均为 null 并显示“无数据”；单条线两端四分位等于该长度。极小正值以科学计数法显示。布局复算分位数公式、中列数及 Q1≤中列数≤Q3、标签和药丸几何，不一致不绘制。简化折线反投影近似会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=562u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长四分位离散系数</Text>
+            {QUARTILE_DISPERSION_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, quartileDispersionStrip === o.id && s.chipOn]} onPress={() => setQuartileDispersionStrip(normalizeQuartileDispersionStrip(o.id))}>
+                <Text style={[s.chipText, quartileDispersionStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长四分位离散系数（当前：{quartileDispersionStripSummary({ quartileDispersionStrip })}）QCD=(Q3−Q1)/(Q3+Q1)，Q1/Q3 采用 type-7 线性插值，是稳健的相对离散度，与 CV、基尼系数和 IQR 互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 q1/q3/qcd 为 null 并显示“无数据”；单条或全等长时 QCD=0，极小正值不归零并以百分比显示。布局逐项复算分位数、QCD、0≤QCD&lt;1、Q1≤Q3、标签与药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=584u；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
