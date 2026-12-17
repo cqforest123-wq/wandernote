@@ -91,6 +91,7 @@ import { DEFAULT_WINSORIZED_MEAN_STRIP, WINSORIZED_MEAN_STRIP_OPTIONS, winsorize
 import { DEFAULT_CONTRAHARMONIC_MEAN_STRIP, CONTRAHARMONIC_MEAN_STRIP_OPTIONS, contraharmonicMeanStripLayout, contraharmonicMeanStripSummary, normalizeContraharmonicMeanStrip } from '../../lib/mapPhoto/contraharmonicMeanStrip';
 import { DEFAULT_MIDHINGE_STRIP, MIDHINGE_STRIP_OPTIONS, midhingeStripLayout, midhingeStripSummary, normalizeMidhingeStrip } from '../../lib/mapPhoto/midhingeStrip';
 import { DEFAULT_QUARTILE_DISPERSION_STRIP, QUARTILE_DISPERSION_STRIP_OPTIONS, quartileDispersionStripLayout, quartileDispersionStripSummary, normalizeQuartileDispersionStrip } from '../../lib/mapPhoto/quartileDispersionStrip';
+import { DEFAULT_BOWLEY_SKEWNESS_STRIP, BOWLEY_SKEWNESS_STRIP_OPTIONS, bowleySkewnessStripLayout, bowleySkewnessStripSummary, normalizeBowleySkewnessStrip } from '../../lib/mapPhoto/bowleySkewnessStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -317,6 +318,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [contraharmonicMeanStrip, setContraharmonicMeanStrip] = useState(DEFAULT_CONTRAHARMONIC_MEAN_STRIP);
   const [midhingeStrip, setMidhingeStrip] = useState(DEFAULT_MIDHINGE_STRIP);
   const [quartileDispersionStrip, setQuartileDispersionStrip] = useState(DEFAULT_QUARTILE_DISPERSION_STRIP);
+  const [bowleySkewnessStrip, setBowleySkewnessStrip] = useState(DEFAULT_BOWLEY_SKEWNESS_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -530,6 +532,7 @@ export default function MapPhotoScreen({ navigation }) {
   const contraharmonicMeanStripGrid = contraharmonicMeanStripLayout({ contraharmonicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const midhingeStripGrid = midhingeStripLayout({ midhingeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const quartileDispersionStripGrid = quartileDispersionStripLayout({ quartileDispersionStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const bowleySkewnessStripGrid = bowleySkewnessStripLayout({ bowleySkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1023,7 +1026,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1745,6 +1748,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={quartileDispersionStripGrid.pillX} y={quartileDispersionStripGrid.pillY} width={quartileDispersionStripGrid.pillW} height={quartileDispersionStripGrid.pillH} rx={quartileDispersionStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={quartileDispersionStripGrid.bgOpacity} />
               <SvgText x={quartileDispersionStripGrid.textX} y={quartileDispersionStripGrid.textY} fill={style.textColor} fillOpacity={quartileDispersionStripGrid.labelOpacity} fontSize={quartileDispersionStripGrid.fontSize} textAnchor="middle">{quartileDispersionStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {bowleySkewnessStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={bowleySkewnessStripGrid.pillX} y={bowleySkewnessStripGrid.pillY} width={bowleySkewnessStripGrid.pillW} height={bowleySkewnessStripGrid.pillH} rx={bowleySkewnessStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={bowleySkewnessStripGrid.bgOpacity} />
+              <SvgText x={bowleySkewnessStripGrid.textX} y={bowleySkewnessStripGrid.textY} fill={style.textColor} fillOpacity={bowleySkewnessStripGrid.labelOpacity} fontSize={bowleySkewnessStripGrid.fontSize} textAnchor="middle">{bowleySkewnessStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2504,6 +2515,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长四分位离散系数（当前：{quartileDispersionStripSummary({ quartileDispersionStrip })}）QCD=(Q3−Q1)/(Q3+Q1)，Q1/Q3 采用 type-7 线性插值，是稳健的相对离散度，与 CV、基尼系数和 IQR 互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 q1/q3/qcd 为 null 并显示“无数据”；单条或全等长时 QCD=0，极小正值不归零并以百分比显示。布局逐项复算分位数、QCD、0≤QCD&lt;1、Q1≤Q3、标签与药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=584u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长四分位偏度条</Text>
+            {BOWLEY_SKEWNESS_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, bowleySkewnessStrip === o.id && s.chipOn]} onPress={() => setBowleySkewnessStrip(normalizeBowleySkewnessStrip(o.id))}>
+                <Text style={[s.chipText, bowleySkewnessStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长四分位偏度（当前：{bowleySkewnessStripSummary({ bowleySkewnessStrip })}）Bowley B=(Q3+Q1−2×median)/(Q3−Q1)，使用 type-7 的 Q1、中位数和 Q3，稳健且有界于 −1 至 +1，与矩偏度互补。只计正长度可测折线，未知/不可测不计为零，并披露可测/不可测/跳点数。无可测线或 IQR=0 时分位数按可用数据如实报告，B 为 null 且标签显示“无数据”。数值带符号，小于 0.001 的非零值以科学计数法显示。逐项复算分位数、范围、公式、标签和药丸几何；不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=606u；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
