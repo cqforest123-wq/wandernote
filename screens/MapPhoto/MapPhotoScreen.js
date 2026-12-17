@@ -85,6 +85,7 @@ import { DEFAULT_RMS_STRIP, RMS_STRIP_OPTIONS, rmsStripLayout, rmsStripSummary, 
 import { DEFAULT_GINI_STRIP, GINI_STRIP_OPTIONS, giniStripLayout, giniStripSummary, normalizeGiniStrip } from '../../lib/mapPhoto/giniStrip';
 import { DEFAULT_THEIL_STRIP, THEIL_STRIP_OPTIONS, theilStripLayout, normalizeTheilStrip } from '../../lib/mapPhoto/theilStrip';
 import { DEFAULT_ATKINSON_STRIP, ATKINSON_STRIP_OPTIONS, atkinsonStripLayout, normalizeAtkinsonStrip } from '../../lib/mapPhoto/atkinsonStrip';
+import { DEFAULT_HODGES_LEHMANN_STRIP, HODGES_LEHMANN_STRIP_OPTIONS, hodgesLehmannStripLayout, normalizeHodgesLehmannStrip } from '../../lib/mapPhoto/hodgesLehmannStrip';
 import { DEFAULT_CV_STRIP, CV_STRIP_OPTIONS, cvStripLayout, cvStripSummary, normalizeCvStrip } from '../../lib/mapPhoto/cvStrip';
 import { DEFAULT_SKEWNESS_STRIP, SKEWNESS_STRIP_OPTIONS, skewnessStripLayout, skewnessStripSummary, normalizeSkewnessStrip } from '../../lib/mapPhoto/skewnessStrip';
 import { DEFAULT_KURTOSIS_STRIP, KURTOSIS_STRIP_OPTIONS, kurtosisStripLayout, kurtosisStripSummary, normalizeKurtosisStrip } from '../../lib/mapPhoto/kurtosisStrip';
@@ -317,6 +318,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [giniStrip, setGiniStrip] = useState(DEFAULT_GINI_STRIP);
   const [theilStrip, setTheilStrip] = useState(DEFAULT_THEIL_STRIP);
   const [atkinsonStrip, setAtkinsonStrip] = useState(DEFAULT_ATKINSON_STRIP);
+  const [hodgesLehmannStrip, setHodgesLehmannStrip] = useState(DEFAULT_HODGES_LEHMANN_STRIP);
   const [cvStrip, setCvStrip] = useState(DEFAULT_CV_STRIP);
   const [skewnessStrip, setSkewnessStrip] = useState(DEFAULT_SKEWNESS_STRIP);
   const [kurtosisStrip, setKurtosisStrip] = useState(DEFAULT_KURTOSIS_STRIP);
@@ -536,6 +538,7 @@ export default function MapPhotoScreen({ navigation }) {
   const giniStripGrid = giniStripLayout({ giniStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const theilStripGrid = theilStripLayout({ theilStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const atkinsonStripGrid = atkinsonStripLayout({ atkinsonStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const hodgesLehmannStripGrid = hodgesLehmannStripLayout({ hodgesLehmannStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const cvStripGrid = cvStripLayout({ cvStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const skewnessStripGrid = skewnessStripLayout({ skewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const kurtosisStripGrid = kurtosisStripLayout({ kurtosisStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
@@ -1041,7 +1044,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1702,6 +1705,7 @@ export default function MapPhotoScreen({ navigation }) {
         ) : null}
         {theilStripGrid ? (<><Rect x={theilStripGrid.pillX} y={theilStripGrid.pillY} width={theilStripGrid.pillW} height={theilStripGrid.pillH} rx={theilStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={theilStripGrid.bgOpacity} /><SvgText x={theilStripGrid.textX} y={theilStripGrid.textY} fill={style.textColor} fillOpacity={theilStripGrid.labelOpacity} fontSize={theilStripGrid.fontSize} textAnchor="middle">{theilStripGrid.label}</SvgText></>) : null}
         {atkinsonStripGrid ? (<><Rect x={atkinsonStripGrid.pillX} y={atkinsonStripGrid.pillY} width={atkinsonStripGrid.pillW} height={atkinsonStripGrid.pillH} rx={atkinsonStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={atkinsonStripGrid.bgOpacity} /><SvgText x={atkinsonStripGrid.textX} y={atkinsonStripGrid.textY} fill={style.textColor} fillOpacity={atkinsonStripGrid.labelOpacity} fontSize={atkinsonStripGrid.fontSize} textAnchor="middle">{atkinsonStripGrid.label}</SvgText></>) : null}
+        {hodgesLehmannStripGrid ? (<><Rect x={hodgesLehmannStripGrid.pillX} y={hodgesLehmannStripGrid.pillY} width={hodgesLehmannStripGrid.pillW} height={hodgesLehmannStripGrid.pillH} rx={hodgesLehmannStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={hodgesLehmannStripGrid.bgOpacity} /><SvgText x={hodgesLehmannStripGrid.textX} y={hodgesLehmannStripGrid.textY} fill={style.textColor} fillOpacity={hodgesLehmannStripGrid.labelOpacity} fontSize={hodgesLehmannStripGrid.fontSize} textAnchor="middle">{hodgesLehmannStripGrid.label}</SvgText></>) : null}
         {/* 线长变异系数条：接在基尼系数条下方；预览与导出共享布局。 */}
         {cvStripGrid ? (
           <>
@@ -2494,6 +2498,11 @@ export default function MapPhotoScreen({ navigation }) {
             {ATKINSON_STRIP_OPTIONS.map((o) => (<TouchableOpacity key={o.id} style={[s.chip, atkinsonStrip === o.id && s.chipOn]} onPress={() => setAtkinsonStrip(normalizeAtkinsonStrip(o.id))}><Text style={[s.chipText, atkinsonStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text></TouchableOpacity>))}
           </View>
           <Text style={s.miniText}>Atkinson A=1−几何平均/算术平均，ε=1，值域 [0,1)，0 表示完全均等；ε 是不均等厌恶参数，这里固定为 1。相较 Gini 的累计差距与 Theil T 的熵偏离，Atkinson 以福利等价均值比较，对短线更敏感。只计正长度；未知、无效（非正另计）披露且有效+未知+无效与总线数对账。有效线少于两条时为 null 并说明原因，不把缺失线当作 0 或均等。当前简化折线反投影估算，弯曲可能低估，图幅外/隐藏线不计。默认关闭；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长 Hodges–Lehmann 伪中位数</Text>
+            {HODGES_LEHMANN_STRIP_OPTIONS.map((o) => (<TouchableOpacity key={o.id} style={[s.chip, hodgesLehmannStrip === o.id && s.chipOn]} onPress={() => setHodgesLehmannStrip(normalizeHodgesLehmannStrip(o.id))}><Text style={[s.chipText, hodgesLehmannStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text></TouchableOpacity>))}
+          </View>
+          <Text style={s.miniText}>对所有 i≤j 的线长配对平均值取中位数（n 条产生 n(n+1)/2 个含自身配对），是稳健位置估计。与直接取样本中位数、以及按 Q1/中位数/Q3 加权的三均值定义不同；对称样本时可与中位数相同。有效样本为零时显示无数据；未知、无效（非正另计）分别披露并与总线数对账。配对数最多计算 250000 个，超限按输入顺序截断并明确标记，结果仅代表截断配对。当前简化折线反投影估算，弯曲可能低估，图幅外/隐藏线不计，只作图面构成参照。默认关闭；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长变异系数</Text>
             {CV_STRIP_OPTIONS.map((o) => (
