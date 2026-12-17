@@ -86,7 +86,7 @@ test('预览、SVG/PDF/HTML 导出使用同一注册模块', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/harmonicMeanStrip'"));
   assert.ok(screen.includes('harmonicMeanStripLayout({ harmonicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, pinLatLng: pin'));
   assert.ok(exporter.includes("from './harmonicMeanStrip'"));
   assert.equal((exporter.match(/\$\{harmonicMeanStripSvg\(/g) || []).length, 1);
   assert.ok(exporter.indexOf('geometricMeanStripSvg(state') < exporter.indexOf('harmonicMeanStripSvg(state'));
