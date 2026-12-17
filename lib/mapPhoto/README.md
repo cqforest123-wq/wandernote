@@ -860,3 +860,5 @@ P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`�
 ## 线长平均绝对偏差条
 
 `meanAbsoluteDeviationStrip.js` 逐条复用 `lengthStrip` 的反投影测量，计算正长度可测折线到算术平均的平均绝对距离 AAD。默认隐藏；无可测线统计值为 null，标签披露可测、不可测和跳点数。预览与 SVG、PDF、HTML 导出共用同一布局，位于中程条下方（pillY=650u）。
+
+**线长 Pearson 第二偏度条（Pearson median skewness）**：`pearsonSkewnessStrip.js` 对线长数组聚合，按 `S=3×(均值−中位数)/总体标准差σ` 计算，偶数条线的中位数取中间两值平均，与 `medianStrip` 一致。只计有限正长度；未知值和无效值分别计数，且可测、未知、无效之和必须等于总条数。有效样本不足两条或 `σ=0` 时结果为 `null` 并披露原因，不用 0 代替；有效系数满足 `|S|≤3`。它不同于三阶中心矩偏度 `g=m3/σ³`，也不同于使用四分位数的 Bowley 偏度 `B=(Q3+Q1−2×median)/(Q3−Q1)`。默认关闭，设置节接在平均绝对偏差条后；预览与 SVG/PDF/HTML 导出共用同一布局，pillY=672u。测试：`scripts/mapPhotoPearsonSkewnessStripTests.mjs`。

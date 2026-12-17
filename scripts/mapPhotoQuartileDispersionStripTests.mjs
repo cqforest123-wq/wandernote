@@ -56,7 +56,7 @@ test('标签紧凑且 pillY=584u 几何通过校验；预览和导出注册一�
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8'); const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/quartileDispersionStrip'"));
   assert.ok(screen.includes('quartileDispersionStripLayout({ quartileDispersionStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pinLatLng: pin')); assert.ok(screen.includes('pillY=584u'));
+  assert.ok(screen.includes('quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, pinLatLng: pin')); assert.ok(screen.includes('pillY=584u'));
   assert.ok(exporter.includes("from './quartileDispersionStrip'")); assert.equal((exporter.match(/\$\{quartileDispersionStripSvg\(/g) || []).length, 1);
 });
 test.after(() => fs.rmSync(temporary, { recursive: true, force: true }));

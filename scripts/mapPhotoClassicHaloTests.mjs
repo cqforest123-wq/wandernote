@@ -70,6 +70,7 @@ const fixLib = (s) =>
     .replaceAll("from './bowleySkewnessStrip'", "from './bowleySkewnessStrip.mjs'")
     .replaceAll("from './midrangeStrip'", "from './midrangeStrip.mjs'")
     .replaceAll("from './meanAbsoluteDeviationStrip'", "from './meanAbsoluteDeviationStrip.mjs'")
+    .replaceAll("from './pearsonSkewnessStrip'", "from './pearsonSkewnessStrip.mjs'")
     .replaceAll("from './styles'", "from './styles.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
@@ -132,6 +133,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/quartileDispersionStrip.js'), 'quartileD
 copyAsMjs(path.join(root, 'lib/mapPhoto/bowleySkewnessStrip.js'), 'bowleySkewnessStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/midrangeStrip.js'), 'midrangeStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/meanAbsoluteDeviationStrip.js'), 'meanAbsoluteDeviationStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/pearsonSkewnessStrip.js'), 'pearsonSkewnessStrip.mjs', fixLib);
 // exporter.js also imports expo-file-system / expo-print (only used by the
 // PNG / PDF save paths, not by buildExportHtml); link the real node_modules
 // so the imports resolve exactly as Metro sees them.
@@ -271,6 +273,12 @@ test('AAD strip is registered in the ClassicHalo exporter', () => {
   const svg = buildMapSvg({ ...baseState, midrangeStrip: 'on', meanAbsoluteDeviationStrip: 'on', mapHeight: 984 });
   assert.match(svg, /线长平均绝对偏差/);
   assert.ok(svg.indexOf('线长中程') < svg.indexOf('线长平均绝对偏差'));
+});
+
+test('Pearson median skewness strip follows AAD in the ClassicHalo exporter', () => {
+  const svg = buildMapSvg({ ...baseState, meanAbsoluteDeviationStrip: 'on', pearsonSkewnessStrip: 'on', mapHeight: 1020 });
+  assert.match(svg, /线长 Pearson 第二偏度 S=/);
+  assert.ok(svg.indexOf('线长平均绝对偏差') < svg.indexOf('线长 Pearson 第二偏度'));
 });
 
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

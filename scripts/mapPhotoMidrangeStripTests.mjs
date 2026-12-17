@@ -72,7 +72,7 @@ test('标签、药丸几何和导出注册完整，pillY 按 22u 顺延', () => 
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/midrangeStrip'"));
   assert.ok(screen.includes('midrangeStripLayout({ midrangeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, pinLatLng: pin'));
   assert.ok(screen.includes('pillY=628u'));
   assert.ok(exporter.includes("from './midrangeStrip'"));
   assert.equal((exporter.match(/\$\{midrangeStripSvg\(/g) || []).length, 1);
