@@ -87,7 +87,7 @@ test('预览 state、设置节与 exporter 注册一致', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/contraharmonicMeanStrip'"));
   assert.ok(screen.includes('contraharmonicMeanStripLayout({ contraharmonicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, pinLatLng: pin'));
   assert.ok(screen.includes('pillY=540u'));
   assert.ok(exporter.includes("from './contraharmonicMeanStrip'"));
   assert.equal((exporter.match(/\$\{contraharmonicMeanStripSvg\(/g) || []).length, 1);
