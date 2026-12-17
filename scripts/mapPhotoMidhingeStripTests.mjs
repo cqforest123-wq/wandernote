@@ -87,7 +87,7 @@ test('预览、导出和状态序列注册一致', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/midhingeStrip'"));
   assert.ok(screen.includes('midhingeStripLayout({ midhingeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pinLatLng: pin'));
   assert.ok(screen.includes('pillY=562u'));
   assert.ok(exporter.includes("from './midhingeStrip'"));
   assert.equal((exporter.match(/\$\{midhingeStripSvg\(/g) || []).length, 1);

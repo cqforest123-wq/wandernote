@@ -69,6 +69,7 @@ const fixLib = (s) =>
     .replaceAll("from './quartileDispersionStrip'", "from './quartileDispersionStrip.mjs'")
     .replaceAll("from './bowleySkewnessStrip'", "from './bowleySkewnessStrip.mjs'")
     .replaceAll("from './midrangeStrip'", "from './midrangeStrip.mjs'")
+    .replaceAll("from './meanAbsoluteDeviationStrip'", "from './meanAbsoluteDeviationStrip.mjs'")
     .replaceAll("from './styles'", "from './styles.mjs'")
     .replaceAll("from './presets'", "from './presets.mjs'")
     .replaceAll(/from '\.\/data\/([^']+)\.js'/g, "from './$1.mjs'");
@@ -130,6 +131,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/midhingeStrip.js'), 'midhingeStrip.mjs',
 copyAsMjs(path.join(root, 'lib/mapPhoto/quartileDispersionStrip.js'), 'quartileDispersionStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/bowleySkewnessStrip.js'), 'bowleySkewnessStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/midrangeStrip.js'), 'midrangeStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/meanAbsoluteDeviationStrip.js'), 'meanAbsoluteDeviationStrip.mjs', fixLib);
 // exporter.js also imports expo-file-system / expo-print (only used by the
 // PNG / PDF save paths, not by buildExportHtml); link the real node_modules
 // so the imports resolve exactly as Metro sees them.
@@ -263,6 +265,12 @@ test('midrange strip is registered in the ClassicHalo exporter', () => {
   const svg = buildMapSvg({ ...baseState, bowleySkewnessStrip: 'on', midrangeStrip: 'on', mapHeight: 962 });
   assert.match(svg, /线长中程/);
   assert.ok(svg.indexOf('线长四分位偏度') < svg.indexOf('线长中程'));
+});
+
+test('AAD strip is registered in the ClassicHalo exporter', () => {
+  const svg = buildMapSvg({ ...baseState, midrangeStrip: 'on', meanAbsoluteDeviationStrip: 'on', mapHeight: 984 });
+  assert.match(svg, /线长平均绝对偏差/);
+  assert.ok(svg.indexOf('线长中程') < svg.indexOf('线长平均绝对偏差'));
 });
 
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

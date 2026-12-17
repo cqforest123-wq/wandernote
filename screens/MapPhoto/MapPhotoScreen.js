@@ -93,6 +93,7 @@ import { DEFAULT_MIDHINGE_STRIP, MIDHINGE_STRIP_OPTIONS, midhingeStripLayout, mi
 import { DEFAULT_QUARTILE_DISPERSION_STRIP, QUARTILE_DISPERSION_STRIP_OPTIONS, quartileDispersionStripLayout, quartileDispersionStripSummary, normalizeQuartileDispersionStrip } from '../../lib/mapPhoto/quartileDispersionStrip';
 import { DEFAULT_BOWLEY_SKEWNESS_STRIP, BOWLEY_SKEWNESS_STRIP_OPTIONS, bowleySkewnessStripLayout, bowleySkewnessStripSummary, normalizeBowleySkewnessStrip } from '../../lib/mapPhoto/bowleySkewnessStrip';
 import { DEFAULT_MIDRANGE_STRIP, MIDRANGE_STRIP_OPTIONS, midrangeStripLayout, midrangeStripSummary, normalizeMidrangeStrip } from '../../lib/mapPhoto/midrangeStrip';
+import { DEFAULT_MEAN_ABSOLUTE_DEVIATION_STRIP, MEAN_ABSOLUTE_DEVIATION_STRIP_OPTIONS, meanAbsoluteDeviationStripLayout, meanAbsoluteDeviationStripSummary, normalizeMeanAbsoluteDeviationStrip } from '../../lib/mapPhoto/meanAbsoluteDeviationStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -321,6 +322,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [quartileDispersionStrip, setQuartileDispersionStrip] = useState(DEFAULT_QUARTILE_DISPERSION_STRIP);
   const [bowleySkewnessStrip, setBowleySkewnessStrip] = useState(DEFAULT_BOWLEY_SKEWNESS_STRIP);
   const [midrangeStrip, setMidrangeStrip] = useState(DEFAULT_MIDRANGE_STRIP);
+  const [meanAbsoluteDeviationStrip, setMeanAbsoluteDeviationStrip] = useState(DEFAULT_MEAN_ABSOLUTE_DEVIATION_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -536,6 +538,7 @@ export default function MapPhotoScreen({ navigation }) {
   const quartileDispersionStripGrid = quartileDispersionStripLayout({ quartileDispersionStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const bowleySkewnessStripGrid = bowleySkewnessStripLayout({ bowleySkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const midrangeStripGrid = midrangeStripLayout({ midrangeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const meanAbsoluteDeviationStripGrid = meanAbsoluteDeviationStripLayout({ meanAbsoluteDeviationStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1029,7 +1032,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1767,6 +1770,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={midrangeStripGrid.pillX} y={midrangeStripGrid.pillY} width={midrangeStripGrid.pillW} height={midrangeStripGrid.pillH} rx={midrangeStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={midrangeStripGrid.bgOpacity} />
               <SvgText x={midrangeStripGrid.textX} y={midrangeStripGrid.textY} fill={style.textColor} fillOpacity={midrangeStripGrid.labelOpacity} fontSize={midrangeStripGrid.fontSize} textAnchor="middle">{midrangeStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {meanAbsoluteDeviationStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={meanAbsoluteDeviationStripGrid.pillX} y={meanAbsoluteDeviationStripGrid.pillY} width={meanAbsoluteDeviationStripGrid.pillW} height={meanAbsoluteDeviationStripGrid.pillH} rx={meanAbsoluteDeviationStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={meanAbsoluteDeviationStripGrid.bgOpacity} />
+              <SvgText x={meanAbsoluteDeviationStripGrid.textX} y={meanAbsoluteDeviationStripGrid.textY} fill={style.textColor} fillOpacity={meanAbsoluteDeviationStripGrid.labelOpacity} fontSize={meanAbsoluteDeviationStripGrid.fontSize} textAnchor="middle">{meanAbsoluteDeviationStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2544,6 +2555,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长中程（当前：{midrangeStripSummary({ midrangeStrip })}）定义为（最短线长+最长线长）/2，与中列数、三均值和极差互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 min/max/midrange 均为 null 并显示“无数据”；单条线或全等长时三者等于该长度。极小正值以科学计数法显示，公式用 min+(max−min)/2 降低溢出风险。布局逐项复算 min/max/中程公式、min≤中程≤max、标签与药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=628u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长平均绝对偏差条</Text>
+            {MEAN_ABSOLUTE_DEVIATION_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, meanAbsoluteDeviationStrip === o.id && s.chipOn]} onPress={() => setMeanAbsoluteDeviationStrip(normalizeMeanAbsoluteDeviationStrip(o.id))}>
+                <Text style={[s.chipText, meanAbsoluteDeviationStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长平均绝对偏差（当前：{meanAbsoluteDeviationStripSummary({ meanAbsoluteDeviationStrip })}）AAD=Σ|长度−算术平均|/n，描述长度到算术平均的平均距离，与标准差和中位绝对偏差互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知/不可测不计为零，标签披露可测/不可测/跳点数。无可测线时均值、AAD、极值均为 null 并显示“无数据”；单条线或全等长时 AAD=0。先按最大长度归一化再还原以避免求和溢出，极小正值以科学计数法显示。布局逐项复算平均、AAD 公式、0≤AAD≤极差/2、标签和药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=650u；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>

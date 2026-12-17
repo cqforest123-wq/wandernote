@@ -855,3 +855,8 @@ P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`�
 
 
 **线长中程条（midrange）**：设置节紧接四分位偏度条，默认隐藏；pill 位于 `pillY=628u`（在上一条 606u 后顺延 22u）。`lib/mapPhoto/midrangeStrip.js` 逐条复用 `lengthStrip.measureLineLengths`，只计正长度可测折线；中程定义为 `min+(max-min)/2`，与中列数、三均值和极差互补。未知/不可测长度不计为零，标签披露可测/不可测/跳点数。无可测线时 min/max/midrange 全为 `null` 并显示无数据；单条或全等长时三者均等于该长度。极小正值以科学计数法显示，不归零。布局逐项复算 min/max/公式、min≤midrange≤max、标签与药丸几何，不一致不绘制。预览与 SVG/PDF/HTML 导出同源；已注册 exporter、P2 与 ClassicHalo。测试：`scripts/mapPhotoMidrangeStripTests.mjs`。
+
+
+## 线长平均绝对偏差条
+
+`meanAbsoluteDeviationStrip.js` 逐条复用 `lengthStrip` 的反投影测量，计算正长度可测折线到算术平均的平均绝对距离 AAD。默认隐藏；无可测线统计值为 null，标签披露可测、不可测和跳点数。预览与 SVG、PDF、HTML 导出共用同一布局，位于中程条下方（pillY=650u）。
