@@ -79,6 +79,7 @@ const fixLib = (s) =>
     .replaceAll("from './pearsonSkewnessStrip'", "from './pearsonSkewnessStrip.mjs'")
     .replaceAll("from './interquartileMeanStrip'", "from './interquartileMeanStrip.mjs'")
     .replaceAll("from './cubicMeanStrip'", "from './cubicMeanStrip.mjs'")
+    .replaceAll("from './kellySkewnessStrip'", "from './kellySkewnessStrip.mjs'")
     .replaceAll("from './theilStrip'", "from './theilStrip.mjs'")
     .replaceAll("from './atkinsonStrip'", "from './atkinsonStrip.mjs'")
     .replaceAll("from './hodgesLehmannStrip'", "from './hodgesLehmannStrip.mjs'")
@@ -112,7 +113,7 @@ const fixFs = (s) =>
 for (const f of fs.readdirSync(path.join(root, 'lib/mapPhoto/data'))) {
   if (f.endsWith('.js')) copyAsMjs(path.join(root, 'lib/mapPhoto/data', f), f.replace(/\.js$/, '.mjs'));
 }
-for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'madStrip', 'trimmedMeanStrip', 'shortestStrip', 'geometricMeanStrip', 'harmonicMeanStrip', 'rmsStrip', 'giniStrip', 'theilStrip', 'atkinsonStrip', 'hodgesLehmannStrip', 'cvStrip', 'skewnessStrip', 'kurtosisStrip', 'trimeanStrip', 'winsorizedMeanStrip', 'contraharmonicMeanStrip', 'midhingeStrip', 'quartileDispersionStrip', 'bowleySkewnessStrip', 'midrangeStrip', 'meanAbsoluteDeviationStrip', 'pearsonSkewnessStrip', 'interquartileMeanStrip', 'cubicMeanStrip', 'osm', 'pendingRequests']) {
+for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'convert', 'titleFont', 'colorTheme', 'annotations', 'route', 'frame', 'watermark', 'scaleBar', 'graticule', 'rangeRings', 'compass', 'crosshair', 'cornerCoords', 'extentStrip', 'pinStrip', 'legendStrip', 'lengthStrip', 'longestStrip', 'densityStrip', 'averageStrip', 'medianStrip', 'quartileStrip', 'stddevStrip', 'rangeStrip', 'p90Strip', 'p10Strip', 'iqrStrip', 'madStrip', 'trimmedMeanStrip', 'shortestStrip', 'geometricMeanStrip', 'harmonicMeanStrip', 'rmsStrip', 'giniStrip', 'theilStrip', 'atkinsonStrip', 'hodgesLehmannStrip', 'cvStrip', 'skewnessStrip', 'kurtosisStrip', 'trimeanStrip', 'winsorizedMeanStrip', 'contraharmonicMeanStrip', 'midhingeStrip', 'quartileDispersionStrip', 'bowleySkewnessStrip', 'midrangeStrip', 'meanAbsoluteDeviationStrip', 'pearsonSkewnessStrip', 'interquartileMeanStrip', 'cubicMeanStrip', 'kellySkewnessStrip', 'quartileStrip', 'osm', 'pendingRequests']) {
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);

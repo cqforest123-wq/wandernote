@@ -73,6 +73,7 @@ const fixLib = (s) =>
     .replaceAll("from './pearsonSkewnessStrip'", "from './pearsonSkewnessStrip.mjs'")
     .replaceAll("from './interquartileMeanStrip'", "from './interquartileMeanStrip.mjs'")
     .replaceAll("from './cubicMeanStrip'", "from './cubicMeanStrip.mjs'")
+    .replaceAll("from './kellySkewnessStrip'", "from './kellySkewnessStrip.mjs'")
     .replaceAll("from './theilStrip'", "from './theilStrip.mjs'")
     .replaceAll("from './atkinsonStrip'", "from './atkinsonStrip.mjs'")
     .replaceAll("from './hodgesLehmannStrip'", "from './hodgesLehmannStrip.mjs'")
@@ -141,6 +142,8 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/meanAbsoluteDeviationStrip.js'), 'meanAb
 copyAsMjs(path.join(root, 'lib/mapPhoto/pearsonSkewnessStrip.js'), 'pearsonSkewnessStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/interquartileMeanStrip.js'), 'interquartileMeanStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/cubicMeanStrip.js'), 'cubicMeanStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/quartileStrip.js'), 'quartileStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/kellySkewnessStrip.js'), 'kellySkewnessStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/theilStrip.js'), 'theilStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/atkinsonStrip.js'), 'atkinsonStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/hodgesLehmannStrip.js'), 'hodgesLehmannStrip.mjs', fixLib);
@@ -289,6 +292,11 @@ test('Pearson median skewness strip follows AAD in the ClassicHalo exporter', ()
   const svg = buildMapSvg({ ...baseState, meanAbsoluteDeviationStrip: 'on', pearsonSkewnessStrip: 'on', mapHeight: 1020 });
   assert.match(svg, /线长 Pearson 第二偏度 S=/);
   assert.ok(svg.indexOf('线长平均绝对偏差') < svg.indexOf('线长 Pearson 第二偏度'));
+});
+
+test('Kelly skewness strip is registered in the ClassicHalo exporter', () => {
+  const svg = buildMapSvg({ ...baseState, kellySkewnessStrip: 'on', mapHeight: 900 });
+  assert.match(svg, /map-photo-kelly-skewness-strip/);
 });
 
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));

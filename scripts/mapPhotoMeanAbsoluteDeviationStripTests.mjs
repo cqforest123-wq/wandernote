@@ -85,7 +85,7 @@ test('标签几何、650u 节距与预览导出注册一致', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/meanAbsoluteDeviationStrip'"));
   assert.ok(screen.includes('meanAbsoluteDeviationStripLayout({ meanAbsoluteDeviationStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, pinLatLng: pin'));
   assert.ok(screen.includes('pillY=650u'));
   assert.ok(exporter.includes("from './meanAbsoluteDeviationStrip'"));
   assert.equal((exporter.match(/\$\{meanAbsoluteDeviationStripSvg\(/g) || []).length, 1);

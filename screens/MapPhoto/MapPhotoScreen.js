@@ -100,6 +100,7 @@ import { DEFAULT_MEAN_ABSOLUTE_DEVIATION_STRIP, MEAN_ABSOLUTE_DEVIATION_STRIP_OP
 import { DEFAULT_PEARSON_SKEWNESS_STRIP, PEARSON_SKEWNESS_STRIP_OPTIONS, pearsonSkewnessStripLayout, pearsonSkewnessStripSummary, normalizePearsonSkewnessStrip } from '../../lib/mapPhoto/pearsonSkewnessStrip';
 import { DEFAULT_INTERQUARTILE_MEAN_STRIP, INTERQUARTILE_MEAN_STRIP_OPTIONS, interquartileMeanStripLayout, interquartileMeanStripSummary, normalizeInterquartileMeanStrip } from '../../lib/mapPhoto/interquartileMeanStrip';
 import { DEFAULT_CUBIC_MEAN_STRIP, CUBIC_MEAN_STRIP_OPTIONS, cubicMeanStripLayout, cubicMeanStripSummary, normalizeCubicMeanStrip } from '../../lib/mapPhoto/cubicMeanStrip';
+import { DEFAULT_KELLY_SKEWNESS_STRIP, KELLY_SKEWNESS_STRIP_OPTIONS, kellySkewnessStripLayout, kellySkewnessStripSummary, normalizeKellySkewnessStrip } from '../../lib/mapPhoto/kellySkewnessStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -335,6 +336,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [pearsonSkewnessStrip, setPearsonSkewnessStrip] = useState(DEFAULT_PEARSON_SKEWNESS_STRIP);
   const [interquartileMeanStrip, setInterquartileMeanStrip] = useState(DEFAULT_INTERQUARTILE_MEAN_STRIP);
   const [cubicMeanStrip, setCubicMeanStrip] = useState(DEFAULT_CUBIC_MEAN_STRIP);
+  const [kellySkewnessStrip, setKellySkewnessStrip] = useState(DEFAULT_KELLY_SKEWNESS_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -557,6 +559,7 @@ export default function MapPhotoScreen({ navigation }) {
   const pearsonSkewnessStripGrid = pearsonSkewnessStripLayout({ pearsonSkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const interquartileMeanStripGrid = interquartileMeanStripLayout({ interquartileMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const cubicMeanStripGrid = cubicMeanStripLayout({ cubicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const kellySkewnessStripGrid = kellySkewnessStripLayout({ kellySkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1050,7 +1053,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1823,6 +1826,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={cubicMeanStripGrid.pillX} y={cubicMeanStripGrid.pillY} width={cubicMeanStripGrid.pillW} height={cubicMeanStripGrid.pillH} rx={cubicMeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={cubicMeanStripGrid.bgOpacity} />
               <SvgText x={cubicMeanStripGrid.textX} y={cubicMeanStripGrid.textY} fill={style.textColor} fillOpacity={cubicMeanStripGrid.labelOpacity} fontSize={cubicMeanStripGrid.fontSize} textAnchor="middle">{cubicMeanStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {kellySkewnessStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={kellySkewnessStripGrid.pillX} y={kellySkewnessStripGrid.pillY} width={kellySkewnessStripGrid.pillW} height={kellySkewnessStripGrid.pillH} rx={kellySkewnessStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={kellySkewnessStripGrid.bgOpacity} />
+              <SvgText x={kellySkewnessStripGrid.textX} y={kellySkewnessStripGrid.textY} fill={style.textColor} fillOpacity={kellySkewnessStripGrid.labelOpacity} fontSize={kellySkewnessStripGrid.fontSize} textAnchor="middle">{kellySkewnessStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2651,6 +2662,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长三次均值（当前：{cubicMeanStripSummary({ cubicMeanStrip })}）M₃=(Σx³/n)^(1/3)，是广义均值 p=3；它不同于均方根 RMS（p=2），也不同于算术均值（p=1），对长线更敏感，满足算术均值≤M₃≤最大值。只统计有限正线长；未知与无效分开披露并对账。无有效线长时结果为 null，显示无数据与原因，不用0代替；先除以最大长度再立方计算以防溢出。默认关闭；pillY=760u，接在四分位均值条之后；预览与 SVG/PDF/HTML 导出同源。此统计只描述当前图面线长分布，不表示真实距离的重要性；反投影简化、图幅裁切和隐藏线都会影响样本。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长 Kelly 偏度条</Text>
+            {KELLY_SKEWNESS_STRIP_OPTIONS.map((o) => (
+            <TouchableOpacity key={o.id} style={[s.chip, kellySkewnessStrip === o.id && s.chipOn]} onPress={() => setKellySkewnessStrip(normalizeKellySkewnessStrip(o.id))}>
+              <Text style={[s.chipText, kellySkewnessStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+            </TouchableOpacity>
+          ))}
+          </View>
+          <Text style={s.miniText}>线长 Kelly 偏度 K=(P90+P10−2×P50)/(P90−P10)，P10/P50/P90 均按 type-7 线性插值。与使用 Q1/Q2/Q3 的 Bowley 四分位偏度不同，也不同于用均值、中位数和总体标准差的 Pearson 第二偏度；理论范围为 −1 至 +1。未知与无效线长分开披露，零/负长度单列并计入无效数，且与总条数对账；有效样本不足两条或 P90=P10 时结果为 null 并说明原因，不以 0 代替。默认关闭；pillY=782u，接在三次均值条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
