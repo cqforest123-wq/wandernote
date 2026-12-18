@@ -103,6 +103,7 @@ import { DEFAULT_CUBIC_MEAN_STRIP, CUBIC_MEAN_STRIP_OPTIONS, cubicMeanStripLayou
 import { DEFAULT_KELLY_SKEWNESS_STRIP, KELLY_SKEWNESS_STRIP_OPTIONS, kellySkewnessStripLayout, kellySkewnessStripSummary, normalizeKellySkewnessStrip } from '../../lib/mapPhoto/kellySkewnessStrip';
 import { DEFAULT_HERONIAN_MEAN_STRIP, HERONIAN_MEAN_STRIP_OPTIONS, heronianMeanStripLayout, heronianMeanStripSummary, normalizeHeronianMeanStrip } from '../../lib/mapPhoto/heronianMeanStrip';
 import { DEFAULT_DECILE_RATIO_STRIP, DECILE_RATIO_STRIP_OPTIONS, decileRatioStripLayout, decileRatioStripSummary, normalizeDecileRatioStrip } from '../../lib/mapPhoto/decileRatioStrip';
+import { DEFAULT_HERFINDAHL_STRIP, HERFINDAHL_STRIP_OPTIONS, herfindahlStripLayout, herfindahlStripSummary, normalizeHerfindahlStrip } from '../../lib/mapPhoto/herfindahlStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -341,6 +342,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [kellySkewnessStrip, setKellySkewnessStrip] = useState(DEFAULT_KELLY_SKEWNESS_STRIP);
   const [heronianMeanStrip, setHeronianMeanStrip] = useState(DEFAULT_HERONIAN_MEAN_STRIP);
   const [decileRatioStrip, setDecileRatioStrip] = useState(DEFAULT_DECILE_RATIO_STRIP);
+  const [herfindahlStrip, setHerfindahlStrip] = useState(DEFAULT_HERFINDAHL_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -566,6 +568,7 @@ export default function MapPhotoScreen({ navigation }) {
   const kellySkewnessStripGrid = kellySkewnessStripLayout({ kellySkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const heronianMeanStripGrid = heronianMeanStripLayout({ heronianMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const decileRatioStripGrid = decileRatioStripLayout({ decileRatioStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const herfindahlStripGrid = herfindahlStripLayout({ herfindahlStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1059,7 +1062,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1856,6 +1859,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={decileRatioStripGrid.pillX} y={decileRatioStripGrid.pillY} width={decileRatioStripGrid.pillW} height={decileRatioStripGrid.pillH} rx={decileRatioStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={decileRatioStripGrid.bgOpacity} />
               <SvgText x={decileRatioStripGrid.textX} y={decileRatioStripGrid.textY} fill={style.textColor} fillOpacity={decileRatioStripGrid.labelOpacity} fontSize={decileRatioStripGrid.fontSize} textAnchor="middle">{decileRatioStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {herfindahlStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={herfindahlStripGrid.pillX} y={herfindahlStripGrid.pillY} width={herfindahlStripGrid.pillW} height={herfindahlStripGrid.pillH} rx={herfindahlStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={herfindahlStripGrid.bgOpacity} />
+              <SvgText x={herfindahlStripGrid.textX} y={herfindahlStripGrid.textY} fill={style.textColor} fillOpacity={herfindahlStripGrid.labelOpacity} fontSize={herfindahlStripGrid.fontSize} textAnchor="middle">{herfindahlStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2711,6 +2722,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长十分位比（当前：{decileRatioStripSummary({ decileRatioStrip })}）R=P90/P10，P10 与 P90 使用 quartileStrip 同一 type-7 线性插值；R≥1，体现低端到高端的相对跨度。它分别报告 P10/P90 单条所给的绝对位置，不同于四分位离散系数 QCD=(Q3−Q1)/(Q3+Q1) 的中间半数相对离散，也不同于 range=max−min 的绝对极差。未知、无效及非正线长分开披露并核对总条数；有效样本不足两条或 P10≤0 时 R 为 null 并说明原因，不伪造 0 或 1。默认关闭；pillY=826u，接在 Heronian 平均条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长 Herfindahl 集中度条</Text>
+            {HERFINDAHL_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, herfindahlStrip === o.id && s.chipOn]} onPress={() => setHerfindahlStrip(normalizeHerfindahlStrip(o.id))}>
+                <Text style={[s.chipText, herfindahlStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长 Herfindahl 集中度（当前：{herfindahlStripSummary({ herfindahlStrip })}）H=Σ(li/L)²，li 为每条有效折线长度、L 为有效总长；Neff=1/H。H∈(0,1]，等长 n 条时 H=1/n、Neff=n，一条独占时 H 趋近 1、Neff 趋近 1。它是份额平方集中度，gini、theil、atkinson 则是不平等指数，衡量方式不同。未知、无效及非正长度分别披露并对账；无有效正长度时 H/Neff 为 null 并说明原因，不伪造 0。默认关闭；pillY=848u；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>

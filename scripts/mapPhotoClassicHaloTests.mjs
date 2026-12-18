@@ -76,6 +76,7 @@ const fixLib = (s) =>
     .replaceAll("from './kellySkewnessStrip'", "from './kellySkewnessStrip.mjs'")
     .replaceAll("from './heronianMeanStrip'", "from './heronianMeanStrip.mjs'")
     .replaceAll("from './decileRatioStrip'", "from './decileRatioStrip.mjs'")
+    .replaceAll("from './herfindahlStrip'", "from './herfindahlStrip.mjs'")
     .replaceAll("from './theilStrip'", "from './theilStrip.mjs'")
     .replaceAll("from './atkinsonStrip'", "from './atkinsonStrip.mjs'")
     .replaceAll("from './hodgesLehmannStrip'", "from './hodgesLehmannStrip.mjs'")
@@ -148,6 +149,7 @@ copyAsMjs(path.join(root, 'lib/mapPhoto/quartileStrip.js'), 'quartileStrip.mjs',
 copyAsMjs(path.join(root, 'lib/mapPhoto/kellySkewnessStrip.js'), 'kellySkewnessStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/heronianMeanStrip.js'), 'heronianMeanStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/decileRatioStrip.js'), 'decileRatioStrip.mjs', fixLib);
+copyAsMjs(path.join(root, 'lib/mapPhoto/herfindahlStrip.js'), 'herfindahlStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/theilStrip.js'), 'theilStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/atkinsonStrip.js'), 'atkinsonStrip.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/hodgesLehmannStrip.js'), 'hodgesLehmannStrip.mjs', fixLib);

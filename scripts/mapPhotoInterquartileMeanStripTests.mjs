@@ -84,7 +84,7 @@ test('预览布局和 SVG 导出同源，屏幕与 exporter 均登记唯一条�
   const p2 = fs.readFileSync(path.join(root, 'scripts/mapPhotoP2Tests.mjs'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/interquartileMeanStrip'"));
   assert.ok(screen.includes('interquartileMeanStripLayout({ interquartileMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, pinLatLng: pin'));
   assert.ok(exporter.includes("from './interquartileMeanStrip'"));
   assert.equal((exporter.match(/\$\{interquartileMeanStripSvg\(/g) || []).length, 1);
   assert.ok(p2.includes("'pearsonSkewnessStrip', 'interquartileMeanStrip'"));
