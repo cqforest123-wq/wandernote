@@ -69,7 +69,7 @@ test('界面、状态、导出注册及旧脚本清单已更新', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   const readme = fs.readFileSync(path.join(root, 'lib/mapPhoto/README.md'), 'utf8');
-  assert.match(screen, /kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, pinLatLng: pin/);
+  assert.match(screen, /kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, pinLatLng: pin/);
   assert.match(screen, /P10\/P50\/P90/);
   assert.match(exporter, /kellySkewnessStripSvg\(state,/);
   assert.match(readme, /Bowley.*Pearson/s);

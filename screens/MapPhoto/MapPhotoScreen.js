@@ -109,6 +109,7 @@ import { DEFAULT_ENTROPY_STRIP, ENTROPY_STRIP_OPTIONS, entropyStripLayout, entro
 import { DEFAULT_HOOVER_STRIP, HOOVER_STRIP_OPTIONS, hooverStripLayout, hooverStripSummary, normalizeHooverStrip } from '../../lib/mapPhoto/hooverStrip';
 import { DEFAULT_PALMA_STRIP, PALMA_STRIP_OPTIONS, palmaStripLayout, palmaStripSummary, normalizePalmaStrip } from '../../lib/mapPhoto/palmaStrip';
 import { DEFAULT_BONFERRONI_STRIP, BONFERRONI_STRIP_OPTIONS, bonferroniStripLayout, bonferroniStripSummary, normalizeBonferroniStrip } from '../../lib/mapPhoto/bonferroniStrip';
+import { DEFAULT_MEAN_LOG_DEVIATION_STRIP, MEAN_LOG_DEVIATION_STRIP_OPTIONS, meanLogDeviationStripLayout, meanLogDeviationStripSummary, normalizeMeanLogDeviationStrip } from '../../lib/mapPhoto/meanLogDeviationStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -353,6 +354,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [hooverStrip, setHooverStrip] = useState(DEFAULT_HOOVER_STRIP);
   const [palmaStrip, setPalmaStrip] = useState(DEFAULT_PALMA_STRIP);
   const [bonferroniStrip, setBonferroniStrip] = useState(DEFAULT_BONFERRONI_STRIP);
+  const [meanLogDeviationStrip, setMeanLogDeviationStrip] = useState(DEFAULT_MEAN_LOG_DEVIATION_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -584,6 +586,7 @@ export default function MapPhotoScreen({ navigation }) {
   const hooverStripGrid = hooverStripLayout({ hooverStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const palmaStripGrid = palmaStripLayout({ palmaStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const bonferroniStripGrid = bonferroniStripLayout({ bonferroniStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const meanLogDeviationStripGrid = meanLogDeviationStripLayout({ meanLogDeviationStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1077,7 +1080,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1922,6 +1925,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={bonferroniStripGrid.pillX} y={bonferroniStripGrid.pillY} width={bonferroniStripGrid.pillW} height={bonferroniStripGrid.pillH} rx={bonferroniStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={bonferroniStripGrid.bgOpacity} />
               <SvgText x={bonferroniStripGrid.textX} y={bonferroniStripGrid.textY} fill={style.textColor} fillOpacity={bonferroniStripGrid.labelOpacity} fontSize={bonferroniStripGrid.fontSize} textAnchor="middle">{bonferroniStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {meanLogDeviationStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={meanLogDeviationStripGrid.pillX} y={meanLogDeviationStripGrid.pillY} width={meanLogDeviationStripGrid.pillW} height={meanLogDeviationStripGrid.pillH} rx={meanLogDeviationStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={meanLogDeviationStripGrid.bgOpacity} />
+              <SvgText x={meanLogDeviationStripGrid.textX} y={meanLogDeviationStripGrid.textY} fill={style.textColor} fillOpacity={meanLogDeviationStripGrid.labelOpacity} fontSize={meanLogDeviationStripGrid.fontSize} textAnchor="middle">{meanLogDeviationStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2831,6 +2842,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长 Bonferroni 不均等指数（当前：{bonferroniStripSummary({ bonferroniStrip })}）：有效正线长升序为 x(i)，B=1−[Σ(Sᵢ/i)]/(nμ)，B*=B·n/(n−1)，n≥2 时 B∈[0,1−1/n]、B*∈[0,1]；等长为 0，单条独占时 B=1−1/n、B*=1。它对短线端更敏感；Gini 衡量累计差距，Palma 比较两端份额，Hoover 衡量均等化转移份额，Theil/Atkinson 采用熵/福利口径。n&lt;2 时两项为 null（单条无分布意义）；空集各指标为 null。未知、无效与非正计数并对账。统计当前图面可测折线，简化、裁切和隐藏线会影响样本。默认关闭；pillY=958u，接在 Palma 之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长平均对数偏差 MLD（GE(0)）</Text>
+            {MEAN_LOG_DEVIATION_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, meanLogDeviationStrip === o.id && s.chipOn]} onPress={() => setMeanLogDeviationStrip(normalizeMeanLogDeviationStrip(o.id))}>
+                <Text style={[s.chipText, meanLogDeviationStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>MLD=ln(μ)−(1/n)Σln(xᵢ)，以 ln(xᵢ/max) 等价缩放计算；等长为 0、尺度不变，对短线端敏感。n&lt;2 或空集为 null 并注明原因；未知、无效、非正分别计数并与总数对账。浮点微负仅在 1e−12 内吸收，明显异常不绘制。仅描述当前图面可测折线，简化、裁切、隐藏线会影响样本。默认关闭；pillY=982u，接在 Bonferroni 之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>
