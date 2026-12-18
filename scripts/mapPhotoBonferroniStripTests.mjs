@@ -70,7 +70,7 @@ test('默认关闭；布局几何、独立复算和 SVG 接线可核对', () => 
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.match(screen, /bonferroniStripLayout/);
-  assert.match(screen, /hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, pinLatLng: pin/);
+  assert.match(screen, /hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, pinLatLng: pin/);
   assert.match(screen, /pillY=958u/);
   assert.match(exporter, /bonferroniStripSvg\(state,/);
 });
