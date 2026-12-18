@@ -69,7 +69,7 @@ test('屏幕预览与 SVG/PDF/HTML exporter 注册同一状态和 SVG 条', () =
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   const readme = fs.readFileSync(path.join(root, 'lib/mapPhoto/README.md'), 'utf8');
   assert.match(screen, /weightedMedianStripLayout/);
-  assert.match(screen, /weightedMedianStrip, entropyStrip, pinLatLng: pin/);
+  assert.match(screen, /weightedMedianStrip, entropyStrip, hooverStrip, pinLatLng: pin/);
   assert.match(screen, /pillY=870u/);
   assert.match(exporter, /weightedMedianStripSvg\(state,/);
   assert.match(readme, /长线拥有更大权重/);

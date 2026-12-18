@@ -69,7 +69,7 @@ test('屏幕和 exporter 注册条带，README 说明定义', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   const readme = fs.readFileSync(path.join(root, 'lib/mapPhoto/README.md'), 'utf8');
   assert.match(screen, /herfindahlStripLayout/);
-  assert.match(screen, /decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, pinLatLng/);
+  assert.match(screen, /decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, pinLatLng/);
   assert.match(screen, /pillY=848u/);
   assert.match(exporter, /herfindahlStripSvg\(state,/);
   assert.match(readme, /H=Σ\(li\/L\)².*Neff=1\/H/);

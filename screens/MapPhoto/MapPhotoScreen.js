@@ -106,6 +106,7 @@ import { DEFAULT_DECILE_RATIO_STRIP, DECILE_RATIO_STRIP_OPTIONS, decileRatioStri
 import { DEFAULT_HERFINDAHL_STRIP, HERFINDAHL_STRIP_OPTIONS, herfindahlStripLayout, herfindahlStripSummary, normalizeHerfindahlStrip } from '../../lib/mapPhoto/herfindahlStrip';
 import { DEFAULT_WEIGHTED_MEDIAN_STRIP, WEIGHTED_MEDIAN_STRIP_OPTIONS, weightedMedianStripLayout, weightedMedianStripSummary, normalizeWeightedMedianStrip } from '../../lib/mapPhoto/weightedMedianStrip';
 import { DEFAULT_ENTROPY_STRIP, ENTROPY_STRIP_OPTIONS, entropyStripLayout, entropyStripSummary, normalizeEntropyStrip } from '../../lib/mapPhoto/entropyStrip';
+import { DEFAULT_HOOVER_STRIP, HOOVER_STRIP_OPTIONS, hooverStripLayout, hooverStripSummary, normalizeHooverStrip } from '../../lib/mapPhoto/hooverStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -347,6 +348,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [herfindahlStrip, setHerfindahlStrip] = useState(DEFAULT_HERFINDAHL_STRIP);
   const [weightedMedianStrip, setWeightedMedianStrip] = useState(DEFAULT_WEIGHTED_MEDIAN_STRIP);
   const [entropyStrip, setEntropyStrip] = useState(DEFAULT_ENTROPY_STRIP);
+  const [hooverStrip, setHooverStrip] = useState(DEFAULT_HOOVER_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -575,6 +577,7 @@ export default function MapPhotoScreen({ navigation }) {
   const herfindahlStripGrid = herfindahlStripLayout({ herfindahlStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const weightedMedianStripGrid = weightedMedianStripLayout({ weightedMedianStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const entropyStripGrid = entropyStripLayout({ entropyStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const hooverStripGrid = hooverStripLayout({ hooverStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1068,7 +1071,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1889,6 +1892,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={entropyStripGrid.pillX} y={entropyStripGrid.pillY} width={entropyStripGrid.pillW} height={entropyStripGrid.pillH} rx={entropyStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={entropyStripGrid.bgOpacity} />
               <SvgText x={entropyStripGrid.textX} y={entropyStripGrid.textY} fill={style.textColor} fillOpacity={entropyStripGrid.labelOpacity} fontSize={entropyStripGrid.fontSize} textAnchor="middle">{entropyStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {hooverStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={hooverStripGrid.pillX} y={hooverStripGrid.pillY} width={hooverStripGrid.pillW} height={hooverStripGrid.pillH} rx={hooverStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={hooverStripGrid.bgOpacity} />
+              <SvgText x={hooverStripGrid.textX} y={hooverStripGrid.textY} fill={style.textColor} fillOpacity={hooverStripGrid.labelOpacity} fontSize={hooverStripGrid.fontSize} textAnchor="middle">{hooverStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2771,6 +2782,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长香农熵（当前：{entropyStripSummary({ entropyStrip })}）H=−Σ(pi·ln pi)，自然对数，单位 nat；归一化熵为 H/ln(n)，n&lt;2 时为 null；exp(H) 表示等长线的等效条数。H 越大分布越均匀，单条独占时 H=0。显示 H、归一化熵、exp(H)、有效条数与有效总长；未知、无效、非正分别计数并对账，空集指标为 null。默认关闭；pillY=892u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长 Hoover 指数条</Text>
+            {HOOVER_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, hooverStrip === o.id && s.chipOn]} onPress={() => setHooverStrip(normalizeHooverStrip(o.id))}>
+                <Text style={[s.chipText, hooverStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长 Hoover（当前：{hooverStripSummary({ hooverStrip })}；Robin Hood）指数 H=½Σ|pi−1/n|，表示为使有效线等长需转移的总长份额；同时显示转移长度 H×L、等长基准 L/n。范围 [0,1−1/n]，等长为 0；单条线 n&lt;2 时 H=null，单条无分布意义。未知、无效、非正分别计数并对账，空集指标为 null。与 Gini 的累计差距、Theil 的熵偏离、香农熵的信息量不同，Hoover 直接量化均等化转移份额。默认关闭；pillY=914u，接在熵条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>

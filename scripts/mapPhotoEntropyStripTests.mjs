@@ -76,7 +76,7 @@ test('设置默认关闭，布局复核数值和几何，预览与 exporter 共�
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   const readme = fs.readFileSync(path.join(root, 'lib/mapPhoto/README.md'), 'utf8');
   assert.match(screen, /entropyStripLayout/);
-  assert.match(screen, /entropyStrip, pinLatLng: pin/);
+  assert.match(screen, /entropyStrip, hooverStrip, pinLatLng: pin/);
   assert.match(screen, /pillY=892u/);
   assert.match(exporter, /entropyStripSvg\(state,/);
   assert.match(readme, /H=−Σ\(pi·ln\(pi\)\)/);
