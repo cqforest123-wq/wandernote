@@ -68,7 +68,7 @@ test('screen 与 exporter 均登记并共用同一 SVG 函数', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.match(screen, /cubicMeanStripLayout/);
-  assert.match(screen, /interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, pinLatLng/);
+  assert.match(screen, /interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, pinLatLng/);
   assert.match(exporter, /import \{ cubicMeanStripSvg \} from '\.\/cubicMeanStrip'/);
   assert.match(exporter, /cubicMeanStripSvg\(state,/);
 });
