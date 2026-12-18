@@ -50,6 +50,6 @@ test('默认关闭；尺度不变且预览布局与导出同源', async () => {
   const screen = await readFile(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = await readFile(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.match(screen, /lSkewnessStripLayout/);
-  assert.match(screen, /meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, pinLatLng: pin/);
+  assert.match(screen, /meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, pinLatLng: pin/);
   assert.match(exporter, /lSkewnessStripSvg\(state,/);
 });
