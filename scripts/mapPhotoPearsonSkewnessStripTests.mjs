@@ -74,7 +74,7 @@ test('预览、SVG 导出共用同一布局，默认关闭且注册接入正确'
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/pearsonSkewnessStrip'"));
   assert.ok(screen.includes('pearsonSkewnessStripLayout({ pearsonSkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(screen.includes('meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, pinLatLng: pin'));
+  assert.ok(screen.includes('meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, pinLatLng: pin'));
   assert.ok(screen.includes('pillY=672u'));
   assert.ok(exporter.includes("from './pearsonSkewnessStrip'"));
   assert.equal((exporter.match(/\$\{pearsonSkewnessStripSvg\(/g) || []).length, 1);
