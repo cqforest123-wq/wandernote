@@ -104,6 +104,7 @@ import { DEFAULT_KELLY_SKEWNESS_STRIP, KELLY_SKEWNESS_STRIP_OPTIONS, kellySkewne
 import { DEFAULT_HERONIAN_MEAN_STRIP, HERONIAN_MEAN_STRIP_OPTIONS, heronianMeanStripLayout, heronianMeanStripSummary, normalizeHeronianMeanStrip } from '../../lib/mapPhoto/heronianMeanStrip';
 import { DEFAULT_DECILE_RATIO_STRIP, DECILE_RATIO_STRIP_OPTIONS, decileRatioStripLayout, decileRatioStripSummary, normalizeDecileRatioStrip } from '../../lib/mapPhoto/decileRatioStrip';
 import { DEFAULT_HERFINDAHL_STRIP, HERFINDAHL_STRIP_OPTIONS, herfindahlStripLayout, herfindahlStripSummary, normalizeHerfindahlStrip } from '../../lib/mapPhoto/herfindahlStrip';
+import { DEFAULT_WEIGHTED_MEDIAN_STRIP, WEIGHTED_MEDIAN_STRIP_OPTIONS, weightedMedianStripLayout, weightedMedianStripSummary, normalizeWeightedMedianStrip } from '../../lib/mapPhoto/weightedMedianStrip';
 
 // mapPct: default map height share per ratio (P2, 2026-12-12). At a
 // flat 38% the 4:3 map is only ~115px tall and the 86px title block
@@ -343,6 +344,7 @@ export default function MapPhotoScreen({ navigation }) {
   const [heronianMeanStrip, setHeronianMeanStrip] = useState(DEFAULT_HERONIAN_MEAN_STRIP);
   const [decileRatioStrip, setDecileRatioStrip] = useState(DEFAULT_DECILE_RATIO_STRIP);
   const [herfindahlStrip, setHerfindahlStrip] = useState(DEFAULT_HERFINDAHL_STRIP);
+  const [weightedMedianStrip, setWeightedMedianStrip] = useState(DEFAULT_WEIGHTED_MEDIAN_STRIP);
   const [titleStyle, setTitleStyle] = useState('classic');
   const [titlePos, setTitlePos] = useState('right');
   // Magazine variants (2026-12-13): classic 标准 / minimal 极简小字 /
@@ -569,6 +571,7 @@ export default function MapPhotoScreen({ navigation }) {
   const heronianMeanStripGrid = heronianMeanStripLayout({ heronianMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const decileRatioStripGrid = decileRatioStripLayout({ decileRatioStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const herfindahlStripGrid = herfindahlStripLayout({ herfindahlStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const weightedMedianStripGrid = weightedMedianStripLayout({ weightedMedianStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1062,7 +1065,7 @@ export default function MapPhotoScreen({ navigation }) {
     }
     return {
       preset, style, polylines, mapWidth: layoutW, mapHeight: mapHeightPx,
-      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, pinLatLng: pin,
+      pinPx, mapOffsetY, cityEn, subtitle, locationName, scaleBar, graticule, rangeRings, compass, crosshair, cornerCoords, extentStrip, pinStrip, legendStrip, lengthStrip, longestStrip, densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, pinLatLng: pin,
       titleStyle, titlePos, magVariant, dataVariant, classicVariant, titleFont, titleWeight, colorTheme, frameStyle, annotations, route, bbox, pinCoords, posterData, conversionChoice,
       watermarkText, watermarkPos, watermarkTone,
       // Stamp variant date fallback: today, so preview (same expression)
@@ -1867,6 +1870,14 @@ export default function MapPhotoScreen({ navigation }) {
             <Svg width={layoutW} height={mapHeightPx}>
               <Rect x={herfindahlStripGrid.pillX} y={herfindahlStripGrid.pillY} width={herfindahlStripGrid.pillW} height={herfindahlStripGrid.pillH} rx={herfindahlStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={herfindahlStripGrid.bgOpacity} />
               <SvgText x={herfindahlStripGrid.textX} y={herfindahlStripGrid.textY} fill={style.textColor} fillOpacity={herfindahlStripGrid.labelOpacity} fontSize={herfindahlStripGrid.fontSize} textAnchor="middle">{herfindahlStripGrid.label}</SvgText>
+            </Svg>
+          </View>
+        ) : null}
+        {weightedMedianStripGrid ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Svg width={layoutW} height={mapHeightPx}>
+              <Rect x={weightedMedianStripGrid.pillX} y={weightedMedianStripGrid.pillY} width={weightedMedianStripGrid.pillW} height={weightedMedianStripGrid.pillH} rx={weightedMedianStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={weightedMedianStripGrid.bgOpacity} />
+              <SvgText x={weightedMedianStripGrid.textX} y={weightedMedianStripGrid.textY} fill={style.textColor} fillOpacity={weightedMedianStripGrid.labelOpacity} fontSize={weightedMedianStripGrid.fontSize} textAnchor="middle">{weightedMedianStripGrid.label}</SvgText>
             </Svg>
           </View>
         ) : null}
@@ -2731,6 +2742,15 @@ export default function MapPhotoScreen({ navigation }) {
             ))}
           </View>
           <Text style={s.miniText}>线长 Herfindahl 集中度（当前：{herfindahlStripSummary({ herfindahlStrip })}）H=Σ(li/L)²，li 为每条有效折线长度、L 为有效总长；Neff=1/H。H∈(0,1]，等长 n 条时 H=1/n、Neff=n，一条独占时 H 趋近 1、Neff 趋近 1。它是份额平方集中度，gini、theil、atkinson 则是不平等指数，衡量方式不同。未知、无效及非正长度分别披露并对账；无有效正长度时 H/Neff 为 null 并说明原因，不伪造 0。默认关闭；pillY=848u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <View style={s.row}>
+            <Text style={s.groupLabel}>线长加权中位数条</Text>
+            {WEIGHTED_MEDIAN_STRIP_OPTIONS.map((o) => (
+              <TouchableOpacity key={o.id} style={[s.chip, weightedMedianStrip === o.id && s.chipOn]} onPress={() => setWeightedMedianStrip(normalizeWeightedMedianStrip(o.id))}>
+                <Text style={[s.chipText, weightedMedianStrip === o.id && s.chipTextOn]}>{o.labelCn}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <Text style={s.miniText}>线长加权中位数（当前：{weightedMedianStripSummary({ weightedMedianStrip })}）将有效线长升序排列，累计线长首次达到或超过总长一半时取对应线长；较长线权重更大，因此与每条线权重相同的普通中位数不同（偶数样本取中间两条均值）。同时显示加权中位数/普通中位数比值。未知、无效及非正长度分开计数并对账；无有效线长时各值为 null 并说明原因，不伪造 0。累计前除以最大线长防溢出。默认关闭；pillY=870u，接在 Herfindahl 条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>

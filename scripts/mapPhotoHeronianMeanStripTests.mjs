@@ -60,7 +60,7 @@ test('屏幕与 SVG/PDF/HTML exporter 使用同一条带注册，文档说明反
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   const readme = fs.readFileSync(path.join(root, 'lib/mapPhoto/README.md'), 'utf8');
-  assert.match(screen, /heronianMeanStripLayout/); assert.match(screen, /kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, pinLatLng/);
+  assert.match(screen, /heronianMeanStripLayout/); assert.match(screen, /kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, pinLatLng/);
   assert.match(exporter, /heronianMeanStripSvg\(state,/);
   assert.match(readme, /反调和平均.*Σx²\/Σx.*p=2 Lehmer/s);
 });
