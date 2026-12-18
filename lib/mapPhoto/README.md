@@ -900,3 +900,6 @@ P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`�
 
 
 **线长 Hoover（Robin Hood）指数条**：`hooverStrip.js` 按有效正线长份额 `pi=li/L` 计算 `H=½Σ|pi−1/n|`，值域为 `[0,1−1/n]`。H 表示为了让 n 条有效线等长所需重新分配的总长份额，同时显示转移长度 `H×L` 和等长基准 `L/n`；等长时 H=0。有效线少于两条时 H 为 `null`，因为单条没有分布意义；空集指标也为 null。未知点数据、无效长度、其中非正长度分别披露并核对有效+未知+无效=总数；有效份额和须约等于 1。Hoover 直接量化均等化转移份额，Gini 衡量累计差距、Theil 衡量熵偏离、香农熵衡量信息量，定义与解释不同。使用最大长度缩放降低求和溢出风险；默认关闭，设置接在香农熵之后，pillY=`914u`，预览与 SVG/PDF/HTML 导出同源。仅描述当前图面可测折线，简化、裁切和隐藏线会影响样本。测试：`scripts/mapPhotoHooverStripTests.mjs`。
+
+
+**线长 Palma 比条**：`palmaStrip.js` 将有效正线长升序排列，取最长 `ceil(0.1n)` 条和最短 `floor(0.4n)` 条，两组不重叠；指标为最长组总长份额除以最短组总长份额。有效线少于 10 条时 Palma 为 null 并标记样本不足；最短组份额为零时也为 null。未知点数据、测得无效长度（含非正）分别计数，独立核对有效/未知/无效计数、组数、全体份额和及两组份额；空集指标为 null。默认关闭，设置接在 Hoover 之后，pillY=`936u`，预览与 SVG/PDF/HTML 导出同源。统计只涵盖当前图面可测折线，简化、裁切与隐藏线会影响样本。测试：`scripts/mapPhotoPalmaStripTests.mjs`。
