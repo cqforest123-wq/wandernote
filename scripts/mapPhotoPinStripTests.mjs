@@ -118,7 +118,7 @@ test('svg: same label, contrast pill both ways', () => {
 test('preview/export same-source guard', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
-  assert.ok(screen.includes('pinStripLayout({ pinStrip }, pin, bbox, layoutW, mapHeightPx)'));
+  assert.ok(screen.includes('pinStripLayout(state, pin, bbox, layoutW, mapHeightPx)'));
   assert.ok(screen.includes('pinStrip,'));
   assert.ok(screen.includes('pinLatLng: pin'));
   assert.ok(exporter.includes("from './pinStrip'"));

@@ -33,8 +33,8 @@ test('不足样本和零分母返回 null 并说明原因', () => {
 });
 test('预览与 SVG/PDF/HTML 通过同一模块和布局结果', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8'); const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
-  assert.ok(screen.includes("from '../../lib/mapPhoto/theilStrip'")); assert.ok(screen.includes('theilStripLayout({ theilStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
-  assert.ok(exporter.includes("from './theilStrip'")); assert.equal((exporter.match(/\$\{theilStripSvg\(/g) || []).length, 1);
+  assert.ok(screen.includes("from '../../lib/mapPhoto/theilStrip'")); assert.ok(screen.includes('theilStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(exporter.includes("from './theilStrip'")); assert.equal((exporter.match(/=> theilStripSvg\(/g) || []).length, 1);
   const svg = strip.theilStripSvg(on, [line(0, 10), line(20, 40)], bbox, 360, 600, '#FFF'); assert.match(svg, /map-photo-theil-strip/);
   assert.equal(strip.theilStripSvg({}, [line(0, 10)], bbox, 360, 600, '#FFF'), '');
 });

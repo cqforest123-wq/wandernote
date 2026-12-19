@@ -58,9 +58,9 @@ test('预览布局和 SVG 导出共享同一标签', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/atkinsonStrip'"));
-  assert.ok(screen.includes('atkinsonStripLayout({ atkinsonStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('atkinsonStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(exporter.includes("from './atkinsonStrip'"));
-  assert.equal((exporter.match(/\$\{atkinsonStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> atkinsonStripSvg\(/g) || []).length, 1);
   const lines = [line(0, 10), line(20, 50)];
   const layout = strip.atkinsonStripLayout(on, lines, bbox, 360, 900);
   const svg = strip.atkinsonStripSvg(on, lines, bbox, 360, 900, '#FFF');

@@ -71,7 +71,7 @@ test('默认关闭；布局几何、独立复算和 SVG 接线可核对', () => 
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.match(screen, /bonferroniStripLayout/);
   assert.match(screen, /hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin/);
-  assert.match(screen, /pillY=958u/);
+  assert.ok(screen.includes('bonferroniStrip: (state) => bonferroniStripLayout(state,'));
   assert.match(exporter, /bonferroniStripSvg\(state,/);
 });
 

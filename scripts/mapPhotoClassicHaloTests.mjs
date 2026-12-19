@@ -38,6 +38,7 @@ const fixLib = (s) =>
     .replaceAll("from './compass'", "from './compass.mjs'")
     .replaceAll("from './crosshair'", "from './crosshair.mjs'")
     .replaceAll("from './cornerCoords'", "from './cornerCoords.mjs'")
+    .replaceAll("from './stripStack'", "from './stripStack.mjs'")
     .replaceAll("from './extentStrip'", "from './extentStrip.mjs'")
     .replaceAll("from './pinStrip'", "from './pinStrip.mjs'")
     .replaceAll("from './legendStrip'", "from './legendStrip.mjs'")
@@ -102,6 +103,7 @@ const fixExporter = (s) =>
   fixLib(s)
     .replace("import * as FileSystem from 'expo-file-system/legacy';", 'const FileSystem = {};')
     .replace("import * as Print from 'expo-print';", 'const Print = {};');
+copyAsMjs(path.join(root, 'lib/mapPhoto/stripStack.js'), 'stripStack.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/exporter.js'), 'exporter.mjs', fixExporter);
 copyAsMjs(path.join(root, 'lib/mapPhoto/render.js'), 'render.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/projection.js'), 'projection.mjs', fixLib);

@@ -95,8 +95,8 @@ test('SVG 关闭时为空，显示时含标签；预览与导出接入守卫', (
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/quartileStrip'"));
-  assert.ok(screen.includes('quartileStripLayout({ quartileStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('quartileStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(screen.includes('densityStrip, averageStrip, medianStrip, quartileStrip, stddevStrip, rangeStrip, p90Strip, p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin'));
-  assert.equal((exporter.match(/\$\{quartileStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> quartileStripSvg\(/g) || []).length, 1);
   assert.ok(exporter.indexOf('medianStripSvg(state') < exporter.indexOf('quartileStripSvg(state'));
 });

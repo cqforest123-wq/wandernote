@@ -83,9 +83,9 @@ test('pillY 随等比缩放，SVG 同源、顺序与源码守卫', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/madStrip'"));
-  assert.ok(screen.includes('madStripLayout({ madStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('madStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(screen.includes('p10Strip, iqrStrip, madStrip, trimmedMeanStrip, shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip, giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip, cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin'));
-  assert.equal((exporter.match(/\$\{madStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> madStripSvg\(/g) || []).length, 1);
   assert.ok(exporter.indexOf('iqrStripSvg(state') < exporter.indexOf('madStripSvg(state'));
   assert.ok(exporter.includes("from './madStrip'"));
 });

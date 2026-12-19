@@ -95,7 +95,7 @@ test('svg: same label, contrast pill both ways', () => {
 test('preview/export same-source guard', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
-  assert.ok(screen.includes('extentStripLayout({ extentStrip }, bbox, layoutW, mapHeightPx)'));
+  assert.ok(screen.includes('extentStripLayout(state, bbox, layoutW, mapHeightPx)'));
   assert.ok(screen.includes('extentStrip,'));
   assert.ok(exporter.includes("from './extentStrip'"));
   assert.ok(exporter.includes('extentStripSvg(state, state.bbox'));

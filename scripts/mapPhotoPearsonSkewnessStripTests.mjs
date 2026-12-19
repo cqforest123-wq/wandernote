@@ -73,11 +73,11 @@ test('预览、SVG 导出共用同一布局，默认关闭且注册接入正确'
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/pearsonSkewnessStrip'"));
-  assert.ok(screen.includes('pearsonSkewnessStripLayout({ pearsonSkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('pearsonSkewnessStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(screen.includes('meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin'));
-  assert.ok(screen.includes('pillY=672u'));
+  assert.ok(screen.includes('pearsonSkewnessStrip: (state) => pearsonSkewnessStripLayout(state,'));
   assert.ok(exporter.includes("from './pearsonSkewnessStrip'"));
-  assert.equal((exporter.match(/\$\{pearsonSkewnessStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> pearsonSkewnessStripSvg\(/g) || []).length, 1);
 });
 
 test('反投影长度布局同样披露无效折线且计数对账', () => {

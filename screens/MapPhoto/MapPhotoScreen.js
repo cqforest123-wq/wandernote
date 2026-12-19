@@ -62,6 +62,7 @@ import { RANGE_RINGS_OPTIONS, normalizeRangeRings, rangeRingsLayout, rangeRingsS
 import { COMPASS_OPTIONS, compassLayout, compassSummary, normalizeCompass } from '../../lib/mapPhoto/compass';
 import { CROSSHAIR_OPTIONS, crosshairLayout, crosshairSummary, normalizeCrosshair } from '../../lib/mapPhoto/crosshair';
 import { CORNER_COORDS_OPTIONS, cornerCoordsLayout, cornerCoordsSummary, normalizeCornerCoords } from '../../lib/mapPhoto/cornerCoords';
+import { layoutStripStack } from '../../lib/mapPhoto/stripStack';
 import { EXTENT_STRIP_OPTIONS, extentPillBg, extentStripLayout, extentStripSummary, normalizeExtentStrip } from '../../lib/mapPhoto/extentStrip';
 import { PIN_STRIP_OPTIONS, pinPillBg, pinStripLayout, pinStripSummary, normalizePinStrip } from '../../lib/mapPhoto/pinStrip';
 import { DEFAULT_LEGEND_STRIP, LEGEND_STRIP_OPTIONS, legendPillBg, legendStripLayout, legendStripSummary, normalizeLegendStrip } from '../../lib/mapPhoto/legendStrip';
@@ -542,63 +543,76 @@ export default function MapPhotoScreen({ navigation }) {
   // Corner coordinates layout (cornerCoords.js): null when hidden,
   // bbox invalid, or canvas too small; same geometry as export.
   const cornerCoordsGrid = cornerCoordsLayout({ cornerCoords }, bbox, layoutW, mapHeightPx);
-  // Extent strip layout (extentStrip.js): null when hidden, bbox
-  // invalid, or canvas too narrow; same geometry as export.
-  const extentStripGrid = extentStripLayout({ extentStrip }, bbox, layoutW, mapHeightPx);
-  // Pin strip layout (pinStrip.js): null when hidden, pin outside
-  // the bbox, or canvas too narrow; same geometry as export.
-  const pinStripGrid = pinStripLayout({ pinStrip }, pin, bbox, layoutW, mapHeightPx);
-  // 线条数按当前实际绘制的 polylines 计；路口断段与简化会影响条数。
-  const legendStripGrid = legendStripLayout({ legendStrip }, polylines, layoutW, mapHeightPx);
-  const lengthStripGrid = lengthStripLayout({ lengthStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const longestStripGrid = longestStripLayout({ longestStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const densityStripGrid = densityStripLayout({ densityStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const averageStripGrid = averageStripLayout({ averageStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const medianStripGrid = medianStripLayout({ medianStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const quartileStripGrid = quartileStripLayout({ quartileStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const stddevStripGrid = stddevStripLayout({ stddevStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const rangeStripGrid = rangeStripLayout({ rangeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const p90StripGrid = p90StripLayout({ p90Strip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const p10StripGrid = p10StripLayout({ p10Strip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const iqrStripGrid = iqrStripLayout({ iqrStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const madStripGrid = madStripLayout({ madStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const trimmedMeanStripGrid = trimmedMeanStripLayout({ trimmedMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const shortestStripGrid = shortestStripLayout({ shortestStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const geometricMeanStripGrid = geometricMeanStripLayout({ geometricMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const harmonicMeanStripGrid = harmonicMeanStripLayout({ harmonicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const rmsStripGrid = rmsStripLayout({ rmsStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const giniStripGrid = giniStripLayout({ giniStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const theilStripGrid = theilStripLayout({ theilStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const atkinsonStripGrid = atkinsonStripLayout({ atkinsonStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const hodgesLehmannStripGrid = hodgesLehmannStripLayout({ hodgesLehmannStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const cvStripGrid = cvStripLayout({ cvStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const skewnessStripGrid = skewnessStripLayout({ skewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const kurtosisStripGrid = kurtosisStripLayout({ kurtosisStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const trimeanStripGrid = trimeanStripLayout({ trimeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const winsorizedMeanStripGrid = winsorizedMeanStripLayout({ winsorizedMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const contraharmonicMeanStripGrid = contraharmonicMeanStripLayout({ contraharmonicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const midhingeStripGrid = midhingeStripLayout({ midhingeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const quartileDispersionStripGrid = quartileDispersionStripLayout({ quartileDispersionStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const bowleySkewnessStripGrid = bowleySkewnessStripLayout({ bowleySkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const midrangeStripGrid = midrangeStripLayout({ midrangeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const meanAbsoluteDeviationStripGrid = meanAbsoluteDeviationStripLayout({ meanAbsoluteDeviationStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const pearsonSkewnessStripGrid = pearsonSkewnessStripLayout({ pearsonSkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const interquartileMeanStripGrid = interquartileMeanStripLayout({ interquartileMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const cubicMeanStripGrid = cubicMeanStripLayout({ cubicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const kellySkewnessStripGrid = kellySkewnessStripLayout({ kellySkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const heronianMeanStripGrid = heronianMeanStripLayout({ heronianMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const decileRatioStripGrid = decileRatioStripLayout({ decileRatioStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const herfindahlStripGrid = herfindahlStripLayout({ herfindahlStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const weightedMedianStripGrid = weightedMedianStripLayout({ weightedMedianStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const entropyStripGrid = entropyStripLayout({ entropyStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const hooverStripGrid = hooverStripLayout({ hooverStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const palmaStripGrid = palmaStripLayout({ palmaStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const bonferroniStripGrid = bonferroniStripLayout({ bonferroniStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const meanLogDeviationStripGrid = meanLogDeviationStripLayout({ meanLogDeviationStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const lSkewnessStripGrid = lSkewnessStripLayout({ lSkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const lKurtosisStripGrid = lKurtosisStripLayout({ lKurtosisStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const lCvStripGrid = lCvStripLayout({ lCvStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
-  const mcLooneStripGrid = mcLooneStripLayout({ mcLooneStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY);
+  const stripSettings = {
+    extentStrip, pinStrip, legendStrip, lengthStrip,
+    longestStrip, densityStrip, averageStrip, medianStrip,
+    quartileStrip, stddevStrip, rangeStrip, p90Strip,
+    p10Strip, iqrStrip, madStrip, trimmedMeanStrip,
+    shortestStrip, geometricMeanStrip, harmonicMeanStrip, rmsStrip,
+    giniStrip, theilStrip, atkinsonStrip, hodgesLehmannStrip,
+    cvStrip, skewnessStrip, kurtosisStrip, trimeanStrip,
+    winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip,
+    bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip,
+    interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip,
+    decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip,
+    hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip,
+    lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip,
+  };
+  const stripStack = layoutStripStack(stripSettings, layoutW, mapHeightPx, {
+    extentStrip: (state) => extentStripLayout(state, bbox, layoutW, mapHeightPx),
+    pinStrip: (state) => pinStripLayout(state, pin, bbox, layoutW, mapHeightPx),
+    legendStrip: (state) => legendStripLayout(state, polylines, layoutW, mapHeightPx),
+    lengthStrip: (state) => lengthStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    longestStrip: (state) => longestStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    densityStrip: (state) => densityStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    averageStrip: (state) => averageStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    medianStrip: (state) => medianStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    quartileStrip: (state) => quartileStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    stddevStrip: (state) => stddevStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    rangeStrip: (state) => rangeStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    p90Strip: (state) => p90StripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    p10Strip: (state) => p10StripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    iqrStrip: (state) => iqrStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    madStrip: (state) => madStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    trimmedMeanStrip: (state) => trimmedMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    shortestStrip: (state) => shortestStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    geometricMeanStrip: (state) => geometricMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    harmonicMeanStrip: (state) => harmonicMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    rmsStrip: (state) => rmsStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    giniStrip: (state) => giniStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    theilStrip: (state) => theilStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    atkinsonStrip: (state) => atkinsonStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    hodgesLehmannStrip: (state) => hodgesLehmannStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    cvStrip: (state) => cvStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    skewnessStrip: (state) => skewnessStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    kurtosisStrip: (state) => kurtosisStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    trimeanStrip: (state) => trimeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    winsorizedMeanStrip: (state) => winsorizedMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    contraharmonicMeanStrip: (state) => contraharmonicMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    midhingeStrip: (state) => midhingeStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    quartileDispersionStrip: (state) => quartileDispersionStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    bowleySkewnessStrip: (state) => bowleySkewnessStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    midrangeStrip: (state) => midrangeStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    meanAbsoluteDeviationStrip: (state) => meanAbsoluteDeviationStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    pearsonSkewnessStrip: (state) => pearsonSkewnessStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    interquartileMeanStrip: (state) => interquartileMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    cubicMeanStrip: (state) => cubicMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    kellySkewnessStrip: (state) => kellySkewnessStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    heronianMeanStrip: (state) => heronianMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    decileRatioStrip: (state) => decileRatioStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    herfindahlStrip: (state) => herfindahlStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    weightedMedianStrip: (state) => weightedMedianStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    entropyStrip: (state) => entropyStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    hooverStrip: (state) => hooverStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    palmaStrip: (state) => palmaStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    bonferroniStrip: (state) => bonferroniStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    meanLogDeviationStrip: (state) => meanLogDeviationStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    lSkewnessStrip: (state) => lSkewnessStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    lKurtosisStrip: (state) => lKurtosisStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    lCvStrip: (state) => lCvStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+    mcLooneStrip: (state) => mcLooneStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY),
+  });
+  const stripBackgrounds = { extentStrip: extentPillBg, pinStrip: pinPillBg, legendStrip: legendPillBg };
   const pinInsideMap = bbox ? pointInBbox(pin.lng, pin.lat, bbox) : false;
   // v13 layout fixes: title zone (for nudging map labels below the title),
   // pin-label flip (keep the location name inside the right edge), and
@@ -1539,447 +1553,16 @@ export default function MapPhotoScreen({ navigation }) {
           </>
         ) : null}
 
-        {/* 图幅范围条 (extentStrip.js): bottom-centre pill with
-            covered width x height km + approx area. */}
-        {extentStripGrid ? (
-          <>
-            <Rect x={extentStripGrid.pillX} y={extentStripGrid.pillY} width={extentStripGrid.pillW} height={extentStripGrid.pillH} rx={extentStripGrid.pillRx}
-              fill={extentPillBg(style.textColor)} fillOpacity={extentStripGrid.bgOpacity} />
-            <SvgText x={extentStripGrid.textX} y={extentStripGrid.textY} fill={style.textColor}
-              fillOpacity={extentStripGrid.labelOpacity} fontSize={extentStripGrid.fontSize}
-              textAnchor="middle">{extentStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 红点坐标条 (pinStrip.js): top-centre pill with pin
-            coordinates + distance/direction from map centre. */}
-        {pinStripGrid ? (
-          <>
-            <Rect x={pinStripGrid.pillX} y={pinStripGrid.pillY} width={pinStripGrid.pillW} height={pinStripGrid.pillH} rx={pinStripGrid.pillRx}
-              fill={pinPillBg(style.textColor)} fillOpacity={pinStripGrid.bgOpacity} />
-            <SvgText x={pinStripGrid.textX} y={pinStripGrid.textY} fill={style.textColor}
-              fillOpacity={pinStripGrid.labelOpacity} fontSize={pinStripGrid.fontSize}
-              textAnchor="middle">{pinStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线条图例条（legendStrip.js）：地图顶部居中第二行。 */}
-        {legendStripGrid ? (
-          <>
-            <Rect x={legendStripGrid.pillX} y={legendStripGrid.pillY} width={legendStripGrid.pillW} height={legendStripGrid.pillH} rx={legendStripGrid.pillRx}
-              fill={legendPillBg(style.textColor)} fillOpacity={legendStripGrid.bgOpacity} />
-            <SvgText x={legendStripGrid.textX} y={legendStripGrid.textY} fill={style.textColor}
-              fillOpacity={legendStripGrid.labelOpacity} fontSize={legendStripGrid.fontSize}
-              textAnchor="middle">{legendStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线条总长条（lengthStrip.js）：地图顶部居中第三行。 */}
-        {lengthStripGrid ? (
-          <>
-            <Rect x={lengthStripGrid.pillX} y={lengthStripGrid.pillY} width={lengthStripGrid.pillW} height={lengthStripGrid.pillH} rx={lengthStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={lengthStripGrid.bgOpacity} />
-            <SvgText x={lengthStripGrid.textX} y={lengthStripGrid.textY} fill={style.textColor}
-              fillOpacity={lengthStripGrid.labelOpacity} fontSize={lengthStripGrid.fontSize}
-              textAnchor="middle">{lengthStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 最长线条条：接在线条总长下方；预览与导出共享布局。 */}
-        {longestStripGrid ? (
-          <>
-            <Rect x={longestStripGrid.pillX} y={longestStripGrid.pillY} width={longestStripGrid.pillW} height={longestStripGrid.pillH} rx={longestStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={longestStripGrid.bgOpacity} />
-            <SvgText x={longestStripGrid.textX} y={longestStripGrid.textY} fill={style.textColor}
-              fillOpacity={longestStripGrid.labelOpacity} fontSize={longestStripGrid.fontSize}
-              textAnchor="middle">{longestStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线条密度条：接在最长线条下方；预览与导出共享布局。 */}
-        {densityStripGrid ? (
-          <>
-            <Rect x={densityStripGrid.pillX} y={densityStripGrid.pillY} width={densityStripGrid.pillW} height={densityStripGrid.pillH} rx={densityStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={densityStripGrid.bgOpacity} />
-            <SvgText x={densityStripGrid.textX} y={densityStripGrid.textY} fill={style.textColor}
-              fillOpacity={densityStripGrid.labelOpacity} fontSize={densityStripGrid.fontSize}
-              textAnchor="middle">{densityStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 平均线长条：接在线条密度下方；预览与导出共享布局。 */}
-        {averageStripGrid ? (
-          <>
-            <Rect x={averageStripGrid.pillX} y={averageStripGrid.pillY} width={averageStripGrid.pillW} height={averageStripGrid.pillH} rx={averageStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={averageStripGrid.bgOpacity} />
-            <SvgText x={averageStripGrid.textX} y={averageStripGrid.textY} fill={style.textColor}
-              fillOpacity={averageStripGrid.labelOpacity} fontSize={averageStripGrid.fontSize}
-              textAnchor="middle">{averageStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 中位线长条：接在平均线长下方；预览与导出共享布局。 */}
-        {medianStripGrid ? (
-          <>
-            <Rect x={medianStripGrid.pillX} y={medianStripGrid.pillY} width={medianStripGrid.pillW} height={medianStripGrid.pillH} rx={medianStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={medianStripGrid.bgOpacity} />
-            <SvgText x={medianStripGrid.textX} y={medianStripGrid.textY} fill={style.textColor}
-              fillOpacity={medianStripGrid.labelOpacity} fontSize={medianStripGrid.fontSize}
-              textAnchor="middle">{medianStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长四分位条：接在中位线长条下方；预览与导出共享布局。 */}
-        {quartileStripGrid ? (
-          <>
-            <Rect x={quartileStripGrid.pillX} y={quartileStripGrid.pillY} width={quartileStripGrid.pillW} height={quartileStripGrid.pillH} rx={quartileStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={quartileStripGrid.bgOpacity} />
-            <SvgText x={quartileStripGrid.textX} y={quartileStripGrid.textY} fill={style.textColor}
-              fillOpacity={quartileStripGrid.labelOpacity} fontSize={quartileStripGrid.fontSize}
-              textAnchor="middle">{quartileStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长标准差条：接在四分位条下方；预览与导出共享布局。 */}
-        {stddevStripGrid ? (
-          <>
-            <Rect x={stddevStripGrid.pillX} y={stddevStripGrid.pillY} width={stddevStripGrid.pillW} height={stddevStripGrid.pillH} rx={stddevStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={stddevStripGrid.bgOpacity} />
-            <SvgText x={stddevStripGrid.textX} y={stddevStripGrid.textY} fill={style.textColor}
-              fillOpacity={stddevStripGrid.labelOpacity} fontSize={stddevStripGrid.fontSize}
-              textAnchor="middle">{stddevStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长极差条：接在标准差条下方；预览与导出共享布局。 */}
-        {rangeStripGrid ? (
-          <>
-            <Rect x={rangeStripGrid.pillX} y={rangeStripGrid.pillY} width={rangeStripGrid.pillW} height={rangeStripGrid.pillH} rx={rangeStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={rangeStripGrid.bgOpacity} />
-            <SvgText x={rangeStripGrid.textX} y={rangeStripGrid.textY} fill={style.textColor}
-              fillOpacity={rangeStripGrid.labelOpacity} fontSize={rangeStripGrid.fontSize}
-              textAnchor="middle">{rangeStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长 P90 条：接在极差条下方；预览与导出共享布局。 */}
-        {p90StripGrid ? (
-          <>
-            <Rect x={p90StripGrid.pillX} y={p90StripGrid.pillY} width={p90StripGrid.pillW} height={p90StripGrid.pillH} rx={p90StripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={p90StripGrid.bgOpacity} />
-            <SvgText x={p90StripGrid.textX} y={p90StripGrid.textY} fill={style.textColor}
-              fillOpacity={p90StripGrid.labelOpacity} fontSize={p90StripGrid.fontSize}
-              textAnchor="middle">{p90StripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长 P10 条：接在 P90 条下方；预览与导出共享布局。 */}
-        {p10StripGrid ? (
-          <>
-            <Rect x={p10StripGrid.pillX} y={p10StripGrid.pillY} width={p10StripGrid.pillW} height={p10StripGrid.pillH} rx={p10StripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={p10StripGrid.bgOpacity} />
-            <SvgText x={p10StripGrid.textX} y={p10StripGrid.textY} fill={style.textColor}
-              fillOpacity={p10StripGrid.labelOpacity} fontSize={p10StripGrid.fontSize}
-              textAnchor="middle">{p10StripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长 IQR 条：接在 P10 条下方；预览与导出共享布局。 */}
-        {iqrStripGrid ? (
-          <>
-            <Rect x={iqrStripGrid.pillX} y={iqrStripGrid.pillY} width={iqrStripGrid.pillW} height={iqrStripGrid.pillH} rx={iqrStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={iqrStripGrid.bgOpacity} />
-            <SvgText x={iqrStripGrid.textX} y={iqrStripGrid.textY} fill={style.textColor}
-              fillOpacity={iqrStripGrid.labelOpacity} fontSize={iqrStripGrid.fontSize}
-              textAnchor="middle">{iqrStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长 MAD 条：接在 IQR 条下方；预览与导出共享布局。 */}
-        {madStripGrid ? (
-          <>
-            <Rect x={madStripGrid.pillX} y={madStripGrid.pillY} width={madStripGrid.pillW} height={madStripGrid.pillH} rx={madStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={madStripGrid.bgOpacity} />
-            <SvgText x={madStripGrid.textX} y={madStripGrid.textY} fill={style.textColor}
-              fillOpacity={madStripGrid.labelOpacity} fontSize={madStripGrid.fontSize}
-              textAnchor="middle">{madStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长 10% 截尾平均条：接在 MAD 条下方；预览与导出共享布局。 */}
-        {trimmedMeanStripGrid ? (
-          <>
-            <Rect x={trimmedMeanStripGrid.pillX} y={trimmedMeanStripGrid.pillY} width={trimmedMeanStripGrid.pillW} height={trimmedMeanStripGrid.pillH} rx={trimmedMeanStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={trimmedMeanStripGrid.bgOpacity} />
-            <SvgText x={trimmedMeanStripGrid.textX} y={trimmedMeanStripGrid.textY} fill={style.textColor}
-              fillOpacity={trimmedMeanStripGrid.labelOpacity} fontSize={trimmedMeanStripGrid.fontSize}
-              textAnchor="middle">{trimmedMeanStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 最短线条条：接在截尾平均条下方；预览与导出共享布局。 */}
-        {shortestStripGrid ? (
-          <>
-            <Rect x={shortestStripGrid.pillX} y={shortestStripGrid.pillY} width={shortestStripGrid.pillW} height={shortestStripGrid.pillH} rx={shortestStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={shortestStripGrid.bgOpacity} />
-            <SvgText x={shortestStripGrid.textX} y={shortestStripGrid.textY} fill={style.textColor}
-              fillOpacity={shortestStripGrid.labelOpacity} fontSize={shortestStripGrid.fontSize}
-              textAnchor="middle">{shortestStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长几何平均条：接在最短线条下方；预览与导出共享布局。 */}
-        {geometricMeanStripGrid ? (
-          <>
-            <Rect x={geometricMeanStripGrid.pillX} y={geometricMeanStripGrid.pillY} width={geometricMeanStripGrid.pillW} height={geometricMeanStripGrid.pillH} rx={geometricMeanStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={geometricMeanStripGrid.bgOpacity} />
-            <SvgText x={geometricMeanStripGrid.textX} y={geometricMeanStripGrid.textY} fill={style.textColor}
-              fillOpacity={geometricMeanStripGrid.labelOpacity} fontSize={geometricMeanStripGrid.fontSize}
-              textAnchor="middle">{geometricMeanStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长调和平均条：接在几何平均条下方；预览与导出共享布局。 */}
-        {harmonicMeanStripGrid ? (
-          <>
-            <Rect x={harmonicMeanStripGrid.pillX} y={harmonicMeanStripGrid.pillY} width={harmonicMeanStripGrid.pillW} height={harmonicMeanStripGrid.pillH} rx={harmonicMeanStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={harmonicMeanStripGrid.bgOpacity} />
-            <SvgText x={harmonicMeanStripGrid.textX} y={harmonicMeanStripGrid.textY} fill={style.textColor}
-              fillOpacity={harmonicMeanStripGrid.labelOpacity} fontSize={harmonicMeanStripGrid.fontSize}
-              textAnchor="middle">{harmonicMeanStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长均方根条：接在调和平均条下方；预览与导出共享布局。 */}
-        {rmsStripGrid ? (
-          <>
-            <Rect x={rmsStripGrid.pillX} y={rmsStripGrid.pillY} width={rmsStripGrid.pillW} height={rmsStripGrid.pillH} rx={rmsStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={rmsStripGrid.bgOpacity} />
-            <SvgText x={rmsStripGrid.textX} y={rmsStripGrid.textY} fill={style.textColor}
-              fillOpacity={rmsStripGrid.labelOpacity} fontSize={rmsStripGrid.fontSize}
-              textAnchor="middle">{rmsStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {/* 线长基尼系数条：接在均方根条下方；预览与导出共享布局。 */}
-        {giniStripGrid ? (
-          <>
-            <Rect x={giniStripGrid.pillX} y={giniStripGrid.pillY} width={giniStripGrid.pillW} height={giniStripGrid.pillH} rx={giniStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={giniStripGrid.bgOpacity} />
-            <SvgText x={giniStripGrid.textX} y={giniStripGrid.textY} fill={style.textColor}
-              fillOpacity={giniStripGrid.labelOpacity} fontSize={giniStripGrid.fontSize}
-              textAnchor="middle">{giniStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {theilStripGrid ? (<><Rect x={theilStripGrid.pillX} y={theilStripGrid.pillY} width={theilStripGrid.pillW} height={theilStripGrid.pillH} rx={theilStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={theilStripGrid.bgOpacity} /><SvgText x={theilStripGrid.textX} y={theilStripGrid.textY} fill={style.textColor} fillOpacity={theilStripGrid.labelOpacity} fontSize={theilStripGrid.fontSize} textAnchor="middle">{theilStripGrid.label}</SvgText></>) : null}
-        {atkinsonStripGrid ? (<><Rect x={atkinsonStripGrid.pillX} y={atkinsonStripGrid.pillY} width={atkinsonStripGrid.pillW} height={atkinsonStripGrid.pillH} rx={atkinsonStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={atkinsonStripGrid.bgOpacity} /><SvgText x={atkinsonStripGrid.textX} y={atkinsonStripGrid.textY} fill={style.textColor} fillOpacity={atkinsonStripGrid.labelOpacity} fontSize={atkinsonStripGrid.fontSize} textAnchor="middle">{atkinsonStripGrid.label}</SvgText></>) : null}
-        {hodgesLehmannStripGrid ? (<><Rect x={hodgesLehmannStripGrid.pillX} y={hodgesLehmannStripGrid.pillY} width={hodgesLehmannStripGrid.pillW} height={hodgesLehmannStripGrid.pillH} rx={hodgesLehmannStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={hodgesLehmannStripGrid.bgOpacity} /><SvgText x={hodgesLehmannStripGrid.textX} y={hodgesLehmannStripGrid.textY} fill={style.textColor} fillOpacity={hodgesLehmannStripGrid.labelOpacity} fontSize={hodgesLehmannStripGrid.fontSize} textAnchor="middle">{hodgesLehmannStripGrid.label}</SvgText></>) : null}
-        {/* 线长变异系数条：接在基尼系数条下方；预览与导出共享布局。 */}
-        {cvStripGrid ? (
-          <>
-            <Rect x={cvStripGrid.pillX} y={cvStripGrid.pillY} width={cvStripGrid.pillW} height={cvStripGrid.pillH} rx={cvStripGrid.pillRx}
-              fill={lengthPillBg(style.textColor)} fillOpacity={cvStripGrid.bgOpacity} />
-            <SvgText x={cvStripGrid.textX} y={cvStripGrid.textY} fill={style.textColor}
-              fillOpacity={cvStripGrid.labelOpacity} fontSize={cvStripGrid.fontSize}
-              textAnchor="middle">{cvStripGrid.label}</SvgText>
-          </>
-        ) : null}
-        {skewnessStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={skewnessStripGrid.pillX} y={skewnessStripGrid.pillY} width={skewnessStripGrid.pillW} height={skewnessStripGrid.pillH} rx={skewnessStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={skewnessStripGrid.bgOpacity} />
-              <SvgText x={skewnessStripGrid.textX} y={skewnessStripGrid.textY} fill={style.textColor} fillOpacity={skewnessStripGrid.labelOpacity} fontSize={skewnessStripGrid.fontSize} textAnchor="middle">{skewnessStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {kurtosisStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={kurtosisStripGrid.pillX} y={kurtosisStripGrid.pillY} width={kurtosisStripGrid.pillW} height={kurtosisStripGrid.pillH} rx={kurtosisStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={kurtosisStripGrid.bgOpacity} />
-              <SvgText x={kurtosisStripGrid.textX} y={kurtosisStripGrid.textY} fill={style.textColor} fillOpacity={kurtosisStripGrid.labelOpacity} fontSize={kurtosisStripGrid.fontSize} textAnchor="middle">{kurtosisStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {trimeanStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={trimeanStripGrid.pillX} y={trimeanStripGrid.pillY} width={trimeanStripGrid.pillW} height={trimeanStripGrid.pillH} rx={trimeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={trimeanStripGrid.bgOpacity} />
-              <SvgText x={trimeanStripGrid.textX} y={trimeanStripGrid.textY} fill={style.textColor} fillOpacity={trimeanStripGrid.labelOpacity} fontSize={trimeanStripGrid.fontSize} textAnchor="middle">{trimeanStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {winsorizedMeanStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={winsorizedMeanStripGrid.pillX} y={winsorizedMeanStripGrid.pillY} width={winsorizedMeanStripGrid.pillW} height={winsorizedMeanStripGrid.pillH} rx={winsorizedMeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={winsorizedMeanStripGrid.bgOpacity} />
-              <SvgText x={winsorizedMeanStripGrid.textX} y={winsorizedMeanStripGrid.textY} fill={style.textColor} fillOpacity={winsorizedMeanStripGrid.labelOpacity} fontSize={winsorizedMeanStripGrid.fontSize} textAnchor="middle">{winsorizedMeanStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {contraharmonicMeanStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={contraharmonicMeanStripGrid.pillX} y={contraharmonicMeanStripGrid.pillY} width={contraharmonicMeanStripGrid.pillW} height={contraharmonicMeanStripGrid.pillH} rx={contraharmonicMeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={contraharmonicMeanStripGrid.bgOpacity} />
-              <SvgText x={contraharmonicMeanStripGrid.textX} y={contraharmonicMeanStripGrid.textY} fill={style.textColor} fillOpacity={contraharmonicMeanStripGrid.labelOpacity} fontSize={contraharmonicMeanStripGrid.fontSize} textAnchor="middle">{contraharmonicMeanStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {midhingeStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={midhingeStripGrid.pillX} y={midhingeStripGrid.pillY} width={midhingeStripGrid.pillW} height={midhingeStripGrid.pillH} rx={midhingeStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={midhingeStripGrid.bgOpacity} />
-              <SvgText x={midhingeStripGrid.textX} y={midhingeStripGrid.textY} fill={style.textColor} fillOpacity={midhingeStripGrid.labelOpacity} fontSize={midhingeStripGrid.fontSize} textAnchor="middle">{midhingeStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {quartileDispersionStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={quartileDispersionStripGrid.pillX} y={quartileDispersionStripGrid.pillY} width={quartileDispersionStripGrid.pillW} height={quartileDispersionStripGrid.pillH} rx={quartileDispersionStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={quartileDispersionStripGrid.bgOpacity} />
-              <SvgText x={quartileDispersionStripGrid.textX} y={quartileDispersionStripGrid.textY} fill={style.textColor} fillOpacity={quartileDispersionStripGrid.labelOpacity} fontSize={quartileDispersionStripGrid.fontSize} textAnchor="middle">{quartileDispersionStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {bowleySkewnessStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={bowleySkewnessStripGrid.pillX} y={bowleySkewnessStripGrid.pillY} width={bowleySkewnessStripGrid.pillW} height={bowleySkewnessStripGrid.pillH} rx={bowleySkewnessStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={bowleySkewnessStripGrid.bgOpacity} />
-              <SvgText x={bowleySkewnessStripGrid.textX} y={bowleySkewnessStripGrid.textY} fill={style.textColor} fillOpacity={bowleySkewnessStripGrid.labelOpacity} fontSize={bowleySkewnessStripGrid.fontSize} textAnchor="middle">{bowleySkewnessStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {midrangeStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={midrangeStripGrid.pillX} y={midrangeStripGrid.pillY} width={midrangeStripGrid.pillW} height={midrangeStripGrid.pillH} rx={midrangeStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={midrangeStripGrid.bgOpacity} />
-              <SvgText x={midrangeStripGrid.textX} y={midrangeStripGrid.textY} fill={style.textColor} fillOpacity={midrangeStripGrid.labelOpacity} fontSize={midrangeStripGrid.fontSize} textAnchor="middle">{midrangeStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {meanAbsoluteDeviationStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={meanAbsoluteDeviationStripGrid.pillX} y={meanAbsoluteDeviationStripGrid.pillY} width={meanAbsoluteDeviationStripGrid.pillW} height={meanAbsoluteDeviationStripGrid.pillH} rx={meanAbsoluteDeviationStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={meanAbsoluteDeviationStripGrid.bgOpacity} />
-              <SvgText x={meanAbsoluteDeviationStripGrid.textX} y={meanAbsoluteDeviationStripGrid.textY} fill={style.textColor} fillOpacity={meanAbsoluteDeviationStripGrid.labelOpacity} fontSize={meanAbsoluteDeviationStripGrid.fontSize} textAnchor="middle">{meanAbsoluteDeviationStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {pearsonSkewnessStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={pearsonSkewnessStripGrid.pillX} y={pearsonSkewnessStripGrid.pillY} width={pearsonSkewnessStripGrid.pillW} height={pearsonSkewnessStripGrid.pillH} rx={pearsonSkewnessStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={pearsonSkewnessStripGrid.bgOpacity} />
-              <SvgText x={pearsonSkewnessStripGrid.textX} y={pearsonSkewnessStripGrid.textY} fill={style.textColor} fillOpacity={pearsonSkewnessStripGrid.labelOpacity} fontSize={pearsonSkewnessStripGrid.fontSize} textAnchor="middle">{pearsonSkewnessStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {interquartileMeanStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={interquartileMeanStripGrid.pillX} y={interquartileMeanStripGrid.pillY} width={interquartileMeanStripGrid.pillW} height={interquartileMeanStripGrid.pillH} rx={interquartileMeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={interquartileMeanStripGrid.bgOpacity} />
-              <SvgText x={interquartileMeanStripGrid.textX} y={interquartileMeanStripGrid.textY} fill={style.textColor} fillOpacity={interquartileMeanStripGrid.labelOpacity} fontSize={interquartileMeanStripGrid.fontSize} textAnchor="middle">{interquartileMeanStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {cubicMeanStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={cubicMeanStripGrid.pillX} y={cubicMeanStripGrid.pillY} width={cubicMeanStripGrid.pillW} height={cubicMeanStripGrid.pillH} rx={cubicMeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={cubicMeanStripGrid.bgOpacity} />
-              <SvgText x={cubicMeanStripGrid.textX} y={cubicMeanStripGrid.textY} fill={style.textColor} fillOpacity={cubicMeanStripGrid.labelOpacity} fontSize={cubicMeanStripGrid.fontSize} textAnchor="middle">{cubicMeanStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {kellySkewnessStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={kellySkewnessStripGrid.pillX} y={kellySkewnessStripGrid.pillY} width={kellySkewnessStripGrid.pillW} height={kellySkewnessStripGrid.pillH} rx={kellySkewnessStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={kellySkewnessStripGrid.bgOpacity} />
-              <SvgText x={kellySkewnessStripGrid.textX} y={kellySkewnessStripGrid.textY} fill={style.textColor} fillOpacity={kellySkewnessStripGrid.labelOpacity} fontSize={kellySkewnessStripGrid.fontSize} textAnchor="middle">{kellySkewnessStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {heronianMeanStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={heronianMeanStripGrid.pillX} y={heronianMeanStripGrid.pillY} width={heronianMeanStripGrid.pillW} height={heronianMeanStripGrid.pillH} rx={heronianMeanStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={heronianMeanStripGrid.bgOpacity} />
-              <SvgText x={heronianMeanStripGrid.textX} y={heronianMeanStripGrid.textY} fill={style.textColor} fillOpacity={heronianMeanStripGrid.labelOpacity} fontSize={heronianMeanStripGrid.fontSize} textAnchor="middle">{heronianMeanStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {decileRatioStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={decileRatioStripGrid.pillX} y={decileRatioStripGrid.pillY} width={decileRatioStripGrid.pillW} height={decileRatioStripGrid.pillH} rx={decileRatioStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={decileRatioStripGrid.bgOpacity} />
-              <SvgText x={decileRatioStripGrid.textX} y={decileRatioStripGrid.textY} fill={style.textColor} fillOpacity={decileRatioStripGrid.labelOpacity} fontSize={decileRatioStripGrid.fontSize} textAnchor="middle">{decileRatioStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {herfindahlStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={herfindahlStripGrid.pillX} y={herfindahlStripGrid.pillY} width={herfindahlStripGrid.pillW} height={herfindahlStripGrid.pillH} rx={herfindahlStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={herfindahlStripGrid.bgOpacity} />
-              <SvgText x={herfindahlStripGrid.textX} y={herfindahlStripGrid.textY} fill={style.textColor} fillOpacity={herfindahlStripGrid.labelOpacity} fontSize={herfindahlStripGrid.fontSize} textAnchor="middle">{herfindahlStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {weightedMedianStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={weightedMedianStripGrid.pillX} y={weightedMedianStripGrid.pillY} width={weightedMedianStripGrid.pillW} height={weightedMedianStripGrid.pillH} rx={weightedMedianStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={weightedMedianStripGrid.bgOpacity} />
-              <SvgText x={weightedMedianStripGrid.textX} y={weightedMedianStripGrid.textY} fill={style.textColor} fillOpacity={weightedMedianStripGrid.labelOpacity} fontSize={weightedMedianStripGrid.fontSize} textAnchor="middle">{weightedMedianStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {entropyStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={entropyStripGrid.pillX} y={entropyStripGrid.pillY} width={entropyStripGrid.pillW} height={entropyStripGrid.pillH} rx={entropyStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={entropyStripGrid.bgOpacity} />
-              <SvgText x={entropyStripGrid.textX} y={entropyStripGrid.textY} fill={style.textColor} fillOpacity={entropyStripGrid.labelOpacity} fontSize={entropyStripGrid.fontSize} textAnchor="middle">{entropyStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {hooverStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={hooverStripGrid.pillX} y={hooverStripGrid.pillY} width={hooverStripGrid.pillW} height={hooverStripGrid.pillH} rx={hooverStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={hooverStripGrid.bgOpacity} />
-              <SvgText x={hooverStripGrid.textX} y={hooverStripGrid.textY} fill={style.textColor} fillOpacity={hooverStripGrid.labelOpacity} fontSize={hooverStripGrid.fontSize} textAnchor="middle">{hooverStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {palmaStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={palmaStripGrid.pillX} y={palmaStripGrid.pillY} width={palmaStripGrid.pillW} height={palmaStripGrid.pillH} rx={palmaStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={palmaStripGrid.bgOpacity} />
-              <SvgText x={palmaStripGrid.textX} y={palmaStripGrid.textY} fill={style.textColor} fillOpacity={palmaStripGrid.labelOpacity} fontSize={palmaStripGrid.fontSize} textAnchor="middle">{palmaStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {bonferroniStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={bonferroniStripGrid.pillX} y={bonferroniStripGrid.pillY} width={bonferroniStripGrid.pillW} height={bonferroniStripGrid.pillH} rx={bonferroniStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={bonferroniStripGrid.bgOpacity} />
-              <SvgText x={bonferroniStripGrid.textX} y={bonferroniStripGrid.textY} fill={style.textColor} fillOpacity={bonferroniStripGrid.labelOpacity} fontSize={bonferroniStripGrid.fontSize} textAnchor="middle">{bonferroniStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {meanLogDeviationStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={meanLogDeviationStripGrid.pillX} y={meanLogDeviationStripGrid.pillY} width={meanLogDeviationStripGrid.pillW} height={meanLogDeviationStripGrid.pillH} rx={meanLogDeviationStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={meanLogDeviationStripGrid.bgOpacity} />
-              <SvgText x={meanLogDeviationStripGrid.textX} y={meanLogDeviationStripGrid.textY} fill={style.textColor} fillOpacity={meanLogDeviationStripGrid.labelOpacity} fontSize={meanLogDeviationStripGrid.fontSize} textAnchor="middle">{meanLogDeviationStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {lSkewnessStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={lSkewnessStripGrid.pillX} y={lSkewnessStripGrid.pillY} width={lSkewnessStripGrid.pillW} height={lSkewnessStripGrid.pillH} rx={lSkewnessStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={lSkewnessStripGrid.bgOpacity} />
-              <SvgText x={lSkewnessStripGrid.textX} y={lSkewnessStripGrid.textY} fill={style.textColor} fillOpacity={lSkewnessStripGrid.labelOpacity} fontSize={lSkewnessStripGrid.fontSize} textAnchor="middle">{lSkewnessStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {lKurtosisStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={lKurtosisStripGrid.pillX} y={lKurtosisStripGrid.pillY} width={lKurtosisStripGrid.pillW} height={lKurtosisStripGrid.pillH} rx={lKurtosisStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={lKurtosisStripGrid.bgOpacity} />
-              <SvgText x={lKurtosisStripGrid.textX} y={lKurtosisStripGrid.textY} fill={style.textColor} fillOpacity={lKurtosisStripGrid.labelOpacity} fontSize={lKurtosisStripGrid.fontSize} textAnchor="middle">{lKurtosisStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {lCvStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={lCvStripGrid.pillX} y={lCvStripGrid.pillY} width={lCvStripGrid.pillW} height={lCvStripGrid.pillH} rx={lCvStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={lCvStripGrid.bgOpacity} />
-              <SvgText x={lCvStripGrid.textX} y={lCvStripGrid.textY} fill={style.textColor} fillOpacity={lCvStripGrid.labelOpacity} fontSize={lCvStripGrid.fontSize} textAnchor="middle">{lCvStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
-        {mcLooneStripGrid ? (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={layoutW} height={mapHeightPx}>
-              <Rect x={mcLooneStripGrid.pillX} y={mcLooneStripGrid.pillY} width={mcLooneStripGrid.pillW} height={mcLooneStripGrid.pillH} rx={mcLooneStripGrid.pillRx} fill={lengthPillBg(style.textColor)} fillOpacity={mcLooneStripGrid.bgOpacity} />
-              <SvgText x={mcLooneStripGrid.textX} y={mcLooneStripGrid.textY} fill={style.textColor} fillOpacity={mcLooneStripGrid.labelOpacity} fontSize={mcLooneStripGrid.fontSize} textAnchor="middle">{mcLooneStripGrid.label}</SvgText>
-            </Svg>
-          </View>
-        ) : null}
+        {stripStack.rows.map(({ key, value: grid }) => (
+          <React.Fragment key={key}>
+            <Rect x={grid.pillX} y={grid.pillY} width={grid.pillW} height={grid.pillH} rx={grid.pillRx}
+              fill={(stripBackgrounds[key] || lengthPillBg)(style.textColor)} fillOpacity={grid.bgOpacity} />
+            <SvgText x={grid.textX} y={grid.textY} fill={style.textColor}
+              fillOpacity={grid.labelOpacity} fontSize={grid.fontSize} textAnchor="middle">
+              {grid.label}
+            </SvgText>
+          </React.Fragment>
+        ))}
         {/* 方位罗盘 (compass.js): same layout as the SVG export;
             ring + eight ticks + labels + filled north arrow. */}
         {compassGrid ? (
@@ -2732,7 +2315,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长反调和平均（当前：{contraharmonicMeanStripSummary({ contraharmonicMeanStrip })}）按 Σ(长度²)/Σ长度计算，长度越长权重越高，补充呈现长线影响。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测长度不计为零，标签披露可测/不可测/跳点数。无可测线显示“无数据”，统计值为 null。先按最大长度归一化再计算，避免平方溢出；极小正值使用科学计数法。布局复算公式、算术平均≤反调和平均≤最大值及标签/药丸几何，不一致不绘制。简化折线反投影近似会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=540u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长反调和平均（当前：{contraharmonicMeanStripSummary({ contraharmonicMeanStrip })}）按 Σ(长度²)/Σ长度计算，长度越长权重越高，补充呈现长线影响。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测长度不计为零，标签披露可测/不可测/跳点数。无可测线显示“无数据”，统计值为 null。先按最大长度归一化再计算，避免平方溢出；极小正值使用科学计数法。布局复算公式、算术平均≤反调和平均≤最大值及标签/药丸几何，不一致不绘制。简化折线反投影近似会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长中列数条</Text>
             {MIDHINGE_STRIP_OPTIONS.map((o) => (
@@ -2741,7 +2324,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长中列数（当前：{midhingeStripSummary({ midhingeStrip })}）定义为（Q1+Q3）/2，Q1/Q3 采用 type-7 线性插值，与四分位、IQR、三均值同口径，可补充概括分布中心。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 Q1、Q3 和中列数均为 null 并显示“无数据”；单条线两端四分位等于该长度。极小正值以科学计数法显示。布局复算分位数公式、中列数及 Q1≤中列数≤Q3、标签和药丸几何，不一致不绘制。简化折线反投影近似会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=562u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长中列数（当前：{midhingeStripSummary({ midhingeStrip })}）定义为（Q1+Q3）/2，Q1/Q3 采用 type-7 线性插值，与四分位、IQR、三均值同口径，可补充概括分布中心。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 Q1、Q3 和中列数均为 null 并显示“无数据”；单条线两端四分位等于该长度。极小正值以科学计数法显示。布局复算分位数公式、中列数及 Q1≤中列数≤Q3、标签和药丸几何，不一致不绘制。简化折线反投影近似会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长四分位离散系数</Text>
             {QUARTILE_DISPERSION_STRIP_OPTIONS.map((o) => (
@@ -2750,7 +2333,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长四分位离散系数（当前：{quartileDispersionStripSummary({ quartileDispersionStrip })}）QCD=(Q3−Q1)/(Q3+Q1)，Q1/Q3 采用 type-7 线性插值，是稳健的相对离散度，与 CV、基尼系数和 IQR 互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 q1/q3/qcd 为 null 并显示“无数据”；单条或全等长时 QCD=0，极小正值不归零并以百分比显示。布局逐项复算分位数、QCD、0≤QCD&lt;1、Q1≤Q3、标签与药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=584u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长四分位离散系数（当前：{quartileDispersionStripSummary({ quartileDispersionStrip })}）QCD=(Q3−Q1)/(Q3+Q1)，Q1/Q3 采用 type-7 线性插值，是稳健的相对离散度，与 CV、基尼系数和 IQR 互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 q1/q3/qcd 为 null 并显示“无数据”；单条或全等长时 QCD=0，极小正值不归零并以百分比显示。布局逐项复算分位数、QCD、0≤QCD&lt;1、Q1≤Q3、标签与药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长四分位偏度条</Text>
             {BOWLEY_SKEWNESS_STRIP_OPTIONS.map((o) => (
@@ -2759,7 +2342,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长四分位偏度（当前：{bowleySkewnessStripSummary({ bowleySkewnessStrip })}）Bowley B=(Q3+Q1−2×median)/(Q3−Q1)，使用 type-7 的 Q1、中位数和 Q3，稳健且有界于 −1 至 +1，与矩偏度互补。只计正长度可测折线，未知/不可测不计为零，并披露可测/不可测/跳点数。无可测线或 IQR=0 时分位数按可用数据如实报告，B 为 null 且标签显示“无数据”。数值带符号，小于 0.001 的非零值以科学计数法显示。逐项复算分位数、范围、公式、标签和药丸几何；不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=606u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长四分位偏度（当前：{bowleySkewnessStripSummary({ bowleySkewnessStrip })}）Bowley B=(Q3+Q1−2×median)/(Q3−Q1)，使用 type-7 的 Q1、中位数和 Q3，稳健且有界于 −1 至 +1，与矩偏度互补。只计正长度可测折线，未知/不可测不计为零，并披露可测/不可测/跳点数。无可测线或 IQR=0 时分位数按可用数据如实报告，B 为 null 且标签显示“无数据”。数值带符号，小于 0.001 的非零值以科学计数法显示。逐项复算分位数、范围、公式、标签和药丸几何；不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长中程条</Text>
             {MIDRANGE_STRIP_OPTIONS.map((o) => (
@@ -2768,7 +2351,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长中程（当前：{midrangeStripSummary({ midrangeStrip })}）定义为（最短线长+最长线长）/2，与中列数、三均值和极差互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 min/max/midrange 均为 null 并显示“无数据”；单条线或全等长时三者等于该长度。极小正值以科学计数法显示，公式用 min+(max−min)/2 降低溢出风险。布局逐项复算 min/max/中程公式、min≤中程≤max、标签与药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=628u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长中程（当前：{midrangeStripSummary({ midrangeStrip })}）定义为（最短线长+最长线长）/2，与中列数、三均值和极差互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知或不可测不计为零，标签披露可测/不可测/跳点数。无可测线时 min/max/midrange 均为 null 并显示“无数据”；单条线或全等长时三者等于该长度。极小正值以科学计数法显示，公式用 min+(max−min)/2 降低溢出风险。布局逐项复算 min/max/中程公式、min≤中程≤max、标签与药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长平均绝对偏差条</Text>
             {MEAN_ABSOLUTE_DEVIATION_STRIP_OPTIONS.map((o) => (
@@ -2777,7 +2360,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长平均绝对偏差（当前：{meanAbsoluteDeviationStripSummary({ meanAbsoluteDeviationStrip })}）AAD=Σ|长度−算术平均|/n，描述长度到算术平均的平均距离，与标准差和中位绝对偏差互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知/不可测不计为零，标签披露可测/不可测/跳点数。无可测线时均值、AAD、极值均为 null 并显示“无数据”；单条线或全等长时 AAD=0。先按最大长度归一化再还原以避免求和溢出，极小正值以科学计数法显示。布局逐项复算平均、AAD 公式、0≤AAD≤极差/2、标签和药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；pillY=650u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长平均绝对偏差（当前：{meanAbsoluteDeviationStripSummary({ meanAbsoluteDeviationStrip })}）AAD=Σ|长度−算术平均|/n，描述长度到算术平均的平均距离，与标准差和中位绝对偏差互补。逐条复用 lengthStrip 反投影测量，只计正长度可测折线；未知/不可测不计为零，标签披露可测/不可测/跳点数。无可测线时均值、AAD、极值均为 null 并显示“无数据”；单条线或全等长时 AAD=0。先按最大长度归一化再还原以避免求和溢出，极小正值以科学计数法显示。布局逐项复算平均、AAD 公式、0≤AAD≤极差/2、标签和药丸几何，不一致不绘制。简化折线反投影可能低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 Pearson 第二偏度条</Text>
             {PEARSON_SKEWNESS_STRIP_OPTIONS.map((o) => (
@@ -2786,7 +2369,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长 Pearson 第二偏度（当前：{pearsonSkewnessStripSummary({ pearsonSkewnessStrip })}）S=3×(均值−中位数)/总体标准差σ；中位数按 medianStrip 定义，奇数取中项、偶数取中间两项平均。它以均值和中位数相对总体标准差衡量偏斜；与三阶中心矩偏度 g=m3/σ³、以及使用 Q1/Q3 的 Bowley 四分位偏度不同。只计正长度；未知与无效长度分开披露并排除，计数与总线数核对。有效线不足两条或σ=0时S为 null 并说明原因，不以0代替；理论范围 |S|≤3。默认隐藏；pillY=672u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长 Pearson 第二偏度（当前：{pearsonSkewnessStripSummary({ pearsonSkewnessStrip })}）S=3×(均值−中位数)/总体标准差σ；中位数按 medianStrip 定义，奇数取中项、偶数取中间两项平均。它以均值和中位数相对总体标准差衡量偏斜；与三阶中心矩偏度 g=m3/σ³、以及使用 Q1/Q3 的 Bowley 四分位偏度不同。只计正长度；未知与无效长度分开披露并排除，计数与总线数核对。有效线不足两条或σ=0时S为 null 并说明原因，不以0代替；理论范围 |S|≤3。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长四分位均值（IQM）条</Text>
             {INTERQUARTILE_MEAN_STRIP_OPTIONS.map((o) => (
@@ -2795,7 +2378,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长四分位均值 IQM（当前：{interquartileMeanStripSummary({ interquartileMeanStrip })}）排序后去掉最低 floor(n/4) 条与最高 floor(n/4) 条，对剩余线长取算术平均；n&lt;4 时修剪数为0但不发布普通平均，显示样本不足，避免把未修剪均值冒称 IQM。不同于10%截尾平均（每端 floor(0.1n)）、三均值（Q1+2中位+Q3 的加权平均）、中列数（Q1与Q3均值）、中位数（中间位置）和 Winsorized 平均（尾部值替换为边界值而不删除）。未知/无效长度分开披露，不计作0并与总条数对账；先缩放再增量求均值防溢出。简化折线反投影会低估弯曲，图幅外及隐藏线不计，只作图面构成参照。默认隐藏；pillY=738u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长四分位均值 IQM（当前：{interquartileMeanStripSummary({ interquartileMeanStrip })}）排序后去掉最低 floor(n/4) 条与最高 floor(n/4) 条，对剩余线长取算术平均；n&lt;4 时修剪数为0但不发布普通平均，显示样本不足，避免把未修剪均值冒称 IQM。不同于10%截尾平均（每端 floor(0.1n)）、三均值（Q1+2中位+Q3 的加权平均）、中列数（Q1与Q3均值）、中位数（中间位置）和 Winsorized 平均（尾部值替换为边界值而不删除）。未知/无效长度分开披露，不计作0并与总条数对账；先缩放再增量求均值防溢出。简化折线反投影会低估弯曲，图幅外及隐藏线不计，只作图面构成参照。默认隐藏；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长三次均值条（广义均值 p=3）</Text>
             {CUBIC_MEAN_STRIP_OPTIONS.map((o) => (
@@ -2804,7 +2387,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长三次均值（当前：{cubicMeanStripSummary({ cubicMeanStrip })}）M₃=(Σx³/n)^(1/3)，是广义均值 p=3；它不同于均方根 RMS（p=2），也不同于算术均值（p=1），对长线更敏感，满足算术均值≤M₃≤最大值。只统计有限正线长；未知与无效分开披露并对账。无有效线长时结果为 null，显示无数据与原因，不用0代替；先除以最大长度再立方计算以防溢出。默认关闭；pillY=760u，接在四分位均值条之后；预览与 SVG/PDF/HTML 导出同源。此统计只描述当前图面线长分布，不表示真实距离的重要性；反投影简化、图幅裁切和隐藏线都会影响样本。</Text>
+          <Text style={s.miniText}>线长三次均值（当前：{cubicMeanStripSummary({ cubicMeanStrip })}）M₃=(Σx³/n)^(1/3)，是广义均值 p=3；它不同于均方根 RMS（p=2），也不同于算术均值（p=1），对长线更敏感，满足算术均值≤M₃≤最大值。只统计有限正线长；未知与无效分开披露并对账。无有效线长时结果为 null，显示无数据与原因，不用0代替；先除以最大长度再立方计算以防溢出。默认关闭，接在四分位均值条之后；预览与 SVG/PDF/HTML 导出同源。此统计只描述当前图面线长分布，不表示真实距离的重要性；反投影简化、图幅裁切和隐藏线都会影响样本。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 Kelly 偏度条</Text>
             {KELLY_SKEWNESS_STRIP_OPTIONS.map((o) => (
@@ -2813,7 +2396,7 @@ export default function MapPhotoScreen({ navigation }) {
             </TouchableOpacity>
           ))}
           </View>
-          <Text style={s.miniText}>线长 Kelly 偏度 K=(P90+P10−2×P50)/(P90−P10)，P10/P50/P90 均按 type-7 线性插值。与使用 Q1/Q2/Q3 的 Bowley 四分位偏度不同，也不同于用均值、中位数和总体标准差的 Pearson 第二偏度；理论范围为 −1 至 +1。未知与无效线长分开披露，零/负长度单列并计入无效数，且与总条数对账；有效样本不足两条或 P90=P10 时结果为 null 并说明原因，不以 0 代替。默认关闭；pillY=782u，接在三次均值条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长 Kelly 偏度 K=(P90+P10−2×P50)/(P90−P10)，P10/P50/P90 均按 type-7 线性插值。与使用 Q1/Q2/Q3 的 Bowley 四分位偏度不同，也不同于用均值、中位数和总体标准差的 Pearson 第二偏度；理论范围为 −1 至 +1。未知与无效线长分开披露，零/负长度单列并计入无效数，且与总条数对账；有效样本不足两条或 P90=P10 时结果为 null 并说明原因，不以 0 代替。默认关闭，接在三次均值条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 Heronian 平均条</Text>
             {HERONIAN_MEAN_STRIP_OPTIONS.map((o) => (
@@ -2822,7 +2405,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长 Heronian 平均（当前：{heronianMeanStripSummary({ heronianMeanStrip })}）H=(算术平均+几何平均+√(算术平均×几何平均))/3，位于几何与算术平均之间。注意：反调和平均 Σx²/Σx 与 p=2 Lehmer 平均是同一公式，已由反调和平均条呈现，故此处采用不同的 Heronian 平均。未知、无效及其中非正线长分开披露并核对总条数；无有效样本时 H 为 null 并说明原因，不以0代替。按最大线长缩放，并用对数计算几何平均以防溢出。默认关闭；pillY=804u，接在 Kelly 偏度条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长 Heronian 平均（当前：{heronianMeanStripSummary({ heronianMeanStrip })}）H=(算术平均+几何平均+√(算术平均×几何平均))/3，位于几何与算术平均之间。注意：反调和平均 Σx²/Σx 与 p=2 Lehmer 平均是同一公式，已由反调和平均条呈现，故此处采用不同的 Heronian 平均。未知、无效及其中非正线长分开披露并核对总条数；无有效样本时 H 为 null 并说明原因，不以0代替。按最大线长缩放，并用对数计算几何平均以防溢出。默认关闭，接在 Kelly 偏度条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长十分位比条</Text>
             {DECILE_RATIO_STRIP_OPTIONS.map((o) => (
@@ -2831,7 +2414,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长十分位比（当前：{decileRatioStripSummary({ decileRatioStrip })}）R=P90/P10，P10 与 P90 使用 quartileStrip 同一 type-7 线性插值；R≥1，体现低端到高端的相对跨度。它分别报告 P10/P90 单条所给的绝对位置，不同于四分位离散系数 QCD=(Q3−Q1)/(Q3+Q1) 的中间半数相对离散，也不同于 range=max−min 的绝对极差。未知、无效及非正线长分开披露并核对总条数；有效样本不足两条或 P10≤0 时 R 为 null 并说明原因，不伪造 0 或 1。默认关闭；pillY=826u，接在 Heronian 平均条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长十分位比（当前：{decileRatioStripSummary({ decileRatioStrip })}）R=P90/P10，P10 与 P90 使用 quartileStrip 同一 type-7 线性插值；R≥1，体现低端到高端的相对跨度。它分别报告 P10/P90 单条所给的绝对位置，不同于四分位离散系数 QCD=(Q3−Q1)/(Q3+Q1) 的中间半数相对离散，也不同于 range=max−min 的绝对极差。未知、无效及非正线长分开披露并核对总条数；有效样本不足两条或 P10≤0 时 R 为 null 并说明原因，不伪造 0 或 1。默认关闭，接在 Heronian 平均条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 Herfindahl 集中度条</Text>
             {HERFINDAHL_STRIP_OPTIONS.map((o) => (
@@ -2840,7 +2423,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长 Herfindahl 集中度（当前：{herfindahlStripSummary({ herfindahlStrip })}）H=Σ(li/L)²，li 为每条有效折线长度、L 为有效总长；Neff=1/H。H∈(0,1]，等长 n 条时 H=1/n、Neff=n，一条独占时 H 趋近 1、Neff 趋近 1。它是份额平方集中度，gini、theil、atkinson 则是不平等指数，衡量方式不同。未知、无效及非正长度分别披露并对账；无有效正长度时 H/Neff 为 null 并说明原因，不伪造 0。默认关闭；pillY=848u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长 Herfindahl 集中度（当前：{herfindahlStripSummary({ herfindahlStrip })}）H=Σ(li/L)²，li 为每条有效折线长度、L 为有效总长；Neff=1/H。H∈(0,1]，等长 n 条时 H=1/n、Neff=n，一条独占时 H 趋近 1、Neff 趋近 1。它是份额平方集中度，gini、theil、atkinson 则是不平等指数，衡量方式不同。未知、无效及非正长度分别披露并对账；无有效正长度时 H/Neff 为 null 并说明原因，不伪造 0。默认关闭；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长加权中位数条</Text>
             {WEIGHTED_MEDIAN_STRIP_OPTIONS.map((o) => (
@@ -2849,7 +2432,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长加权中位数（当前：{weightedMedianStripSummary({ weightedMedianStrip })}）将有效线长升序排列，累计线长首次达到或超过总长一半时取对应线长；较长线权重更大，因此与每条线权重相同的普通中位数不同（偶数样本取中间两条均值）。同时显示加权中位数/普通中位数比值。未知、无效及非正长度分开计数并对账；无有效线长时各值为 null 并说明原因，不伪造 0。累计前除以最大线长防溢出。默认关闭；pillY=870u，接在 Herfindahl 条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长加权中位数（当前：{weightedMedianStripSummary({ weightedMedianStrip })}）将有效线长升序排列，累计线长首次达到或超过总长一半时取对应线长；较长线权重更大，因此与每条线权重相同的普通中位数不同（偶数样本取中间两条均值）。同时显示加权中位数/普通中位数比值。未知、无效及非正长度分开计数并对账；无有效线长时各值为 null 并说明原因，不伪造 0。累计前除以最大线长防溢出。默认关闭，接在 Herfindahl 条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长香农熵条</Text>
             {ENTROPY_STRIP_OPTIONS.map((o) => (
@@ -2858,7 +2441,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长香农熵（当前：{entropyStripSummary({ entropyStrip })}）H=−Σ(pi·ln pi)，自然对数，单位 nat；归一化熵为 H/ln(n)，n&lt;2 时为 null；exp(H) 表示等长线的等效条数。H 越大分布越均匀，单条独占时 H=0。显示 H、归一化熵、exp(H)、有效条数与有效总长；未知、无效、非正分别计数并对账，空集指标为 null。默认关闭；pillY=892u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长香农熵（当前：{entropyStripSummary({ entropyStrip })}）H=−Σ(pi·ln pi)，自然对数，单位 nat；归一化熵为 H/ln(n)，n&lt;2 时为 null；exp(H) 表示等长线的等效条数。H 越大分布越均匀，单条独占时 H=0。显示 H、归一化熵、exp(H)、有效条数与有效总长；未知、无效、非正分别计数并对账，空集指标为 null。默认关闭；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 Hoover 指数条</Text>
             {HOOVER_STRIP_OPTIONS.map((o) => (
@@ -2867,7 +2450,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长 Hoover（当前：{hooverStripSummary({ hooverStrip })}；Robin Hood）指数 H=½Σ|pi−1/n|，表示为使有效线等长需转移的总长份额；同时显示转移长度 H×L、等长基准 L/n。范围 [0,1−1/n]，等长为 0；单条线 n&lt;2 时 H=null，单条无分布意义。未知、无效、非正分别计数并对账，空集指标为 null。与 Gini 的累计差距、Theil 的熵偏离、香农熵的信息量不同，Hoover 直接量化均等化转移份额。默认关闭；pillY=914u，接在熵条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长 Hoover（当前：{hooverStripSummary({ hooverStrip })}；Robin Hood）指数 H=½Σ|pi−1/n|，表示为使有效线等长需转移的总长份额；同时显示转移长度 H×L、等长基准 L/n。范围 [0,1−1/n]，等长为 0；单条线 n&lt;2 时 H=null，单条无分布意义。未知、无效、非正分别计数并对账，空集指标为 null。与 Gini 的累计差距、Theil 的熵偏离、香农熵的信息量不同，Hoover 直接量化均等化转移份额。默认关闭，接在熵条之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 Palma 比条</Text>
             {PALMA_STRIP_OPTIONS.map((o) => (
@@ -2876,7 +2459,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长 Palma 比（当前：{palmaStripSummary({ palmaStrip })}）：按有效正线长升序排列，最长 ceil(0.1n) 条与最短 floor(0.4n) 条分组，两组不重叠；Palma=最长组份额/最短组份额。n&lt;10 或最短组份额为零时指标为 null，并注明原因。未知点数据与测得非正/非有限长度分别计数，份额和、组数与总数独立对账；空集指标为 null。统计当前图面可测线长。默认关闭；pillY=936u，接在 Hoover 之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长 Palma 比（当前：{palmaStripSummary({ palmaStrip })}）：按有效正线长升序排列，最长 ceil(0.1n) 条与最短 floor(0.4n) 条分组，两组不重叠；Palma=最长组份额/最短组份额。n&lt;10 或最短组份额为零时指标为 null，并注明原因。未知点数据与测得非正/非有限长度分别计数，份额和、组数与总数独立对账；空集指标为 null。统计当前图面可测线长。默认关闭，接在 Hoover 之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 Bonferroni 不均等指数条</Text>
             {BONFERRONI_STRIP_OPTIONS.map((o) => (
@@ -2885,7 +2468,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>线长 Bonferroni 不均等指数（当前：{bonferroniStripSummary({ bonferroniStrip })}）：有效正线长升序为 x(i)，B=1−[Σ(Sᵢ/i)]/(nμ)，B*=B·n/(n−1)，n≥2 时 B∈[0,1−1/n]、B*∈[0,1]；等长为 0，单条独占时 B=1−1/n、B*=1。它对短线端更敏感；Gini 衡量累计差距，Palma 比较两端份额，Hoover 衡量均等化转移份额，Theil/Atkinson 采用熵/福利口径。n&lt;2 时两项为 null（单条无分布意义）；空集各指标为 null。未知、无效与非正计数并对账。统计当前图面可测折线，简化、裁切和隐藏线会影响样本。默认关闭；pillY=958u，接在 Palma 之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>线长 Bonferroni 不均等指数（当前：{bonferroniStripSummary({ bonferroniStrip })}）：有效正线长升序为 x(i)，B=1−[Σ(Sᵢ/i)]/(nμ)，B*=B·n/(n−1)，n≥2 时 B∈[0,1−1/n]、B*∈[0,1]；等长为 0，单条独占时 B=1−1/n、B*=1。它对短线端更敏感；Gini 衡量累计差距，Palma 比较两端份额，Hoover 衡量均等化转移份额，Theil/Atkinson 采用熵/福利口径。n&lt;2 时两项为 null（单条无分布意义）；空集各指标为 null。未知、无效与非正计数并对账。统计当前图面可测折线，简化、裁切和隐藏线会影响样本。默认关闭，接在 Palma 之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长平均对数偏差 MLD（GE(0)）</Text>
             {MEAN_LOG_DEVIATION_STRIP_OPTIONS.map((o) => (
@@ -2894,7 +2477,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>MLD=ln(μ)−(1/n)Σln(xᵢ)，以 ln(xᵢ/max) 等价缩放计算；等长为 0、尺度不变，对短线端敏感。n&lt;2 或空集为 null 并注明原因；未知、无效、非正分别计数并与总数对账。浮点微负仅在 1e−12 内吸收，明显异常不绘制。仅描述当前图面可测折线，简化、裁切、隐藏线会影响样本。默认关闭；pillY=982u，接在 Bonferroni 之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>MLD=ln(μ)−(1/n)Σln(xᵢ)，以 ln(xᵢ/max) 等价缩放计算；等长为 0、尺度不变，对短线端敏感。n&lt;2 或空集为 null 并注明原因；未知、无效、非正分别计数并与总数对账。浮点微负仅在 1e−12 内吸收，明显异常不绘制。仅描述当前图面可测折线，简化、裁切、隐藏线会影响样本。默认关闭，接在 Bonferroni 之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 L-偏度条（L-moment skewness τ₃）</Text>
             {L_SKEWNESS_STRIP_OPTIONS.map((o) => (
@@ -2903,7 +2486,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>τ₃=λ₃/λ₂，基于升序线长的 L-矩；有效线长少于 3 条时为 null 并注明原因，等长（λ₂=0）时为 0。取值 (−1,1)，正值表示长线端拖尾；先按最大值缩放计算，尺度不变。未知、无效、非正分别计数并与总数对账；浮点越界仅在 1e−12 内吸收，明显异常不绘制。只反映当前图面可测折线分布形状，不反映绝对长度；简化、裁切、隐藏线会影响样本。默认关闭；pillY=1006u，接在平均对数偏差之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>τ₃=λ₃/λ₂，基于升序线长的 L-矩；有效线长少于 3 条时为 null 并注明原因，等长（λ₂=0）时为 0。取值 (−1,1)，正值表示长线端拖尾；先按最大值缩放计算，尺度不变。未知、无效、非正分别计数并与总数对账；浮点越界仅在 1e−12 内吸收，明显异常不绘制。只反映当前图面可测折线分布形状，不反映绝对长度；简化、裁切、隐藏线会影响样本。默认关闭，接在平均对数偏差之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 L-峰度条（L-moment kurtosis τ₄）</Text>
             {L_KURTOSIS_STRIP_OPTIONS.map((o) => (
@@ -2912,7 +2495,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>τ₄=λ₄/λ₂；升序线长的无偏概率加权矩 bᵣ=(1/n)Σx(i)·C(i−1,r)/C(n−1,r)，λ₂=2b₁−b₀，λ₄=20b₃−30b₂+12b₁−b₀。有效线长 n&lt;4 时为 null 并注明原因；等长（λ₂=0）时为 0。理论范围 (−1/4,1)，正值表示尾部更重、极端线长更突出；先按最大值缩放计算，尺度不变。未知、无效、非正分别计数并与总数对账；浮点越界仅在 1e−12 内吸收，明显越界不绘制。只反映当前图面可测折线分布形状，不反映绝对长度；简化、裁切、隐藏线会影响样本。默认关闭；pillY=1030u，接在 L-偏度之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>τ₄=λ₄/λ₂；升序线长的无偏概率加权矩 bᵣ=(1/n)Σx(i)·C(i−1,r)/C(n−1,r)，λ₂=2b₁−b₀，λ₄=20b₃−30b₂+12b₁−b₀。有效线长 n&lt;4 时为 null 并注明原因；等长（λ₂=0）时为 0。理论范围 (−1/4,1)，正值表示尾部更重、极端线长更突出；先按最大值缩放计算，尺度不变。未知、无效、非正分别计数并与总数对账；浮点越界仅在 1e−12 内吸收，明显越界不绘制。只反映当前图面可测折线分布形状，不反映绝对长度；简化、裁切、隐藏线会影响样本。默认关闭，接在 L-偏度之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长 L-变异系数条（L-moment coefficient of variation τ₂）</Text>
             {L_CV_STRIP_OPTIONS.map((o) => (
@@ -2921,7 +2504,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>τ₂=λ₂/λ₁；b₀、b₁ 为升序线长的无偏概率加权矩，λ₁=b₀、λ₂=2b₁−b₀。有效线长 n&lt;2 时为 null 并注明原因；等长时为 0，正值样本范围 [0,1)。先按最大值缩放计算，尺度不变。未知、无效、非正分别计数并与总数对账；浮点越界仅在 1e−12 内吸收，明显异常不绘制。只反映当前图面可测折线长度的相对离散程度，不反映绝对长度；简化、裁切、隐藏线会影响样本。默认关闭；pillY=1054u，接在 L-峰度之后；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>τ₂=λ₂/λ₁；b₀、b₁ 为升序线长的无偏概率加权矩，λ₁=b₀、λ₂=2b₁−b₀。有效线长 n&lt;2 时为 null 并注明原因；等长时为 0，正值样本范围 [0,1)。先按最大值缩放计算，尺度不变。未知、无效、非正分别计数并与总数对账；浮点越界仅在 1e−12 内吸收，明显异常不绘制。只反映当前图面可测折线长度的相对离散程度，不反映绝对长度；简化、裁切、隐藏线会影响样本。默认关闭，接在 L-峰度之后；预览与 SVG/PDF/HTML 导出同源。</Text>
           <View style={s.row}>
             <Text style={s.groupLabel}>线长McLoone指数条</Text>
             {MC_LOONE_STRIP_OPTIONS.map((o) => (
@@ -2930,7 +2513,7 @@ export default function MapPhotoScreen({ navigation }) {
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={s.miniText}>中位数以下线长均值除以线长中位数，取值 [0,1]；接近 1 表示下半部分更均等，接近 0 表示短线端更悬殊。有效线长 n&lt;2 时为 null 并注明原因；全部等于中位数时定义为 1。计算前按最大值缩放，尺度不变；未知、无效、非正线长分别计数并对账，浮点越界仅在 1e−12 内吸收，明显越界不绘制。只反映当前图面可测折线中位数以下分布；简化、裁切、隐藏线影响样本，只看下半部分不反映长线端。默认关闭；pillY=1078u；预览与 SVG/PDF/HTML 导出同源。</Text>
+          <Text style={s.miniText}>中位数以下线长均值除以线长中位数，取值 [0,1]；接近 1 表示下半部分更均等，接近 0 表示短线端更悬殊。有效线长 n&lt;2 时为 null 并注明原因；全部等于中位数时定义为 1。计算前按最大值缩放，尺度不变；未知、无效、非正线长分别计数并对账，浮点越界仅在 1e−12 内吸收，明显越界不绘制。只反映当前图面可测折线中位数以下分布；简化、裁切、隐藏线影响样本，只看下半部分不反映长线端。默认关闭；预览与 SVG/PDF/HTML 导出同源。</Text>
           <Text style={s.sectionTitle}>4 · 高光海报（一键成图）</Text>
           <View style={s.row}>
             <TouchableOpacity style={[s.btn, s.btnPrimary]} onPress={applyPosterTemplate}>

@@ -66,9 +66,9 @@ test('预览与 exporter 注册同一 SVG 实现', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/skewnessStrip'"));
-  assert.ok(screen.includes('skewnessStripLayout({ skewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('skewnessStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(exporter.includes("from './skewnessStrip'"));
-  assert.equal((exporter.match(/\$\{skewnessStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> skewnessStripSvg\(/g) || []).length, 1);
   assert.match(strip.skewnessStripSvg(ON, [line(0, 10), line(30, 20)], BBOX, 360, 700, '#FFF'), /线长偏度 g=/);
   assert.equal(strip.skewnessStripSvg({}, [line(0)], BBOX, 360, 700, '#FFF'), '');
 });

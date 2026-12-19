@@ -86,11 +86,11 @@ test('预览、导出和状态序列注册一致', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/midhingeStrip'"));
-  assert.ok(screen.includes('midhingeStripLayout({ midhingeStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('midhingeStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(screen.includes('contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin'));
-  assert.ok(screen.includes('pillY=562u'));
+  assert.ok(screen.includes('midhingeStrip: (state) => midhingeStripLayout(state,'));
   assert.ok(exporter.includes("from './midhingeStrip'"));
-  assert.equal((exporter.match(/\$\{midhingeStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> midhingeStripSvg\(/g) || []).length, 1);
 });
 
 test.after(() => fs.rmSync(temporary, { recursive: true, force: true }));

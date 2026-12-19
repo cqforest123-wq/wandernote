@@ -62,7 +62,7 @@ test('屏幕和 exporter 注册同一条带，pillY 接在 Heronian 后 22u', ()
   const readme = fs.readFileSync(path.join(root, 'lib/mapPhoto/README.md'), 'utf8');
   assert.match(screen, /decileRatioStripLayout/);
   assert.match(screen, /heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng/);
-  assert.match(screen, /pillY=826u/);
+  assert.ok(screen.includes('decileRatioStrip: (state) => decileRatioStripLayout(state,'));
   assert.match(exporter, /decileRatioStripSvg\(state,/);
   assert.match(readme, /R=P90\/P10.*type-7/);
 });

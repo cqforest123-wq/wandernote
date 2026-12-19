@@ -44,6 +44,7 @@ const fixLib = (s) =>
     .replaceAll("from './compass'", "from './compass.mjs'")
     .replaceAll("from './crosshair'", "from './crosshair.mjs'")
     .replaceAll("from './cornerCoords'", "from './cornerCoords.mjs'")
+    .replaceAll("from './stripStack'", "from './stripStack.mjs'")
     .replaceAll("from './extentStrip'", "from './extentStrip.mjs'")
     .replaceAll("from './pinStrip'", "from './pinStrip.mjs'")
     .replaceAll("from './legendStrip'", "from './legendStrip.mjs'")
@@ -130,6 +131,7 @@ for (const name of ['presets', 'styles', 'projection', 'render', 'grade', 'conve
   copyAsMjs(path.join(root, `lib/mapPhoto/${name}.js`), `${name}.mjs`, fixLib);
 }
 copyAsMjs(path.join(root, 'lib/mapPhoto/cache.js'), 'cache.mjs', fixFs);
+copyAsMjs(path.join(root, 'lib/mapPhoto/stripStack.js'), 'stripStack.mjs', fixLib);
 copyAsMjs(path.join(root, 'lib/mapPhoto/exporter.js'), 'exporter.mjs', fixFs);
 copyAsMjs(path.join(root, 'lib/mapPhoto/downloader.js'), 'downloader.mjs', fixLib);
 
@@ -327,6 +329,19 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
     conversionChoice: 'auto', slope: null, photoDataUri: null,
     totalWidth: LAYOUT_W, totalHeight: Math.round((LAYOUT_W * 4) / 3), mapHeightPx: mapH,
   };
+  // 使用实际导出入口验证独立 SVG 与 PDF 共用的 HTML 页面。
+  const stacked = {
+    ...base, mapWidth: 360, mapHeight: 182, mapHeightPx: 182, totalWidth: 360,
+    polylines: Array.from({ length: 20 }, (_, i) => ({ kind: 'major', points: `0,90 ${10 + i},90` })),
+    legendStrip: 'on', lengthStrip: 'on', longestStrip: 'on', densityStrip: 'on',
+    averageStrip: 'on', medianStrip: 'on', quartileStrip: 'on', stddevStrip: 'on', mcLooneStrip: 'on',
+  };
+  for (const output of [exporter.buildMapSvg(stacked), exporter.buildExportHtml(stacked)]) {
+    assert.equal(output.split('+2 条未显示').length, 2);
+    assert.ok(!output.includes('map-photo-mc-loone-strip'));
+  }
+  assert.ok(exporter.buildMapSvg({ ...base, mapHeight: 182, mcLooneStrip: 'on' })
+    .includes('map-photo-mc-loone-strip'));
   const magSvg = exporter.buildMapSvg({ ...base, titleStyle: 'magazine', titlePos: 'right' });
   assert.ok(magSvg.includes('CAPE TOWN') && magSvg.includes('Georgia'), 'magazine svg title');
   assert.ok(magSvg.includes(base.pinCoords), 'magazine svg coords');

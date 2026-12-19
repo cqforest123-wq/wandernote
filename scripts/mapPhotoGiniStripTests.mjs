@@ -79,9 +79,9 @@ test('预览和 SVG/PDF/HTML exporter 使用同一模块', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/giniStrip'"));
-  assert.ok(screen.includes('giniStripLayout({ giniStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('giniStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(exporter.includes("from './giniStrip'"));
-  assert.equal((exporter.match(/\$\{giniStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> giniStripSvg\(/g) || []).length, 1);
   assert.match(strip.giniStripSvg(ON, [line(0), line(20)], BBOX, 360, 600, '#FFF'), /线长基尼系数 G=/);
   assert.equal(strip.giniStripSvg({}, [line(0)], BBOX, 360, 600, '#FFF'), '');
 });

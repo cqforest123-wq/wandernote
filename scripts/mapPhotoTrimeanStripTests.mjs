@@ -104,10 +104,10 @@ test('预览、导出 state 与 SVG 共用三均值模块', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/trimeanStrip'"));
-  assert.ok(screen.includes('trimeanStripLayout({ trimeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('trimeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(screen.includes('kurtosisStrip, trimeanStrip, winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin'));
   assert.ok(exporter.includes("from './trimeanStrip'"));
-  assert.equal((exporter.match(/\$\{trimeanStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> trimeanStripSvg\(/g) || []).length, 1);
 });
 
 test.after(() => fs.rmSync(temporary, { recursive: true, force: true }));

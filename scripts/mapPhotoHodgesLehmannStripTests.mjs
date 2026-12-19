@@ -77,9 +77,9 @@ test('预览与导出登记共用布局和 SVG 输出', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/hodgesLehmannStrip'"));
-  assert.ok(screen.includes('hodgesLehmannStripLayout({ hodgesLehmannStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('hodgesLehmannStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(exporter.includes("from './hodgesLehmannStrip'"));
-  assert.equal((exporter.match(/\$\{hodgesLehmannStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> hodgesLehmannStripSvg\(/g) || []).length, 1);
   const result = stats(values([1, 2, 10]));
   const svg = strip.hodgesLehmannStripSvg(on, values([1, 2, 10]), bbox, 3000, 7000, '#FFF');
   assert.match(svg, /map-photo-hodges-lehmann-strip/);

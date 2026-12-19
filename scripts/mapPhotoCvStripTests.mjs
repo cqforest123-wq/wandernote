@@ -50,9 +50,9 @@ test('SVG 与预览共用布局模块，默认关闭输出空串', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/cvStrip'"));
-  assert.ok(screen.includes('cvStripLayout({ cvStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('cvStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(exporter.includes("from './cvStrip'"));
-  assert.equal((exporter.match(/\$\{cvStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> cvStripSvg\(/g) || []).length, 1);
   assert.match(strip.cvStripSvg(ON, [line(0), line(30)], BBOX, 360, 1124, '#FFF'), /线长变异系数 CV=/);
   assert.equal(strip.cvStripSvg({}, [line(0)], BBOX, 360, 1124, '#FFF'), '');
 });

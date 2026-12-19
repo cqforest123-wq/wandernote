@@ -66,9 +66,9 @@ test('屏幕、SVG/PDF/HTML exporter 同源接线', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/rmsStrip'"));
-  assert.ok(screen.includes('rmsStripLayout({ rmsStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('rmsStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(exporter.includes("from './rmsStrip'"));
-  assert.equal((exporter.match(/\$\{rmsStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> rmsStripSvg\(/g) || []).length, 1);
   assert.match(strip.rmsStripSvg(ON, [line(0)], BBOX, 360, 600, '#FFF'), /线长均方根 ≈/);
   assert.equal(strip.rmsStripSvg({}, [line(0)], BBOX, 360, 600, '#FFF'), '');
 });

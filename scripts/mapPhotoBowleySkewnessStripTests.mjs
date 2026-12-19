@@ -108,11 +108,11 @@ test('SVG 含标签，pillY 为 606u，屏幕与 exporter 已注册', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/bowleySkewnessStrip'"));
-  assert.ok(screen.includes('bowleySkewnessStripLayout({ bowleySkewnessStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('bowleySkewnessStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(screen.includes('bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin'));
-  assert.ok(screen.includes('pillY=606u'));
+  assert.ok(screen.includes('bowleySkewnessStrip: (state) => bowleySkewnessStripLayout(state,'));
   assert.ok(exporter.includes("from './bowleySkewnessStrip'"));
-  assert.equal((exporter.match(/\$\{bowleySkewnessStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> bowleySkewnessStripSvg\(/g) || []).length, 1);
 });
 
 test.after(() => fs.rmSync(temporary, { recursive: true, force: true }));

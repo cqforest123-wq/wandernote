@@ -77,7 +77,7 @@ test('设置默认关闭，布局复核数值和几何，预览与 exporter 共�
   const readme = fs.readFileSync(path.join(root, 'lib/mapPhoto/README.md'), 'utf8');
   assert.match(screen, /entropyStripLayout/);
   assert.match(screen, /entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin/);
-  assert.match(screen, /pillY=892u/);
+  assert.ok(screen.includes('entropyStrip: (state) => entropyStripLayout(state,'));
   assert.match(exporter, /entropyStripSvg\(state,/);
   assert.match(readme, /H=−Σ\(pi·ln\(pi\)\)/);
 });

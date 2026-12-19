@@ -86,11 +86,11 @@ test('预览 state、设置节与 exporter 注册一致', () => {
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.ok(screen.includes("from '../../lib/mapPhoto/contraharmonicMeanStrip'"));
-  assert.ok(screen.includes('contraharmonicMeanStripLayout({ contraharmonicMeanStrip }, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
+  assert.ok(screen.includes('contraharmonicMeanStripLayout(state, polylines, bbox, layoutW, mapHeightPx, mapOffsetY)'));
   assert.ok(screen.includes('winsorizedMeanStrip, contraharmonicMeanStrip, midhingeStrip, quartileDispersionStrip, bowleySkewnessStrip, midrangeStrip, meanAbsoluteDeviationStrip, pearsonSkewnessStrip, interquartileMeanStrip, cubicMeanStrip, kellySkewnessStrip, heronianMeanStrip, decileRatioStrip, herfindahlStrip, weightedMedianStrip, entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin'));
-  assert.ok(screen.includes('pillY=540u'));
+  assert.ok(screen.includes('contraharmonicMeanStrip: (state) => contraharmonicMeanStripLayout(state,'));
   assert.ok(exporter.includes("from './contraharmonicMeanStrip'"));
-  assert.equal((exporter.match(/\$\{contraharmonicMeanStripSvg\(/g) || []).length, 1);
+  assert.equal((exporter.match(/=> contraharmonicMeanStripSvg\(/g) || []).length, 1);
 });
 
 test.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
