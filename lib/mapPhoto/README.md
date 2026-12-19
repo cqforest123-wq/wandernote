@@ -184,6 +184,16 @@ python3 extract_region.py --pbf /tmp/nz-latest.osm.pbf \
 - 导航：`App.js` 的 Stack 里加 `MapPhoto` 一行（flag 包住），其余全是新文件。
 - 不碰 P0 文件，不改版本号，不提交 App Store。
 
+## Typecheck 与统计条注册表审计
+
+- TypeScript 检查：`npm run check`，实际调用
+  `node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc --noEmit`。
+  默认 Node 堆运行全量 `tsc` 会因内存不足而 OOM；显式给 Node 8GB 堆上限后可完成检查。
+- 统计条注册表审计：`node --test scripts/mapPhotoStripRegistryTests.mjs`。
+  测试动态枚举 `lib/mapPhoto/*Strip.js`，真实导入模块并核对默认关闭、开关选项、
+  id 归一化、屏幕开关与导出器接线，以及固定数字 pillY 基准唯一性。
+- 已知问题：pillY 基准排到 1100u，但真实 mapHeightPx 默认约 182，pillY 大于约 164u 的条带 layout 返回 null、预览与导出均不可见，详见 `docs/map-photo-visual-review.md` 已知问题节，待布局重设计。
+
 ## 高清 PNG 导出（v4，2026-12-02）
 
 - 装了 `react-native-view-shot@4.0.3`（`npx expo install`，SDK 54 兼容版），
@@ -840,7 +850,7 @@ P1-1 验证里记下的既有 bug：`mapResponder` 是 `useRef({...}).current`�
 **线长基尼系数条（Gini coefficient）**：设置节接在线长均方根之后，默认隐藏；预览药丸位于 `pillY=408u`。`lib/mapPhoto/giniStrip.js` 逐条复用 `lengthStrip.js` 反投影测量，只计正长度可测折线；长度升序为 `x₁…xₙ` 后按 `G=(2·Σ(i·xᵢ))/(n·Σx)−(n+1)/n` 计算，`i` 从 1 起。单条和全等长线为 0，理论域为 `[0,(n−1)/n]`；未知/不可测不计为零，标签披露可测线、不可测线与跳点数。无可测线显示“无数据”，`gini` 为 `null`；极小正值使用科学计数法，避免归零。布局逐项复算公式及取值域、标签计数和药丸几何，任一不一致不绘制。预览与 SVG/PDF/HTML 导出同源。测试：`scripts/mapPhotoGiniStripTests.mjs`，并纳入 P2 与 ClassicHalo exporter 测试。
 
 
-**线长变异系数条（CV）**：设置节接在线长基尼系数之后新增显示/隐藏选项，默认隐藏；预览药丸使用 `pillY=430u`。`lib/mapPhoto/cvStrip.js` 逐条复用 `lengthStrip.measureLineLengths`，只纳入正长度可测折线；CV=总体标准差/算术平均（无量纲），总体方差以 N 为分母。先除以最大线长再算均值与总体方差，避免中间平方或求和溢出，CV 对尺度不敏感。未知/不可测线不计为零，披露可测/不可测线数与跳点数；无可测线时显示无数据且 `cv`/`meanKm`/`stddevKm` 为 `null`，单条或全等长 CV=0，极小正值使用科学计数法。布局逐项复算公式、CV≥0、标签数值和条数，并核验药丸几何与画布边界；任一不一致不绘制。简化折线反投影会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。预览与 SVG/PDF/HTML 导出同源。测试：`scripts/mapPhotoCvStripTests.mjs`，并纳入 P2 与 ClassicHalo exporter 注册测试。
+**线长变异系数条（CV）**：设置节接在线长基尼系数之后新增显示/隐藏选项，默认隐藏；预览药丸使用 `pillY=1100u`（2026-12-19 注册表审计发现与 Theil 条同为 430u、同时打开会重叠，移至 McLoone 条之后）。`lib/mapPhoto/cvStrip.js` 逐条复用 `lengthStrip.measureLineLengths`，只纳入正长度可测折线；CV=总体标准差/算术平均（无量纲），总体方差以 N 为分母。先除以最大线长再算均值与总体方差，避免中间平方或求和溢出，CV 对尺度不敏感。未知/不可测线不计为零，披露可测/不可测线数与跳点数；无可测线时显示无数据且 `cv`/`meanKm`/`stddevKm` 为 `null`，单条或全等长 CV=0，极小正值使用科学计数法。布局逐项复算公式、CV≥0、标签数值和条数，并核验药丸几何与画布边界；任一不一致不绘制。简化折线反投影会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。预览与 SVG/PDF/HTML 导出同源。测试：`scripts/mapPhotoCvStripTests.mjs`，并纳入 P2 与 ClassicHalo exporter 注册测试。
 
 **线长偏度条（skewness）**：设置节接在 CV 条之后新增显示/隐藏选项，默认隐藏；预览药丸位于 `pillY=452u`，距 CV 条下一档 22u。`lib/mapPhoto/skewnessStrip.js` 逐条复用 `lengthStrip.measureLineLengths`，只计正长度可测折线；总体矩偏度 `g=m3/m2^(3/2)`，中心矩按 n 归一。先按最大线长缩放再计算，避免溢出且偏度对尺度不变。未知/不可测线不计为零，并披露可测线、不可测线及跳点数。无可测线、仅一条或全部等长（`m2=0`）时偏度为 `null`，标签明确写无数据/不可定义，绝不把未定义显示为 0；正值为右偏、负值为左偏，`|g|<0.1` 为近对称，极小/极大数值使用科学计数法。布局逐项重算公式、核对缩放结果、标签和药丸几何；不一致不绘制。简化折线反投影会低估弯曲，图幅外和隐藏线不计，仅作图面构成参照。预览与 SVG/PDF/HTML 导出同源。测试：`scripts/mapPhotoSkewnessStripTests.mjs`，并纳入 P2 与 ClassicHalo exporter 注册测试。
 

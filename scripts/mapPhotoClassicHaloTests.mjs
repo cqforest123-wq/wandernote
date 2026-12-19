@@ -264,7 +264,7 @@ test('Gini strip is registered in the ClassicHalo exporter', () => {
 });
 
 test('CV strip is registered in the ClassicHalo exporter', () => {
-  const svg = buildMapSvg({ ...baseState, cvStrip: 'on', mapHeight: 740 });
+  const svg = buildMapSvg({ ...baseState, cvStrip: 'on', mapHeight: 1400 });
   assert.match(svg, /线长变异系数 CV=/);
 });
 test('skewness strip is registered in the ClassicHalo exporter', () => {

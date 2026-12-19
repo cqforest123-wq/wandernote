@@ -393,7 +393,7 @@ test('P2-11 exporter: SVG/HTML carry title, frame, coords, attribution', () => {
   const giniSvg = exporter.buildMapSvg({ ...base, rmsStrip: 'on', giniStrip: 'on', mapHeight: 700 });
   assert.match(giniSvg, /线长基尼系数 G=.* · 可测 \d+ 条/);
   assert.ok(giniSvg.indexOf('线长均方根') < giniSvg.indexOf('线长基尼系数'));
-  const cvSvg = exporter.buildMapSvg({ ...base, giniStrip: 'on', cvStrip: 'on', mapHeight: 740 });
+  const cvSvg = exporter.buildMapSvg({ ...base, giniStrip: 'on', cvStrip: 'on', mapHeight: 1400 });
   assert.match(cvSvg, /线长变异系数 CV=/);
   assert.ok(cvSvg.indexOf('线长基尼系数') < cvSvg.indexOf('线长变异系数 CV='));
   const skewnessSvg = exporter.buildMapSvg({ ...base, cvStrip: 'on', skewnessStrip: 'on', mapHeight: 780 });
