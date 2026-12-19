@@ -9,6 +9,13 @@
 - [ ] 如需清理或重建 Xcode DerivedData，只清理/使用 `~/Library/Developer/Xcode/DerivedData` 下对应项目目录；不要把整份 DerivedData 拷贝到 `/tmp`。
 - [ ] 记录设备型号、iOS 版本、构建方式、分支与日期。
 
+## 自动生成预检样张
+
+- 在启动模拟器前运行 `npm run samples:map-photo`。脚本默认把 SVG 与 HTML 样张写入系统临时目录下带时间戳的 `map-photo-samples-*` 子目录；也可用 `node scripts/mapPhotoSampleExport.mjs --out /自选/临时目录` 指定输出位置。不要把生成物放入仓库或提交。
+- 查看 JSON 摘要中的各组合 `enabled`、`shown`、`hidden`，确认 8 条组合无溢出、9 条组合提示 `+2 条未显示`、52 条全开提示 `+46 条未显示`，并留意含 `extentStrip` 的组合是否将范围条贴底。每个文件的字节数和 SHA-256 也会列出；脚本会在失败时指出具体样张组并以非零状态退出。
+- 这些 SVG/HTML 是 exporter 的自动化预检，用于检查结构、条数和溢出计数；不替代模拟器截图、预览与 PDF/HTML/SVG 对照，也不替代下方真机四项（真 4K、系统相册、4K 内存、Duo 铰链安全区）。
+- 自动化测试：`node --test scripts/mapPhotoSampleExportTests.mjs`。测试会在系统临时目录建立两轮输出并在结束时清理。
+
 ## 统计条预览
 
 - [ ] 所有统计条保持默认关闭，先截取基线图；确认画面没有统计条意外出现。

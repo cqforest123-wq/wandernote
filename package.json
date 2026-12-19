@@ -9,6 +9,7 @@
     "web": "expo start --web",
     "check": "node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc --noEmit",
     "test:local": "node --experimental-vm-modules --test scripts/localEditionTests.js",
+    "samples:map-photo": "node scripts/mapPhotoSampleExport.mjs",
     "check:watch": "npm run test:watch-snapshot && npm run test:watch-glance && npm run test:watch-parking && npm run test:watch-sun && npm run audit:v1-hardstops",
     "audit:v1-hardstops": "node scripts/audit-v1-hardstops.js",
     "test:watch-snapshot": "rm -rf /tmp/wandernote-watch-snapshot-tests && tsc -p tsconfig.watch-tests.json && node /tmp/wandernote-watch-snapshot-tests/scripts/watchSnapshotTests.js",
