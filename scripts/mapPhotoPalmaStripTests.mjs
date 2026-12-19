@@ -78,7 +78,7 @@ test('默认关闭；启用布局的几何、标签宽度和 SVG 可对账', () 
   const screen = fs.readFileSync(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.match(screen, /palmaStripLayout/);
-  assert.match(screen, /entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, pinLatLng: pin/);
+  assert.match(screen, /entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin/);
   assert.match(screen, /pillY=936u/);
   assert.match(exporter, /palmaStripSvg\(state,/);
 });

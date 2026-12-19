@@ -56,6 +56,6 @@ test('默认关闭；pillY=1030u，预览与导出同源', async () => {
   const screen = await readFile(path.join(root, 'screens/MapPhoto/MapPhotoScreen.js'), 'utf8');
   const exporter = await readFile(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   assert.match(screen, /lKurtosisStripLayout/);
-  assert.match(screen, /lSkewnessStrip, lKurtosisStrip, lCvStrip, pinLatLng: pin/);
+  assert.match(screen, /lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin/);
   assert.match(exporter, /lKurtosisStripSvg\(state,/);
 });

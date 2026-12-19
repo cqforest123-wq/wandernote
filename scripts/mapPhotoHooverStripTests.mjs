@@ -78,7 +78,7 @@ test('默认关闭，布局、预览与导出共用 Hoover 统计', () => {
   const exporter = fs.readFileSync(path.join(root, 'lib/mapPhoto/exporter.js'), 'utf8');
   const readme = fs.readFileSync(path.join(root, 'lib/mapPhoto/README.md'), 'utf8');
   assert.match(screen, /hooverStripLayout/);
-  assert.match(screen, /entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, pinLatLng: pin/);
+  assert.match(screen, /entropyStrip, hooverStrip, palmaStrip, bonferroniStrip, meanLogDeviationStrip, lSkewnessStrip, lKurtosisStrip, lCvStrip, mcLooneStrip, pinLatLng: pin/);
   assert.match(screen, /pillY=914u/);
   assert.match(exporter, /hooverStripSvg\(state,/);
   assert.match(readme, /Hoover.*Robin Hood/);
