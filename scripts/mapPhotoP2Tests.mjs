@@ -1,7 +1,7 @@
 // Map Photo P2 programmatic verification (2026-12-12).
 // Run on the build machine:  node scripts/mapPhotoP2Tests.mjs
 // Covers the parts of the P2 checklist (lib/mapPhoto/README.md, 14 items)
-// that can be checked without a phone: all 58 presets, 6 styles, scale
+// that can be checked without a phone: all 59 presets, 6 styles, scale
 // bar, pin nudge math, title/pin overlap matrix, SVG/HTML export, cache
 // single-current rule, downloader fallback + rate-limit fast-fail.
 // Simulator UI checks (photo pick, ratio preview, PNG export size text)
@@ -153,10 +153,10 @@ const RATIOS = [
 ];
 const mapHeightFor = (ratio) => Math.round((Math.round((LAYOUT_W * ratio.h) / ratio.w) * ratio.mapPct) / 100);
 
-test('P2-2 presets: 58 presets, pin/center inside bbox, real contours, renderable', () => {
+test('P2-2 presets: 59 presets, pin/center inside bbox, real contours, renderable', () => {
   const list = presets.MAP_PHOTO_PRESETS;
-  assert.equal(list.length, 58, `expected 58 presets, got ${list.length}`);
-  assert.equal(new Set(list.map((p) => p.id)).size, 58, 'preset ids unique');
+  assert.equal(list.length, 59, `expected 59 presets, got ${list.length}`);
+  assert.equal(new Set(list.map((p) => p.id)).size, 59, 'preset ids unique');
   for (const p of list) {
     const bbox = p.data?.properties?.bbox;
     assert.ok(Array.isArray(bbox) && bbox.length === 4, `${p.id} bbox`);
