@@ -1,6 +1,6 @@
 // Map Photo preset search / favorites tests (2026-12-14 batch).
 // Run on the build machine:  node scripts/mapPhotoPresetSearchTests.mjs
-// Covers lib/mapPhoto/presetSearch.js against the real 57-preset
+// Covers lib/mapPhoto/presetSearch.js against the real 58-preset
 // registry fields (parsed from presets.js, data files not loaded):
 // search tokens, continent grouping counts, favorites pinning and
 // the shown/total reconciliation invariant.
@@ -37,15 +37,15 @@ for (const block of src.split(/\n  \{\n/).slice(1)) {
   });
 }
 
-test('registry parses to 57 presets with known continent counts', () => {
-  assert.equal(presets.length, 57);
+test('registry parses to 58 presets with known continent counts', () => {
+  assert.equal(presets.length, 58);
   const counts = {};
   for (const p of presets) counts[p.continent] = (counts[p.continent] || 0) + 1;
   assert.deepEqual(counts, {
-    Asia: 7, Europe: 28, 'North America': 8,
+    Asia: 7, Europe: 29, 'North America': 8,
     'South America': 1, Africa: 8, Oceania: 5,
   });
-  assert.equal(new Set(presets.map((p) => p.id)).size, 57);
+  assert.equal(new Set(presets.map((p) => p.id)).size, 58);
 });
 
 test('normalize: case, spaces, diacritics; Chinese untouched', () => {
@@ -60,14 +60,14 @@ test('search: Chinese, English, country, continent, landmark, AND tokens', () =>
   assert.deepEqual(searchPresets(presets, 'paris').map((p) => p.id), ['paris']);
   assert.equal(searchPresets(presets, 'new zealand').length, 4);
   assert.equal(searchPresets(presets, '新西兰').length, 4);
-  assert.equal(searchPresets(presets, '意大利').length, 14);
+  assert.equal(searchPresets(presets, '意大利').length, 15);
   assert.equal(searchPresets(presets, '美国').length, 8);
-  assert.equal(searchPresets(presets, '欧洲').length, 28);
-  assert.equal(searchPresets(presets, 'europe').length, 28);
+  assert.equal(searchPresets(presets, '欧洲').length, 29);
+  assert.equal(searchPresets(presets, 'europe').length, 29);
   assert.deepEqual(searchPresets(presets, '欧洲 巴黎').map((p) => p.id), ['paris']);
   assert.deepEqual(searchPresets(presets, '亚洲 巴黎'), []);
   assert.deepEqual(searchPresets(presets, '解放碑').map((p) => p.id), ['chongqing']);
-  assert.equal(searchPresets(presets, '').length, 57);
+  assert.equal(searchPresets(presets, '').length, 58);
   assert.equal(searchPresets(presets, '不存在的地方xyz').length, 0);
 });
 
@@ -84,14 +84,14 @@ test('favorites: sanitize, toggle order, parse failures', () => {
   assert.deepEqual(parseFavorites(null, presets), []);
 });
 
-test('sections: continent order and counts reconcile to 57', () => {
+test('sections: continent order and counts reconcile to 58', () => {
   const r = buildPresetSections(presets, {});
   assert.deepEqual(r.sections.map((s) => s.key), CONTINENT_ORDER);
-  assert.deepEqual(r.sections.map((s) => s.count), [7, 28, 8, 1, 8, 5]);
+  assert.deepEqual(r.sections.map((s) => s.count), [7, 29, 8, 1, 8, 5]);
   assert.deepEqual(r.sections.map((s) => s.label),
     ['亚洲', '欧洲', '北美洲', '南美洲', '非洲', '大洋洲']);
-  assert.equal(r.total, 57);
-  assert.equal(r.shown, 57);
+  assert.equal(r.total, 58);
+  assert.equal(r.shown, 58);
   assert.equal(r.reconciles, true);
 });
 
@@ -101,9 +101,9 @@ test('sections: favorites pin on top, moved not duplicated', () => {
   assert.deepEqual(r.sections[0].items.map((p) => p.id), ['paris', 'chongqing']);
   const europe = r.sections.find((s) => s.key === 'Europe');
   const asia = r.sections.find((s) => s.key === 'Asia');
-  assert.equal(europe.count, 27);
+  assert.equal(europe.count, 28);
   assert.equal(asia.count, 6);
-  assert.equal(r.shown, 57);
+  assert.equal(r.shown, 58);
   assert.equal(r.favoriteCount, 2);
   assert.equal(r.reconciles, true);
 });
@@ -119,6 +119,6 @@ test('sections: search narrows, favorites stay pinned, empty is honest', () => {
   const none = buildPresetSections(presets, { query: '不存在的地方xyz', favoriteIds: ['paris'] });
   assert.deepEqual(none.sections, []);
   assert.equal(none.shown, 0);
-  assert.equal(none.total, 57);
+  assert.equal(none.total, 58);
   assert.equal(none.reconciles, true);
 });
