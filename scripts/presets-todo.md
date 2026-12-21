@@ -1,6 +1,6 @@
 # 预设待办清单（2026-12-14 迈阿密可可海滩批次后，待办清零）
 
-已生成 66 城。2026-12-13 欧洲批次新增布鲁塞尔、阿姆斯特丹、科隆、法兰克福、慕尼黑；由 `scripts/build-europe-feb-cities.py` 生成并验证。随后新增赫尔辛基与瓦加，由 `scripts/build-may-faroe-cities.py` 生成并验证；2026-12-14 新增奥克兰与汉密尔顿，由 `scripts/build-nz-cities.py` 生成并验证。随后新增休斯顿、奥斯汀与布朗斯维尔，由 `scripts/build-texas-cities.py` 生成并验证。随后新增洛杉矶与奥兰多，由 `scripts/build-la-orlando-cities.py` 生成并验证。随后新增迈阿密与可可海滩，由 `scripts/build-miami-cocoa-cities.py` 生成并验证。Geofabrik 包保留在 `/Volumes/1T/geofabrik-europe/`。待办清零，无剩余待办城市。
+已生成 67 城。2026-12-13 欧洲批次新增布鲁塞尔、阿姆斯特丹、科隆、法兰克福、慕尼黑；由 `scripts/build-europe-feb-cities.py` 生成并验证。随后新增赫尔辛基与瓦加，由 `scripts/build-may-faroe-cities.py` 生成并验证；2026-12-14 新增奥克兰与汉密尔顿，由 `scripts/build-nz-cities.py` 生成并验证。随后新增休斯顿、奥斯汀与布朗斯维尔，由 `scripts/build-texas-cities.py` 生成并验证。随后新增洛杉矶与奥兰多，由 `scripts/build-la-orlando-cities.py` 生成并验证。随后新增迈阿密与可可海滩，由 `scripts/build-miami-cocoa-cities.py` 生成并验证。Geofabrik 包保留在 `/Volumes/1T/geofabrik-europe/`。待办清零，无剩余待办城市。
 
 等高线：Copernicus DEM 瓦片按城市所在 1° 格下载
 （`https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_<tile>_DEM/`），
@@ -34,3 +34,4 @@
 2026-12-21 第99轮第5批：新增纽伦堡（Nuremberg），由 `scripts/build-nuremberg-city.py` 生成。
 2026-12-21 第100轮第5批：新增奥格斯堡（Augsburg），由 `scripts/build-augsburg-city.py` 生成。
 2026-12-21 第101轮第5批：新增维尔茨堡（Würzburg），由 `scripts/build-wuerzburg-city.py` 生成。
+2026-12-21 第102轮第5批：新增班贝格（Bamberg），由 `scripts/build-bamberg-city.py` 生成。
