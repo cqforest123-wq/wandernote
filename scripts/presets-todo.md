@@ -76,3 +76,4 @@
 2026-12-23 第141轮第5批：新增丁克尔斯比尔（Dinkelsbühl），由 `scripts/build-dinkelsbuehl-city.py` 生成。
 2026-12-23 第142轮第5批：新增福伊希特万根（Feuchtwangen），由 `scripts/build-feuchtwangen-city.py` 生成。
 2026-12-23 第143轮第5批：新增希林斯菲斯特（Schillingsfürst），由 `scripts/build-schillingsfuerst-city.py` 生成。
+2026-12-23 第144轮第5批：新增奥克森富特（Ochsenfurt），由 `scripts/build-ochsenfurt-city.py` 生成。
