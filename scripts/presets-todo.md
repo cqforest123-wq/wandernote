@@ -66,3 +66,4 @@
 2026-12-23 第131轮第5批：新增法尔基兴（Pfarrkirchen），由 `scripts/build-pfarrkirchen-city.py` 生成。
 2026-12-23 第132轮第5批：新增代根多夫（Deggendorf），由 `scripts/build-deggendorf-city.py` 生成。
 2026-12-23 第133轮第5批：新增施特劳宾（Straubing），由 `scripts/build-straubing-city.py` 生成。
+2026-12-23 第134轮第5批：新增卡姆（Cham），由 `scripts/build-cham-city.py` 生成。
