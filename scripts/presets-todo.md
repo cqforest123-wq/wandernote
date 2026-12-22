@@ -73,3 +73,4 @@
 2026-12-23 第138轮第5批：新增艾希施泰特（Eichstätt），由 `scripts/build-eichstaett-city.py` 生成。
 2026-12-23 第139轮第5批：新增多瑙沃特（Donauwörth），由 `scripts/build-donauwoerth-city.py` 生成。
 2026-12-23 第140轮第5批：新增讷德林根（Nördlingen），由 `scripts/build-noerdlingen-city.py` 生成。
+2026-12-23 第141轮第5批：新增丁克尔斯比尔（Dinkelsbühl），由 `scripts/build-dinkelsbuehl-city.py` 生成。
