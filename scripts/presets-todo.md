@@ -58,3 +58,4 @@
 2026-12-22 第123轮第5批：新增国王湖（Koenigssee），由 `scripts/build-koenigssee-city.py` 生成。
 2026-12-23 第124轮第5批：新增巴特赖兴哈尔（Bad Reichenhall），由 `scripts/build-badreichenhall-city.py` 生成。
 2026-12-23 第125轮第5批：新增特劳恩施泰因（Traunstein），由 `scripts/build-traunstein-city.py` 生成。
+2026-12-23 第126轮第5批：新增瓦瑟堡（Wasserburg am Inn），由 `scripts/build-wasserburg-city.py` 生成。
