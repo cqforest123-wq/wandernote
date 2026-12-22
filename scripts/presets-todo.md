@@ -72,3 +72,4 @@
 2026-12-23 第137轮第5批：新增纽马克特（Neumarkt），由 `scripts/build-neumarkt-city.py` 生成。
 2026-12-23 第138轮第5批：新增艾希施泰特（Eichstätt），由 `scripts/build-eichstaett-city.py` 生成。
 2026-12-23 第139轮第5批：新增多瑙沃特（Donauwörth），由 `scripts/build-donauwoerth-city.py` 生成。
+2026-12-23 第140轮第5批：新增讷德林根（Nördlingen），由 `scripts/build-noerdlingen-city.py` 生成。
