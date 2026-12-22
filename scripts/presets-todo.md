@@ -50,3 +50,4 @@
 2026-12-22 第115轮第5批：新增加尔米施（Garmisch），由 `scripts/build-garmisch-city.py` 生成。
 2026-12-22 第116轮第5批：新增贝希特斯加登（Berchtesgaden），由 `scripts/build-berchtesgaden-city.py` 生成。
 2026-12-22 第117轮第5批：新增奥伯斯多夫（Oberstdorf），由 `scripts/build-oberstdorf-city.py` 生成。
+2026-12-22 第118轮第5批：新增米滕瓦尔德（Mittenwald），由 `scripts/build-mittenwald-city.py` 生成。
