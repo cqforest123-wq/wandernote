@@ -61,3 +61,4 @@
 2026-12-23 第126轮第5批：新增瓦瑟堡（Wasserburg am Inn），由 `scripts/build-wasserburg-city.py` 生成。
 2026-12-23 第127轮第5批：新增布格豪森（Burghausen），由 `scripts/build-burghausen-city.py` 生成。
 2026-12-23 第128轮第5批：新增米尔多夫（Mühldorf am Inn），由 `scripts/build-muehldorf-city.py` 生成。
+2026-12-23 第129轮第5批：新增阿尔特廷（Altötting），由 `scripts/build-altoetting-city.py` 生成。
