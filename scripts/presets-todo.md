@@ -54,3 +54,4 @@
 2026-12-22 第119轮第5批：新增巴特特尔茨（Bad Toelz），由 `scripts/build-badtoelz-city.py` 生成。
 2026-12-22 第120轮第5批：新增泰根湖（Tegernsee），由 `scripts/build-tegernsee-city.py` 生成。
 2026-12-22 第121轮第5批：新增施利尔湖（Schliersee），由 `scripts/build-schliersee-city.py` 生成。
+2026-12-22 第122轮第5批：新增基姆湖（Chiemsee），由 `scripts/build-chiemsee-city.py` 生成。
