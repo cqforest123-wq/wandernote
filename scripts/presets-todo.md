@@ -44,3 +44,4 @@
 2026-12-22 第109轮第5批：新增安贝格（Amberg），由 `scripts/build-amberg-city.py` 生成。
 2026-12-22 第110轮第5批：新增帕绍（Passau），由 `scripts/build-passau-city.py` 生成。
 2026-12-22 第111轮第5批：新增兰茨胡特（Landshut），由 `scripts/build-landshut-city.py` 生成。
+2026-12-22 第112轮第5批：新增罗森海姆（Rosenheim），由 `scripts/build-rosenheim-city.py` 生成。
