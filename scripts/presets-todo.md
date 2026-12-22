@@ -68,3 +68,4 @@
 2026-12-23 第133轮第5批：新增施特劳宾（Straubing），由 `scripts/build-straubing-city.py` 生成。
 2026-12-23 第134轮第5批：新增卡姆（Cham），由 `scripts/build-cham-city.py` 生成。
 2026-12-23 第135轮第5批：新增魏登（Weiden），由 `scripts/build-weiden-city.py` 生成。
+2026-12-23 第136轮第5批：新增施万多夫（Schwandorf），由 `scripts/build-schwandorf-city.py` 生成。
