@@ -57,3 +57,4 @@
 2026-12-22 第122轮第5批：新增基姆湖（Chiemsee），由 `scripts/build-chiemsee-city.py` 生成。
 2026-12-22 第123轮第5批：新增国王湖（Koenigssee），由 `scripts/build-koenigssee-city.py` 生成。
 2026-12-23 第124轮第5批：新增巴特赖兴哈尔（Bad Reichenhall），由 `scripts/build-badreichenhall-city.py` 生成。
+2026-12-23 第125轮第5批：新增特劳恩施泰因（Traunstein），由 `scripts/build-traunstein-city.py` 生成。
