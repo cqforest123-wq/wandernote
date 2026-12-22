@@ -52,3 +52,4 @@
 2026-12-22 第117轮第5批：新增奥伯斯多夫（Oberstdorf），由 `scripts/build-oberstdorf-city.py` 生成。
 2026-12-22 第118轮第5批：新增米滕瓦尔德（Mittenwald），由 `scripts/build-mittenwald-city.py` 生成。
 2026-12-22 第119轮第5批：新增巴特特尔茨（Bad Toelz），由 `scripts/build-badtoelz-city.py` 生成。
+2026-12-22 第120轮第5批：新增泰根湖（Tegernsee），由 `scripts/build-tegernsee-city.py` 生成。
