@@ -63,3 +63,4 @@
 2026-12-23 第128轮第5批：新增米尔多夫（Mühldorf am Inn），由 `scripts/build-muehldorf-city.py` 生成。
 2026-12-23 第129轮第5批：新增阿尔特廷（Altötting），由 `scripts/build-altoetting-city.py` 生成。
 2026-12-23 第130轮第5批：新增辛巴赫（Simbach am Inn），由 `scripts/build-simbach-city.py` 生成。
+2026-12-23 第131轮第5批：新增法尔基兴（Pfarrkirchen），由 `scripts/build-pfarrkirchen-city.py` 生成。
