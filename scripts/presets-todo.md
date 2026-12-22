@@ -42,3 +42,4 @@
 2026-12-22 第107轮第5批：新增弗赖辛（Freising），由 `scripts/build-freising-city.py` 生成。
 2026-12-22 第108轮第5批：新增安斯巴赫（Ansbach），由 `scripts/build-ansbach-city.py` 生成。
 2026-12-22 第109轮第5批：新增安贝格（Amberg），由 `scripts/build-amberg-city.py` 生成。
+2026-12-22 第110轮第5批：新增帕绍（Passau），由 `scripts/build-passau-city.py` 生成。
