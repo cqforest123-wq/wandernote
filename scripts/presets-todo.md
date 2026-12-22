@@ -64,3 +64,4 @@
 2026-12-23 第129轮第5批：新增阿尔特廷（Altötting），由 `scripts/build-altoetting-city.py` 生成。
 2026-12-23 第130轮第5批：新增辛巴赫（Simbach am Inn），由 `scripts/build-simbach-city.py` 生成。
 2026-12-23 第131轮第5批：新增法尔基兴（Pfarrkirchen），由 `scripts/build-pfarrkirchen-city.py` 生成。
+2026-12-23 第132轮第5批：新增代根多夫（Deggendorf），由 `scripts/build-deggendorf-city.py` 生成。
