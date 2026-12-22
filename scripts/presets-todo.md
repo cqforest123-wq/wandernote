@@ -46,3 +46,4 @@
 2026-12-22 第111轮第5批：新增兰茨胡特（Landshut），由 `scripts/build-landshut-city.py` 生成。
 2026-12-22 第112轮第5批：新增罗森海姆（Rosenheim），由 `scripts/build-rosenheim-city.py` 生成。
 2026-12-22 第113轮第5批：新增肯普滕（Kempten），由 `scripts/build-kempten-city.py` 生成。
+2026-12-22 第114轮第5批：新增菲森（Fuessen），由 `scripts/build-fuessen-city.py` 生成。
