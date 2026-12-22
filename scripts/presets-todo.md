@@ -40,3 +40,4 @@
 2026-12-21 第105轮第5批：新增埃尔朗根（Erlangen），由 `scripts/build-erlangen-city.py` 生成。
 2026-12-22 第106轮第5批：新增英戈尔施塔特（Ingolstadt），由 `scripts/build-ingolstadt-city.py` 生成。
 2026-12-22 第107轮第5批：新增弗赖辛（Freising），由 `scripts/build-freising-city.py` 生成。
+2026-12-22 第108轮第5批：新增安斯巴赫（Ansbach），由 `scripts/build-ansbach-city.py` 生成。
