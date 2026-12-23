@@ -128,3 +128,4 @@
 2026-12-24 第193轮第5批：新增迈因堡（Mainburg），由 `scripts/build-mainburg-city.py` 生成。
 2026-12-24 第194轮第5批：新增沃尔恩扎赫（Wolnzach），由 `scripts/build-wolnzach-city.py` 生成。
 2026-12-24 第195轮第5批：新增盖森费尔德（Geisenfeld），由 `scripts/build-geisenfeld-city.py` 生成。
+2026-12-24 第196轮第5批：新增赖歇茨霍芬（Reichertshofen），由 `scripts/build-reichertshofen-city.py` 生成。
