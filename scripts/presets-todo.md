@@ -124,3 +124,4 @@
 2026-12-23 第189轮第5批：新增阿尔特多夫（Altdorf），由 `scripts/build-altdorf-city.py` 生成。
 2026-12-23 第190轮第5批：新增弗尔特（Furth），由 `scripts/build-furth-city.py` 生成。
 2026-12-24 第191轮第5批：新增魏米希尔（Weihmichl），由 `scripts/build-weihmichl-city.py` 生成。
+2026-12-24 第192轮第5批：新增普费芬豪森（Pfeffenhausen），由 `scripts/build-pfeffenhausen-city.py` 生成。
