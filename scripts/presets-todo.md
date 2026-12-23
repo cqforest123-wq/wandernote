@@ -136,3 +136,4 @@
 2026-12-24 第201轮第5批：新增多瑙河畔诺伊施塔特（Neustadt an der Donau），由 `scripts/build-neustadtdonau-city.py` 生成。
 2026-12-24 第202轮第5批：新增凯尔海姆（Kelheim），由 `scripts/build-kelheim-city.py` 生成。
 2026-12-24 第203轮第5批：新增多瑙河畔萨尔（Saal an der Donau），由 `scripts/build-saaldonau-city.py` 生成。
+2026-12-24 第204轮第5批：新增巴特阿巴赫（Bad Abbach），由 `scripts/build-badabbach-city.py` 生成。
