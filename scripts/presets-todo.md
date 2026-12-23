@@ -101,3 +101,4 @@
 2026-12-23 第166轮第5批：新增普拉特灵（Plattling），由 `scripts/build-plattling-city.py` 生成。
 2026-12-23 第167轮第5批：新增奥斯特霍芬（Osterhofen），由 `scripts/build-osterhofen-city.py` 生成。
 2026-12-23 第168轮第5批：新增菲尔斯霍芬（Vilshofen），由 `scripts/build-vilshofen-city.py` 生成。
+2026-12-23 第169轮第5批：新增豪岑贝格（Hauzenberg），由 `scripts/build-hauzenberg-city.py` 生成。
