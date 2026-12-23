@@ -97,3 +97,4 @@
 2026-12-23 第162轮第5批：新增拉珀斯多夫（Lappersdorf），由 `scripts/build-lappersdorf-city.py` 生成。
 2026-12-23 第163轮第5批：新增多瑙施陶夫（Donaustauf），由 `scripts/build-donaustauf-city.py` 生成。
 2026-12-23 第164轮第5批：新增沃尔特（Wörth an der Donau），由 `scripts/build-woerth-city.py` 生成。
+2026-12-23 第165轮第5批：新增博根（Bogen），由 `scripts/build-bogen-city.py` 生成。
