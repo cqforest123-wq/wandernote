@@ -91,3 +91,4 @@
 2026-12-23 第156轮第5批：新增福恩施特劳斯（Vohenstrauß），由 `scripts/build-vohenstrauss-city.py` 生成。
 2026-12-23 第157轮第5批：新增纳布堡（Nabburg），由 `scripts/build-nabburg-city.py` 生成。
 2026-12-23 第158轮第5批：新增施瓦岑费尔德（Schwarzenfeld），由 `scripts/build-schwarzenfeld-city.py` 生成。
+2026-12-23 第159轮第5批：新增布格伦根费尔德（Burglengenfeld），由 `scripts/build-burglengenfeld-city.py` 生成。
