@@ -108,3 +108,4 @@
 2026-12-23 第173轮第5批：新增舍恩贝格（Schönberg），由 `scripts/build-schoenberg-city.py` 生成。
 2026-12-23 第174轮第5批：新增蒂特林（Tittling），由 `scripts/build-tittling-city.py` 生成。
 2026-12-23 第175轮第5批：新增埃京（Eging），由 `scripts/build-eging-city.py` 生成。
+2026-12-23 第176轮第5批：新增胡特图姆（Hutthurm），由 `scripts/build-hutthurm-city.py` 生成。
