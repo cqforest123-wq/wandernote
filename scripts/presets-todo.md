@@ -94,3 +94,4 @@
 2026-12-23 第159轮第5批：新增布格伦根费尔德（Burglengenfeld），由 `scripts/build-burglengenfeld-city.py` 生成。
 2026-12-23 第160轮第5批：新增卡尔明茨（Kallmünz），由 `scripts/build-kallmuenz-city.py` 生成。
 2026-12-23 第161轮第5批：新增雷根施陶夫（Regenstauf），由 `scripts/build-regenstauf-city.py` 生成。
+2026-12-23 第162轮第5批：新增拉珀斯多夫（Lappersdorf），由 `scripts/build-lappersdorf-city.py` 生成。
