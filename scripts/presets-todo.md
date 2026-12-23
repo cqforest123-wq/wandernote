@@ -120,3 +120,4 @@
 2026-12-23 第185轮第5批：新增洛伊兴（Loiching），由 `scripts/build-loiching-city.py` 生成。
 2026-12-23 第186轮第5批：新增尼德艾希巴赫（Niederaichbach），由 `scripts/build-niederaichbach-city.py` 生成。
 2026-12-23 第187轮第5批：新增埃森巴赫（Essenbach），由 `scripts/build-essenbach-city.py` 生成。
+2026-12-23 第188轮第5批：新增埃尔戈尔丁（Ergolding），由 `scripts/build-ergolding-city.py` 生成。
