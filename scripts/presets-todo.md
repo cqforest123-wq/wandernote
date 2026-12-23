@@ -102,3 +102,4 @@
 2026-12-23 第167轮第5批：新增奥斯特霍芬（Osterhofen），由 `scripts/build-osterhofen-city.py` 生成。
 2026-12-23 第168轮第5批：新增菲尔斯霍芬（Vilshofen），由 `scripts/build-vilshofen-city.py` 生成。
 2026-12-23 第169轮第5批：新增豪岑贝格（Hauzenberg），由 `scripts/build-hauzenberg-city.py` 生成。
+2026-12-23 第170轮第5批：新增瓦尔德基兴（Waldkirchen），由 `scripts/build-waldkirchen-city.py` 生成。
