@@ -131,3 +131,4 @@
 2026-12-24 第196轮第5批：新增赖歇茨霍芬（Reichertshofen），由 `scripts/build-reichertshofen-city.py` 生成。
 2026-12-24 第197轮第5批：新增曼兴（Manching），由 `scripts/build-manching-city.py` 生成。
 2026-12-24 第198轮第5批：新增格罗斯梅林（Großmehring），由 `scripts/build-grossmehring-city.py` 生成。
+2026-12-24 第199轮第5批：新增沃尔堡（Vohburg an der Donau），由 `scripts/build-vohburg-city.py` 生成。
