@@ -134,3 +134,4 @@
 2026-12-24 第199轮第5批：新增沃尔堡（Vohburg an der Donau），由 `scripts/build-vohburg-city.py` 生成。
 2026-12-24 第200轮第5批：新增明希斯明斯特（Münchsmünster），由 `scripts/build-muenchsmuenster-city.py` 生成。
 2026-12-24 第201轮第5批：新增多瑙河畔诺伊施塔特（Neustadt an der Donau），由 `scripts/build-neustadtdonau-city.py` 生成。
+2026-12-24 第202轮第5批：新增凯尔海姆（Kelheim），由 `scripts/build-kelheim-city.py` 生成。
