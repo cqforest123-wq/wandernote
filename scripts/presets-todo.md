@@ -80,3 +80,4 @@
 2026-12-23 第145轮第5批：新增基青根（Kitzingen），由 `scripts/build-kitzingen-city.py` 生成。
 2026-12-23 第146轮第5批：新增弗希海姆（Forchheim），由 `scripts/build-forchheim-city.py` 生成。
 2026-12-23 第147轮第5批：新增波滕施泰因（Pottenstein），由 `scripts/build-pottenstein-city.py` 生成。
+2026-12-23 第148轮第5批：新增佩格尼茨（Pegnitz），由 `scripts/build-pegnitz-city.py` 生成。
