@@ -83,3 +83,4 @@
 2026-12-23 第148轮第5批：新增佩格尼茨（Pegnitz），由 `scripts/build-pegnitz-city.py` 生成。
 2026-12-23 第149轮第5批：新增奥尔巴赫（Auerbach），由 `scripts/build-auerbach-city.py` 生成。
 2026-12-23 第150轮第5批：新增埃申巴赫（Eschenbach），由 `scripts/build-eschenbach-city.py` 生成。
+2026-12-23 第151轮第5批：新增凯姆纳特（Kemnath），由 `scripts/build-kemnath-city.py` 生成。
