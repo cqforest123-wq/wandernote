@@ -79,3 +79,4 @@
 2026-12-23 第144轮第5批：新增奥克森富特（Ochsenfurt），由 `scripts/build-ochsenfurt-city.py` 生成。
 2026-12-23 第145轮第5批：新增基青根（Kitzingen），由 `scripts/build-kitzingen-city.py` 生成。
 2026-12-23 第146轮第5批：新增弗希海姆（Forchheim），由 `scripts/build-forchheim-city.py` 生成。
+2026-12-23 第147轮第5批：新增波滕施泰因（Pottenstein），由 `scripts/build-pottenstein-city.py` 生成。
