@@ -87,3 +87,4 @@
 2026-12-23 第152轮第5批：新增蒂尔申罗伊特（Tirschenreuth），由 `scripts/build-tirschenreuth-city.py` 生成。
 2026-12-23 第153轮第5批：新增埃尔本多夫（Erbendorf），由 `scripts/build-erbendorf-city.py` 生成。
 2026-12-23 第154轮第5批：新增文迪施埃申巴赫（Windischeschenbach），由 `scripts/build-windischeschenbach-city.py` 生成。
+2026-12-23 第155轮第5批：新增诺伊施塔特（Neustadt an der Waldnaab），由 `scripts/build-neustadt-city.py` 生成。
