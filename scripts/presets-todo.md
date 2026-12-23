@@ -117,3 +117,4 @@
 2026-12-23 第182轮第5批：新增伊萨尔河畔兰道（Landau an der Isar），由 `scripts/build-landauisar-city.py` 生成。
 2026-12-23 第183轮第5批：新增皮尔斯廷（Pilsting），由 `scripts/build-pilsting-city.py` 生成。
 2026-12-23 第184轮第5批：新增丁戈尔芬（Dingolfing），由 `scripts/build-dingolfing-city.py` 生成。
+2026-12-23 第185轮第5批：新增洛伊兴（Loiching），由 `scripts/build-loiching-city.py` 生成。
