@@ -126,3 +126,4 @@
 2026-12-24 第191轮第5批：新增魏米希尔（Weihmichl），由 `scripts/build-weihmichl-city.py` 生成。
 2026-12-24 第192轮第5批：新增普费芬豪森（Pfeffenhausen），由 `scripts/build-pfeffenhausen-city.py` 生成。
 2026-12-24 第193轮第5批：新增迈因堡（Mainburg），由 `scripts/build-mainburg-city.py` 生成。
+2026-12-24 第194轮第5批：新增沃尔恩扎赫（Wolnzach），由 `scripts/build-wolnzach-city.py` 生成。
