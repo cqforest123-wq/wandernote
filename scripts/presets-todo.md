@@ -115,3 +115,4 @@
 2026-12-23 第180轮第5批：新增艾登巴赫（Aidenbach），由 `scripts/build-aidenbach-city.py` 生成。
 2026-12-23 第181轮第5批：新增阿恩斯托夫（Arnstorf），由 `scripts/build-arnstorf-city.py` 生成。
 2026-12-23 第182轮第5批：新增伊萨尔河畔兰道（Landau an der Isar），由 `scripts/build-landauisar-city.py` 生成。
+2026-12-23 第183轮第5批：新增皮尔斯廷（Pilsting），由 `scripts/build-pilsting-city.py` 生成。
