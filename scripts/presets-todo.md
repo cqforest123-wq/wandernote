@@ -89,3 +89,4 @@
 2026-12-23 第154轮第5批：新增文迪施埃申巴赫（Windischeschenbach），由 `scripts/build-windischeschenbach-city.py` 生成。
 2026-12-23 第155轮第5批：新增诺伊施塔特（Neustadt an der Waldnaab），由 `scripts/build-neustadt-city.py` 生成。
 2026-12-23 第156轮第5批：新增福恩施特劳斯（Vohenstrauß），由 `scripts/build-vohenstrauss-city.py` 生成。
+2026-12-23 第157轮第5批：新增纳布堡（Nabburg），由 `scripts/build-nabburg-city.py` 生成。
