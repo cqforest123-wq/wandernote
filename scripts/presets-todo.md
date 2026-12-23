@@ -95,3 +95,4 @@
 2026-12-23 第160轮第5批：新增卡尔明茨（Kallmünz），由 `scripts/build-kallmuenz-city.py` 生成。
 2026-12-23 第161轮第5批：新增雷根施陶夫（Regenstauf），由 `scripts/build-regenstauf-city.py` 生成。
 2026-12-23 第162轮第5批：新增拉珀斯多夫（Lappersdorf），由 `scripts/build-lappersdorf-city.py` 生成。
+2026-12-23 第163轮第5批：新增多瑙施陶夫（Donaustauf），由 `scripts/build-donaustauf-city.py` 生成。
