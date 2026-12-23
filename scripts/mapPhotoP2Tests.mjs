@@ -1,7 +1,7 @@
 // Map Photo P2 programmatic verification (2026-12-12).
 // Run on the build machine:  node scripts/mapPhotoP2Tests.mjs
 // Covers the parts of the P2 checklist (lib/mapPhoto/README.md, 14 items)
-// that can be checked without a phone: all 138 presets, 6 styles, scale
+// that can be checked without a phone: all 139 presets, 6 styles, scale
 // bar, pin nudge math, title/pin overlap matrix, SVG/HTML export, cache
 // single-current rule, downloader fallback + rate-limit fast-fail.
 // Simulator UI checks (photo pick, ratio preview, PNG export size text)
@@ -153,10 +153,10 @@ const RATIOS = [
 ];
 const mapHeightFor = (ratio) => Math.round((Math.round((LAYOUT_W * ratio.h) / ratio.w) * ratio.mapPct) / 100);
 
-test('P2-2 presets: 138 presets, pin/center inside bbox, real contours, renderable', () => {
+test('P2-2 presets: 139 presets, pin/center inside bbox, real contours, renderable', () => {
   const list = presets.MAP_PHOTO_PRESETS;
-  assert.equal(list.length, 138, `expected 138 presets, got ${list.length}`);
-  assert.equal(new Set(list.map((p) => p.id)).size, 138, 'preset ids unique');
+  assert.equal(list.length, 139, `expected 139 presets, got ${list.length}`);
+  assert.equal(new Set(list.map((p) => p.id)).size, 139, 'preset ids unique');
   assert.ok(list.some((p) => p.id === 'ravenna'), 'Ravenna preset registered');
   assert.ok(list.some((p) => p.id === 'modena'), 'Modena preset registered');
   assert.ok(list.some((p) => p.id === 'parma'), 'Parma preset registered');
@@ -233,6 +233,7 @@ test('P2-2 presets: 138 presets, pin/center inside bbox, real contours, renderab
   assert.ok(list.some((p) => p.id === 'freyung'), 'Freyung preset registered');
   assert.ok(list.some((p) => p.id === 'grafenau'), 'Grafenau preset registered');
   assert.ok(list.some((p) => p.id === 'schoenberg'), 'Schoenberg preset registered');
+  assert.ok(list.some((p) => p.id === 'tittling'), 'Tittling preset registered');
   assert.ok(list.some((p) => p.id === 'nuremberg'), 'Nuremberg preset registered');
   for (const p of list) {
     const bbox = p.data?.properties?.bbox;
