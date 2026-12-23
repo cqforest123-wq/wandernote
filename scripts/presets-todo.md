@@ -84,3 +84,4 @@
 2026-12-23 第149轮第5批：新增奥尔巴赫（Auerbach），由 `scripts/build-auerbach-city.py` 生成。
 2026-12-23 第150轮第5批：新增埃申巴赫（Eschenbach），由 `scripts/build-eschenbach-city.py` 生成。
 2026-12-23 第151轮第5批：新增凯姆纳特（Kemnath），由 `scripts/build-kemnath-city.py` 生成。
+2026-12-23 第152轮第5批：新增蒂尔申罗伊特（Tirschenreuth），由 `scripts/build-tirschenreuth-city.py` 生成。
