@@ -173,3 +173,4 @@
 2026-12-25 第238轮第5批：新增施韦特贝格（Schwertberg），由 `scripts/build-schwertberg-city.py` 生成。
 2026-12-25 第239轮第5批：新增佩尔格（Perg），由 `scripts/build-perg-city.py` 生成。
 2026-12-25 第240轮第5批：新增阿尔宾（Arbing），由 `scripts/build-arbing-city.py` 生成。
+2026-12-25 第241轮第5批：新增鲍姆加滕贝格（Baumgartenberg），由 `scripts/build-baumgartenberg-city.py` 生成。
