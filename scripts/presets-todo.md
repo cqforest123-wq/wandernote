@@ -148,3 +148,4 @@
 2026-12-24 第213轮第5批：新增温策尔（Winzer），由 `scripts/build-winzer-city.py` 生成。
 2026-12-24 第214轮第5批：新增霍夫基尔兴（Hofkirchen），由 `scripts/build-hofkirchen-city.py` 生成。
 2026-12-24 第215轮第5批：新增温多夫（Windorf），由 `scripts/build-windorf-city.py` 生成。
+2026-12-24 第216轮第5批：新增奥特斯基尔兴（Otterskirchen），由 `scripts/build-otterskirchen-city.py` 生成。
