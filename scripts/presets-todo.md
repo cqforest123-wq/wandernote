@@ -146,3 +146,4 @@
 2026-12-24 第211轮第5批：新增尼德拉尔泰希（Niederalteich），由 `scripts/build-niederalteich-city.py` 生成。
 2026-12-24 第212轮第5批：新增亨格斯贝格（Hengersberg），由 `scripts/build-hengersberg-city.py` 生成。
 2026-12-24 第213轮第5批：新增温策尔（Winzer），由 `scripts/build-winzer-city.py` 生成。
+2026-12-24 第214轮第5批：新增霍夫基尔兴（Hofkirchen），由 `scripts/build-hofkirchen-city.py` 生成。
