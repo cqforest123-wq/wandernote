@@ -138,3 +138,4 @@
 2026-12-24 第203轮第5批：新增多瑙河畔萨尔（Saal an der Donau），由 `scripts/build-saaldonau-city.py` 生成。
 2026-12-24 第204轮第5批：新增巴特阿巴赫（Bad Abbach），由 `scripts/build-badabbach-city.py` 生成。
 2026-12-24 第205轮第5批：新增特格恩海姆（Tegernheim），由 `scripts/build-tegernheim-city.py` 生成。
+2026-12-24 第206轮第5批：新增多瑙河畔巴赫（Bach an der Donau），由 `scripts/build-bachdonau-city.py` 生成。
