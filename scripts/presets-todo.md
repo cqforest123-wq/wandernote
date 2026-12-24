@@ -154,3 +154,4 @@
 2026-12-24 第219轮第5批：新增昂特格里斯巴赫（Untergriesbach），由 `scripts/build-untergriesbach-city.py` 生成。
 2026-12-24 第220轮第5批：新增戈特斯多夫（Gottsdorf），由 `scripts/build-gottsdorf-city.py` 生成。
 2026-12-24 第221轮第5批：新增恩格尔哈茨策尔（Engelhartszell an der Donau），由 `scripts/build-engelhartszell-city.py` 生成。
+2026-12-24 第222轮第5批：新增尼德兰纳（Niederranna），由 `scripts/build-niederranna-city.py` 生成。
