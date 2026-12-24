@@ -165,3 +165,4 @@
 2026-12-24 第230轮第5批：新增普赫瑙（Puchenau），由 `scripts/build-puchenau-city.py` 生成。
 2026-12-24 第231轮第5批：新增林茨（Linz），由 `scripts/build-linz-city.py` 生成。
 2026-12-24 第232轮第5批：新增施泰雷格（Steyregg），由 `scripts/build-steyregg-city.py` 生成。
+2026-12-24 第233轮第5批：新增卢夫滕贝格（Luftenberg），由 `scripts/build-luftenberg-city.py` 生成。
