@@ -142,3 +142,4 @@
 2026-12-24 第207轮第5批：新增基尔希罗特（Kirchroth），由 `scripts/build-kirchroth-city.py` 生成。
 2026-12-24 第208轮第5批：新增帕克斯泰滕（Parkstetten），由 `scripts/build-parkstetten-city.py` 生成。
 2026-12-24 第209轮第5批：新增施瓦察赫（Schwarzach），由 `scripts/build-schwarzach-city.py` 生成。
+2026-12-24 第210轮第5批：新增梅滕（Metten），由 `scripts/build-metten-city.py` 生成。
