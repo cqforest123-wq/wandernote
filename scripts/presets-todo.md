@@ -150,3 +150,4 @@
 2026-12-24 第215轮第5批：新增温多夫（Windorf），由 `scripts/build-windorf-city.py` 生成。
 2026-12-24 第216轮第5批：新增奥特斯基尔兴（Otterskirchen），由 `scripts/build-otterskirchen-city.py` 生成。
 2026-12-24 第217轮第5批：新增蒂芬巴赫（Tiefenbach），由 `scripts/build-tiefenbach-city.py` 生成。
+2026-12-24 第218轮第5批：新增奥伯恩策尔（Obernzell），由 `scripts/build-obernzell-city.py` 生成。
