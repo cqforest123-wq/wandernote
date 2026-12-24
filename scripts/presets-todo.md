@@ -175,3 +175,4 @@
 2026-12-25 第240轮第5批：新增阿尔宾（Arbing），由 `scripts/build-arbing-city.py` 生成。
 2026-12-25 第241轮第5批：新增鲍姆加滕贝格（Baumgartenberg），由 `scripts/build-baumgartenberg-city.py` 生成。
 2026-12-25 第242轮第5批：新增萨克森（Saxen），由 `scripts/build-saxen-city.py` 生成。
+2026-12-25 第243轮第5批：新增格赖因（Grein），由 `scripts/build-grein-city.py` 生成。
