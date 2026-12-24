@@ -161,3 +161,4 @@
 2026-12-24 第226轮第5批：新增费尔德基兴（Feldkirchen an der Donau），由 `scripts/build-feldkirchen-city.py` 生成。
 2026-12-24 第227轮第5批：新增戈尔德沃特（Goldwörth），由 `scripts/build-goldwoerth-city.py` 生成。
 2026-12-24 第228轮第5批：新增瓦尔丁（Walding），由 `scripts/build-walding-city.py` 生成。
+2026-12-24 第229轮第5批：新增奥滕斯海姆（Ottensheim），由 `scripts/build-ottensheim-city.py` 生成。
