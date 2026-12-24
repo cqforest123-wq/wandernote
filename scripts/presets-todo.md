@@ -177,3 +177,4 @@
 2026-12-25 第242轮第5批：新增萨克森（Saxen），由 `scripts/build-saxen-city.py` 生成。
 2026-12-25 第243轮第5批：新增格赖因（Grein），由 `scripts/build-grein-city.py` 生成。
 2026-12-25 第244轮第5批：新增圣尼古拉（St. Nikola an der Donau），由 `scripts/build-st-nikola-an-der-donau-city.py` 生成。
+2026-12-25 第245轮第5批：新增瓦尔德豪森（Waldhausen im Strudengau），由 `scripts/build-waldhausen-im-strudengau-city.py` 生成。
