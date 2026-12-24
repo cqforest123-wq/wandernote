@@ -170,3 +170,4 @@
 2026-12-25 第235轮第5批：新增兰根施泰因（Langenstein），由 `scripts/build-langenstein-city.py` 生成。
 2026-12-25 第236轮第5批：新增毛特豪森（Mauthausen），由 `scripts/build-mauthausen-city.py` 生成。
 2026-12-25 第237轮第5批：新增里德（Ried in der Riedmark），由 `scripts/build-ried-in-der-riedmark-city.py` 生成。
+2026-12-25 第238轮第5批：新增施韦特贝格（Schwertberg），由 `scripts/build-schwertberg-city.py` 生成。
