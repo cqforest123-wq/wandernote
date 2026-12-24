@@ -157,3 +157,4 @@
 2026-12-24 第222轮第5批：新增尼德兰纳（Niederranna），由 `scripts/build-niederranna-city.py` 生成。
 2026-12-24 第223轮第5批：新增韦塞努费尔（Wesenufer），由 `scripts/build-wesenufer-city.py` 生成。
 2026-12-24 第224轮第5批：新增海巴赫（Haibach ob der Donau），由 `scripts/build-haibach-city.py` 生成。
+2026-12-24 第225轮第5批：新增阿沙赫（Aschach an der Donau），由 `scripts/build-aschach-city.py` 生成。
