@@ -152,3 +152,4 @@
 2026-12-24 第217轮第5批：新增蒂芬巴赫（Tiefenbach），由 `scripts/build-tiefenbach-city.py` 生成。
 2026-12-24 第218轮第5批：新增奥伯恩策尔（Obernzell），由 `scripts/build-obernzell-city.py` 生成。
 2026-12-24 第219轮第5批：新增昂特格里斯巴赫（Untergriesbach），由 `scripts/build-untergriesbach-city.py` 生成。
+2026-12-24 第220轮第5批：新增戈特斯多夫（Gottsdorf），由 `scripts/build-gottsdorf-city.py` 生成。
