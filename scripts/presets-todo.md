@@ -169,3 +169,4 @@
 2026-12-25 第234轮第5批：新增圣格奥尔根（St. Georgen an der Gusen），由 `scripts/build-st-georgen-an-der-gusen-city.py` 生成。
 2026-12-25 第235轮第5批：新增兰根施泰因（Langenstein），由 `scripts/build-langenstein-city.py` 生成。
 2026-12-25 第236轮第5批：新增毛特豪森（Mauthausen），由 `scripts/build-mauthausen-city.py` 生成。
+2026-12-25 第237轮第5批：新增里德（Ried in der Riedmark），由 `scripts/build-ried-in-der-riedmark-city.py` 生成。
