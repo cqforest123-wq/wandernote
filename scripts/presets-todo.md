@@ -164,3 +164,4 @@
 2026-12-24 第229轮第5批：新增奥滕斯海姆（Ottensheim），由 `scripts/build-ottensheim-city.py` 生成。
 2026-12-24 第230轮第5批：新增普赫瑙（Puchenau），由 `scripts/build-puchenau-city.py` 生成。
 2026-12-24 第231轮第5批：新增林茨（Linz），由 `scripts/build-linz-city.py` 生成。
+2026-12-24 第232轮第5批：新增施泰雷格（Steyregg），由 `scripts/build-steyregg-city.py` 生成。
