@@ -198,3 +198,4 @@
 2026-12-25 第256轮第5批：新增毛特恩（Mautern an der Donau），由 `scripts/build-mauternAnDerDonau-city.py` 生成。
 2026-12-25 第256轮第5批：新增特赖斯毛尔（Traismauer），由 `scripts/build-traismauer-city.py` 生成。
 2026-12-25 第257轮第5批：新增茨文滕多夫（Zwentendorf an der Donau），由 `scripts/build-zwentendorf-an-der-donau-city.py` 生成。
+2026-12-25 第257轮第5批：新增图尔恩（Tulln an der Donau），由 `scripts/build-tulln-an-der-donau-city.py` 生成。
