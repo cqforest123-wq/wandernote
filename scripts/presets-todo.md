@@ -183,3 +183,4 @@
 2026-12-25 第248轮第5批：新增霍夫阿姆特普里尔（Hofamt Priel），由 `scripts/build-hofamt-priel-city.py` 生成。
 2026-12-25 第249轮第5批：新增佩尔森博伊格（Persenbeug），由 `scripts/build-persenbeug-city.py` 生成。
 2026-12-25 第250轮第5批：新增泽森施泰因（Säusenstein），由 `scripts/build-saeusenstein-city.py` 生成。
+2026-12-25 第251轮第5批：新增多瑙河畔马尔巴赫（Marbach an der Donau），由 `scripts/build-marbach-an-der-donau-city.py` 生成。
