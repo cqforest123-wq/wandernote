@@ -179,3 +179,4 @@
 2026-12-25 第244轮第5批：新增圣尼古拉（St. Nikola an der Donau），由 `scripts/build-st-nikola-an-der-donau-city.py` 生成。
 2026-12-25 第245轮第5批：新增瓦尔德豪森（Waldhausen im Strudengau），由 `scripts/build-waldhausen-im-strudengau-city.py` 生成。
 2026-12-25 第246轮第5批：新增内希灵（Nöchling），由 `scripts/build-noechling-city.py` 生成。
+2026-12-25 第247轮第5批：新增韦恩斯（Weins），由 `scripts/build-weins-city.py` 生成。
