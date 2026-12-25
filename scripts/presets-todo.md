@@ -210,3 +210,4 @@
 2026-12-25 第260轮第5批：新增沙莫林（Šamorín），由 `scripts/build-samorin-city.py` 生成。
 2026-12-25 第260轮第5批：新增杜纳伊斯卡斯特雷达（Dunajská Streda），由 `scripts/build-dunajska-streda-city.py` 生成。
 2026-12-25 第261轮第5批：新增大梅杰尔（Veľký Meder），由 `scripts/build-velky-meder-city.py` 生成。
+2026-12-25 第261轮第5批：新增科马尔诺（Komárno），由 `scripts/build-komarno-city.py` 生成。
