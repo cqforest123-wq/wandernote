@@ -227,3 +227,4 @@
 2026-12-26 第266轮第5批：新增帕克什（Paks），由 `scripts/build-paks-city.py` 生成。
 2026-12-26 第266轮第5批：新增卡洛乔（Kalocsa），由 `scripts/build-kalocsa-city.py` 生成。
 2026-12-26 第266轮第5批：新增包姚（Baja），由 `scripts/build-baja-city.py` 生成。
+2026-12-26 第267轮第5批：新增莫哈奇（Mohács），由 `scripts/build-mohacs-city.py` 生成。
