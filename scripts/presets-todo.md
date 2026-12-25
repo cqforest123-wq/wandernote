@@ -202,3 +202,4 @@
 2026-12-25 第257轮第5批：新增克洛斯特新堡（Klosterneuburg），由 `scripts/build-klosterneuburg-city.py` 生成。
 2026-12-25 第258轮第5批：新增维也纳（Vienna），由 `scripts/build-vienna-city.py` 生成。
 2026-12-25 第258轮第5批：新增施韦夏特（Schwechat），由 `scripts/build-schwechat-city.py` 生成。
+2026-12-25 第258轮第5批：新增菲沙门德（Fischamend），由 `scripts/build-fischamend-city.py` 生成。
