@@ -155,8 +155,8 @@ const mapHeightFor = (ratio) => Math.round((Math.round((LAYOUT_W * ratio.h) / ra
 
 test('P2-2 presets: 204 presets, pin/center inside bbox, real contours, renderable', () => {
   const list = presets.MAP_PHOTO_PRESETS;
-  assert.equal(list.length, 260, `expected 241 presets, got ${list.length}`);
-  assert.equal(new Set(list.map((p) => p.id)).size, 260, 'preset ids unique');
+  assert.equal(list.length, 261, `expected 241 presets, got ${list.length}`);
+  assert.equal(new Set(list.map((p) => p.id)).size, 261, 'preset ids unique');
   assert.ok(list.some((p) => p.id === 'ravenna'), 'Ravenna preset registered');
   assert.ok(list.some((p) => p.id === 'modena'), 'Modena preset registered');
   assert.ok(list.some((p) => p.id === 'parma'), 'Parma preset registered');
@@ -355,6 +355,7 @@ test('P2-2 presets: 204 presets, pin/center inside bbox, real contours, renderab
   assert.ok(list.some((p) => p.id === 'kalocsa'), 'Kalocsa preset registered');
   assert.ok(list.some((p) => p.id === 'baja'), 'Baja preset registered');
   assert.ok(list.some((p) => p.id === 'mohacs'), 'Mohács preset registered');
+  assert.ok(list.some((p) => p.id === 'batina'), 'Batina preset registered');
   assert.ok(list.some((p) => p.id === 'nuremberg'), 'Nuremberg preset registered');
   for (const p of list) {
     const bbox = p.data?.properties?.bbox;
