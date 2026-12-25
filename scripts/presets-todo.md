@@ -217,3 +217,4 @@
 2026-12-26 第262轮第5批：新增瓦茨（Vác），由 `scripts/build-vac-city.py` 生成。
 2026-12-26 第263轮第5批：新增圣安德烈（Szentendre），由 `scripts/build-szentendre-city.py` 生成。
 2026-12-26 第263轮第5批：新增布达佩斯（Budapest），由 `scripts/build-budapest-city.py` 生成。
+2026-12-26 第263轮第5批：新增埃尔德（Érd），由 `scripts/build-erd-city.py` 生成。
