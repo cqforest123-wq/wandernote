@@ -205,3 +205,4 @@
 2026-12-25 第258轮第5批：新增菲沙门德（Fischamend），由 `scripts/build-fischamend-city.py` 生成。
 2026-12-25 第259轮第5批：新增佩特罗内尔-卡尔农通（Petronell-Carnuntum），由 `scripts/build-petronell-carnuntum-city.py` 生成。
 2026-12-25 第259轮第5批：新增巴特多伊奇-阿尔滕堡（Bad Deutsch-Altenburg），由 `scripts/build-bad-deutsch-altenburg-city.py` 生成。
+2026-12-25 第259轮第5批：新增海恩堡（Hainburg an der Donau），由 `scripts/build-hainburg-an-der-donau-city.py` 生成。
