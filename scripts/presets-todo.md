@@ -203,3 +203,4 @@
 2026-12-25 第258轮第5批：新增维也纳（Vienna），由 `scripts/build-vienna-city.py` 生成。
 2026-12-25 第258轮第5批：新增施韦夏特（Schwechat），由 `scripts/build-schwechat-city.py` 生成。
 2026-12-25 第258轮第5批：新增菲沙门德（Fischamend），由 `scripts/build-fischamend-city.py` 生成。
+2026-12-25 第259轮第5批：新增佩特罗内尔-卡尔农通（Petronell-Carnuntum），由 `scripts/build-petronell-carnuntum-city.py` 生成。
