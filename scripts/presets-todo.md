@@ -187,3 +187,4 @@
 2026-12-25 第252轮第5批：新增小珀赫拉恩（Klein-Pöchlarn），由 `scripts/build-klein-poechlarn-city.py` 生成。
 2026-12-25 第253轮第5批：新增珀赫拉恩（Pöchlarn），由 `scripts/build-poechlarn-city.py` 生成。
 2026-12-25 第253轮第5批：新增克鲁姆努斯鲍姆（Krummnußbaum），由 `scripts/build-krummnussbaum-city.py` 生成。
+2026-12-25 第253轮第5批：新增莱本（Leiben），由 `scripts/build-leiben-city.py` 生成。
