@@ -220,3 +220,4 @@
 2026-12-26 第263轮第5批：新增埃尔德（Érd），由 `scripts/build-erd-city.py` 生成。
 2026-12-26 第264轮第5批：新增绍兹豪隆包陶（Százhalombatta），由 `scripts/build-szazhalombatta-city.py` 生成。
 2026-12-26 第264轮第5批：新增埃尔奇（Ercsi），由 `scripts/build-ercsi-city.py` 生成。
+2026-12-26 第264轮第5批：新增阿多尼（Adony），由 `scripts/build-adony-city.py` 生成。
