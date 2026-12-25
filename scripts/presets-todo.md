@@ -195,3 +195,4 @@
 2026-12-25 第255轮第5批：新增瓦豪地区魏森基兴（Weißenkirchen in der Wachau），由 `scripts/build-weissenkirchen-in-der-wachau-city.py` 生成。
 2026-12-25 第255轮第5批：新增迪恩施泰因（Dürnstein），由 `scripts/build-duernstein-city.py` 生成。
 2026-12-25 第256轮第5批：新增克雷姆斯（Krems an der Donau），由 `scripts/build-kremsAnDerDonau-city.py` 生成。
+2026-12-25 第256轮第5批：新增毛特恩（Mautern an der Donau），由 `scripts/build-mauternAnDerDonau-city.py` 生成。
