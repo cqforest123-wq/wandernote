@@ -188,3 +188,4 @@
 2026-12-25 第253轮第5批：新增珀赫拉恩（Pöchlarn），由 `scripts/build-poechlarn-city.py` 生成。
 2026-12-25 第253轮第5批：新增克鲁姆努斯鲍姆（Krummnußbaum），由 `scripts/build-krummnussbaum-city.py` 生成。
 2026-12-25 第253轮第5批：新增莱本（Leiben），由 `scripts/build-leiben-city.py` 生成。
+2026-12-25 第254轮第5批：新增梅尔克（Melk），由 `scripts/build-melk-city.py` 生成。
