@@ -213,3 +213,4 @@
 2026-12-25 第261轮第5批：新增科马尔诺（Komárno），由 `scripts/build-komarno-city.py` 生成。
 2026-12-25 第261轮第5批：新增施图罗沃（Štúrovo），由 `scripts/build-sturovo-city.py` 生成。
 2026-12-26 第262轮第5批：新增埃斯泰尔戈姆（Esztergom），由 `scripts/build-esztergom-city.py` 生成。
+2026-12-26 第262轮第5批：新增维谢格拉德（Visegrád），由 `scripts/build-visegrad-city.py` 生成。
