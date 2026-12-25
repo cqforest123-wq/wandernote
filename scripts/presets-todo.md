@@ -186,3 +186,4 @@
 2026-12-25 第251轮第5批：新增多瑙河畔马尔巴赫（Marbach an der Donau），由 `scripts/build-marbach-an-der-donau-city.py` 生成。
 2026-12-25 第252轮第5批：新增小珀赫拉恩（Klein-Pöchlarn），由 `scripts/build-klein-poechlarn-city.py` 生成。
 2026-12-25 第253轮第5批：新增珀赫拉恩（Pöchlarn），由 `scripts/build-poechlarn-city.py` 生成。
+2026-12-25 第253轮第5批：新增克鲁姆努斯鲍姆（Krummnußbaum），由 `scripts/build-krummnussbaum-city.py` 生成。
