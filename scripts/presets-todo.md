@@ -193,3 +193,4 @@
 2026-12-25 第254轮第5批：新增阿格斯巴赫集市镇（Aggsbach Markt），由 `scripts/build-aggsbach-markt-city.py` 生成。
 2026-12-25 第255轮第5批：新增施皮茨（Spitz），由 `scripts/build-spitz-city.py` 生成。
 2026-12-25 第255轮第5批：新增瓦豪地区魏森基兴（Weißenkirchen in der Wachau），由 `scripts/build-weissenkirchen-in-der-wachau-city.py` 生成。
+2026-12-25 第255轮第5批：新增迪恩施泰因（Dürnstein），由 `scripts/build-duernstein-city.py` 生成。
