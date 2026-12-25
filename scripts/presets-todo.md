@@ -225,3 +225,4 @@
 2026-12-26 第265轮第5批：新增多瑙新城（Dunaújváros），由 `scripts/build-dunaujvaros-city.py` 生成。
 2026-12-26 第265轮第5批：新增多瑙费尔德瓦尔（Dunaföldvár），由 `scripts/build-dunafoldvar-city.py` 生成。
 2026-12-26 第266轮第5批：新增帕克什（Paks），由 `scripts/build-paks-city.py` 生成。
+2026-12-26 第266轮第5批：新增卡洛乔（Kalocsa），由 `scripts/build-kalocsa-city.py` 生成。
