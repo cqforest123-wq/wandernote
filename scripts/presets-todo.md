@@ -229,3 +229,4 @@
 2026-12-26 第266轮第5批：新增包姚（Baja），由 `scripts/build-baja-city.py` 生成。
 2026-12-26 第267轮第5批：新增莫哈奇（Mohács），由 `scripts/build-mohacs-city.py` 生成。
 2026-12-26 第267轮第5批：新增巴蒂纳（Batina），由 `scripts/build-batina-city.py` 生成。
+2026-12-26 第267轮第5批：新增兹马耶瓦茨（Zmajevac），由 `scripts/build-zmajevac-city.py` 生成。
