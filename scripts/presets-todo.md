@@ -231,3 +231,4 @@
 2026-12-26 第267轮第5批：新增巴蒂纳（Batina），由 `scripts/build-batina-city.py` 生成。
 2026-12-26 第267轮第5批：新增兹马耶瓦茨（Zmajevac），由 `scripts/build-zmajevac-city.py` 生成。
 2026-12-26 第268轮第5批：新增苏扎（Suza），由 `scripts/build-suza-city.py` 生成。
+2026-12-26 第268轮第5批：新增克涅热维维诺格拉迪（Kneževi Vinogradi），由 `scripts/build-knezevi-vinogradi-city.py` 生成。
