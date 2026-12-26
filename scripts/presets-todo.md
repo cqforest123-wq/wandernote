@@ -246,3 +246,4 @@
 2026-12-26 第272轮第5批：新增巴塔伊尼察（Batajnica），由 `scripts/build-batajnica-city.py` 生成。
 2026-12-26 第272轮第5批：新增泽蒙（Zemun），由 `scripts/build-zemun-city.py` 生成。
 2026-12-26 第273轮第5批：新增贝尔格莱德（Belgrade），由 `scripts/build-belgrade-city.py` 生成。
+2026-12-26 第273轮第5批：新增潘切沃（Pančevo），由 `scripts/build-pancevo-city.py` 生成。
