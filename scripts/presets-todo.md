@@ -240,3 +240,4 @@
 2026-12-26 第270轮第5批：新增贝什卡（Beška），由 `scripts/build-beska-city.py` 生成。
 2026-12-26 第270轮第5批：新增旧斯兰卡门（Stari Slankamen），由 `scripts/build-stari-slankamen-city.py` 生成。
 2026-12-26 第271轮第5批：新增苏尔杜克（Surduk），由 `scripts/build-surduk-city.py` 生成。
+2026-12-26 第271轮第5批：新增贝莱吉什（Belegiš），由 `scripts/build-belegis-city.py` 生成。
