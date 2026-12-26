@@ -238,3 +238,4 @@
 2026-12-26 第269轮第5批：新增诺维萨德（Novi Sad），由 `scripts/build-novi-sad-city.py` 生成。
 2026-12-26 第270轮第5批：新增斯雷姆斯基卡尔洛夫齐（Sremski Karlovci），由 `scripts/build-sremski-karlovci-city.py` 生成。
 2026-12-26 第270轮第5批：新增贝什卡（Beška），由 `scripts/build-beska-city.py` 生成。
+2026-12-26 第270轮第5批：新增旧斯兰卡门（Stari Slankamen），由 `scripts/build-stari-slankamen-city.py` 生成。
