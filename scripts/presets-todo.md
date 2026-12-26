@@ -248,3 +248,4 @@
 2026-12-26 第273轮第5批：新增贝尔格莱德（Belgrade），由 `scripts/build-belgrade-city.py` 生成。
 2026-12-26 第273轮第5批：新增潘切沃（Pančevo），由 `scripts/build-pancevo-city.py` 生成。
 2026-12-26 第273轮第5批：新增格罗茨卡（Grocka），由 `scripts/build-grocka-city.py` 生成。
+2026-12-26 第274轮第5批：新增斯梅代雷沃（Smederevo），由 `scripts/build-smederevo-city.py` 生成。
