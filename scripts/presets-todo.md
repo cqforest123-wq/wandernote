@@ -252,3 +252,4 @@
 2026-12-26 第274轮第5批：新增科斯托拉茨（Kostolac），由 `scripts/build-kostolac-city.py` 生成。
 2026-12-26 第274轮第5批：新增大格拉迪什泰（Veliko Gradište），由 `scripts/build-veliko-gradiste-city.py` 生成。
 2026-12-26 第275轮第5批：新增戈卢巴茨（Golubac），由 `scripts/build-golubac-city.py` 生成。
+2026-12-26 第275轮第5批：新增多尼米拉诺瓦茨（Donji Milanovac），由 `scripts/build-donji-milanovac-city.py` 生成。
