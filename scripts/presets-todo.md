@@ -243,3 +243,4 @@
 2026-12-26 第271轮第5批：新增贝莱吉什（Belegiš），由 `scripts/build-belegis-city.py` 生成。
 2026-12-26 第271轮第5批：新增旧巴诺夫齐（Stari Banovci），由 `scripts/build-stari-banovci-city.py` 生成。
 2026-12-26 第272轮第5批：新增新巴诺夫齐（Novi Banovci），由 `scripts/build-novi-banovci-city.py` 生成。
+2026-12-26 第272轮第5批：新增巴塔伊尼察（Batajnica），由 `scripts/build-batajnica-city.py` 生成。
