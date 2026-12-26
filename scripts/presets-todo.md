@@ -234,3 +234,4 @@
 2026-12-26 第268轮第5批：新增克涅热维维诺格拉迪（Kneževi Vinogradi），由 `scripts/build-knezevi-vinogradi-city.py` 生成。
 2026-12-26 第268轮第5批：新增武科瓦尔（Vukovar），由 `scripts/build-vukovar-city.py` 生成。
 2026-12-26 第269轮第5批：新增伊洛克（Ilok），由 `scripts/build-ilok-city.py` 生成。
+2026-12-26 第269轮第5批：新增巴奇卡帕兰卡（Bačka Palanka），由 `scripts/build-backa-palanka-city.py` 生成。
