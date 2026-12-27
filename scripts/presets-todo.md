@@ -263,3 +263,4 @@
 2026-12-27 第277轮第5批：新增科兹洛杜伊（Kozloduy），由 `scripts/build-kozloduy-city.py` 生成。
 2026-12-27 第277轮第5批：新增奥里亚霍沃（Oryahovo），由 `scripts/build-oryahovo-city.py` 生成。
 2026-12-27 第277轮第5批：新增贝切特（Bechet），由 `scripts/build-bechet-city.py` 生成。
+2026-12-27 第277轮第5批：新增尼科波尔（Nikopol），由 `scripts/build-nikopol-city.py` 生成。
