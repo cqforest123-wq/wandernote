@@ -269,3 +269,4 @@
 2026-12-28 第278轮第5批：新增济姆尼恰（Zimnicea），由 `scripts/build-zimnicea-city.py` 生成。
 2026-12-28 第278轮第5批：新增鲁塞（Ruse），由 `scripts/build-ruse-city.py` 生成。
 2026-12-28 第278轮第5批：新增久尔久（Giurgiu），由 `scripts/build-giurgiu-city.py` 生成。
+2026-12-28 第279轮第5批：新增奥尔泰尼察（Oltenita），由 `scripts/build-oltenita-city.py` 生成。
