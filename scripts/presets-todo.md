@@ -258,3 +258,4 @@
 2026-12-27 第276轮第5批：新增格鲁亚（Gruia），由 `scripts/build-gruia-city.py` 生成。
 2026-12-27 第276轮第5批：新增切塔泰（Cetate），由 `scripts/build-cetate-city.py` 生成。
 2026-12-27 第276轮第5批：新增卡拉法特（Calafat），由 `scripts/build-calafat-city.py` 生成。
+2026-12-27 第276轮第5批：新增维丁（Vidin），由 `scripts/build-vidin-city.py` 生成。
