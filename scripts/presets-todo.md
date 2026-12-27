@@ -265,3 +265,4 @@
 2026-12-27 第277轮第5批：新增贝切特（Bechet），由 `scripts/build-bechet-city.py` 生成。
 2026-12-27 第277轮第5批：新增尼科波尔（Nikopol），由 `scripts/build-nikopol-city.py` 生成。
 2026-12-28 第278轮第5批：新增图尔努默古雷莱（Turnu Măgurele），由 `scripts/build-turnu-magurele-city.py` 生成。
+2026-12-28 第278轮第5批：新增斯维什托夫（Svishtov），由 `scripts/build-svishtov-city.py` 生成。
