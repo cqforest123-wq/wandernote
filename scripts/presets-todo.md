@@ -268,3 +268,4 @@
 2026-12-28 第278轮第5批：新增斯维什托夫（Svishtov），由 `scripts/build-svishtov-city.py` 生成。
 2026-12-28 第278轮第5批：新增济姆尼恰（Zimnicea），由 `scripts/build-zimnicea-city.py` 生成。
 2026-12-28 第278轮第5批：新增鲁塞（Ruse），由 `scripts/build-ruse-city.py` 生成。
+2026-12-28 第278轮第5批：新增久尔久（Giurgiu），由 `scripts/build-giurgiu-city.py` 生成。
