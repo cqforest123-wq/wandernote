@@ -1,7 +1,7 @@
 // Map Photo P2 programmatic verification (2026-12-12).
 // Run on the build machine:  node scripts/mapPhotoP2Tests.mjs
 // Covers the parts of the P2 checklist (lib/mapPhoto/README.md, 14 items)
-// that can be checked without a phone: all 296 presets, 6 styles, scale
+// that can be checked without a phone: all 297 presets, 6 styles, scale
 // bar, pin nudge math, title/pin overlap matrix, SVG/HTML export, cache
 // single-current rule, downloader fallback + rate-limit fast-fail.
 // Simulator UI checks (photo pick, ratio preview, PNG export size text)
@@ -153,10 +153,10 @@ const RATIOS = [
 ];
 const mapHeightFor = (ratio) => Math.round((Math.round((LAYOUT_W * ratio.h) / ratio.w) * ratio.mapPct) / 100);
 
-test('P2-2 presets: 296 presets, pin/center inside bbox, real contours, renderable', () => {
+test('P2-2 presets: 297 presets, pin/center inside bbox, real contours, renderable', () => {
   const list = presets.MAP_PHOTO_PRESETS;
-  assert.equal(list.length, 296, `expected 296 presets, got ${list.length}`);
-  assert.equal(new Set(list.map((p) => p.id)).size, 296, 'preset ids unique');
+  assert.equal(list.length, 297, `expected 297 presets, got ${list.length}`);
+  assert.equal(new Set(list.map((p) => p.id)).size, 297, 'preset ids unique');
   assert.ok(list.some((p) => p.id === 'ravenna'), 'Ravenna preset registered');
   assert.ok(list.some((p) => p.id === 'modena'), 'Modena preset registered');
   assert.ok(list.some((p) => p.id === 'parma'), 'Parma preset registered');
@@ -388,6 +388,7 @@ test('P2-2 presets: 296 presets, pin/center inside bbox, real contours, renderab
   assert.ok(list.some((p) => p.id === 'vidin'), 'Vidin preset registered');
   assert.ok(list.some((p) => p.id === 'bechet'), 'Bechet preset registered');
   assert.ok(list.some((p) => p.id === 'nikopol'), 'Nikopol preset registered');
+  assert.ok(list.some((p) => p.id === 'turnu-magurele'), 'Turnu Măgurele preset registered');
   assert.ok(list.some((p) => p.id === 'lom'), 'Lom preset registered');
   assert.ok(list.some((p) => p.id === 'kozloduy'), 'Kozloduy preset registered');
   assert.ok(list.some((p) => p.id === 'oryahovo'), 'Oryahovo preset registered');
