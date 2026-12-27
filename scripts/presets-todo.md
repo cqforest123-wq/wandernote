@@ -272,3 +272,4 @@
 2026-12-28 第279轮第5批：新增奥尔泰尼察（Oltenita），由 `scripts/build-oltenita-city.py` 生成。
 2026-12-28 第279轮第5批：新增图特拉坎（Tutrakan），由 `scripts/build-tutrakan-city.py` 生成。
 2026-12-28 第279轮第5批：新增卡拉拉希（Calarasi），由 `scripts/build-calarasi-city.py` 生成。
+2026-12-28 第279轮第5批：新增锡利斯特拉（Silistra），由 `scripts/build-silistra-city.py` 生成。
