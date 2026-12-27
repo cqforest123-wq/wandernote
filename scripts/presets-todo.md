@@ -254,3 +254,4 @@
 2026-12-26 第275轮第5批：新增戈卢巴茨（Golubac），由 `scripts/build-golubac-city.py` 生成。
 2026-12-26 第275轮第5批：新增多尼米拉诺瓦茨（Donji Milanovac），由 `scripts/build-donji-milanovac-city.py` 生成。
 2026-12-26 第275轮第5批：新增克拉多沃（Kladovo），由 `scripts/build-kladovo-city.py` 生成。
+2026-12-27 第276轮第5批：新增德罗贝塔-塞维林（Drobeta-Turnu Severin），由 `scripts/build-drobeta-turnu-severin-city.py` 生成。
