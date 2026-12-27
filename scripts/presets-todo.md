@@ -260,3 +260,4 @@
 2026-12-27 第276轮第5批：新增卡拉法特（Calafat），由 `scripts/build-calafat-city.py` 生成。
 2026-12-27 第276轮第5批：新增维丁（Vidin），由 `scripts/build-vidin-city.py` 生成。
 2026-12-27 第277轮第5批：新增洛姆（Lom），由 `scripts/build-lom-city.py` 生成。
+2026-12-27 第277轮第5批：新增科兹洛杜伊（Kozloduy），由 `scripts/build-kozloduy-city.py` 生成。
