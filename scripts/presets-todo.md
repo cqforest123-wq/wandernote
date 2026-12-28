@@ -284,3 +284,4 @@
 2026-12-28 第281轮批次5：新增敖德萨（Odesa），由 `scripts/build-odesa-city.py` 生成。
 2026-12-28 第281轮批次5：新增康斯坦察（Constanța），由 `scripts/build-constanta-city.py` 生成。
 2026-12-28 第281轮批次5：新增曼加利亚（Mangalia），由 `scripts/build-mangalia-city.py` 生成。
+2026-12-28 第282轮批次5：新增沙布拉（Shabla），由 `scripts/build-shabla-city.py` 生成。
