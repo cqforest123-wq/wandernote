@@ -274,3 +274,4 @@
 2026-12-28 第279轮第5批：新增卡拉拉希（Calarasi），由 `scripts/build-calarasi-city.py` 生成。
 2026-12-28 第279轮第5批：新增锡利斯特拉（Silistra），由 `scripts/build-silistra-city.py` 生成。
 2026-12-28 第279轮第5批：新增布勒伊拉（Braila），由 `scripts/build-braila-city.py` 生成。
+2026-12-28 第280轮第5批：新增加拉茨（Galati），由 `scripts/build-galati-city.py` 生成。
