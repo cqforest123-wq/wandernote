@@ -292,3 +292,4 @@
 2026-12-29 第283轮批次5：新增内塞伯尔（Nesebar），由 `scripts/build-nesebar-city.py` 生成。
 2026-12-29 第283轮批次5：新增索佐波尔（Sozopol），由 `scripts/build-sozopol-city.py` 生成。
 2026-12-29 第283轮批次5：新增布尔加斯（Burgas），由 `scripts/build-burgas-city.py` 生成。
+2026-12-29 第283轮批次5：新增波莫里埃（Pomorie），由 `scripts/build-pomorie-city.py` 生成。
