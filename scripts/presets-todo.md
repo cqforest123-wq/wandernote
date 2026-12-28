@@ -282,3 +282,4 @@
 2026-12-28 第281轮批次5：新增基利亚（Kiliia），由 `scripts/build-kiliia-city.py` 生成。
 2026-12-28 第281轮批次5：新增维尔科沃（Vylkove），由 `scripts/build-vylkove-city.py` 生成。
 2026-12-28 第281轮批次5：新增敖德萨（Odesa），由 `scripts/build-odesa-city.py` 生成。
+2026-12-28 第281轮批次5：新增康斯坦察（Constanța），由 `scripts/build-constanta-city.py` 生成。
