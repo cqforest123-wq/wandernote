@@ -278,3 +278,4 @@
 2026-12-28 第280轮第5批：新增图尔恰（Tulcea），由 `scripts/build-tulcea-city.py` 生成。
 2026-12-28 第280轮第5批：新增苏利纳（Sulina），由 `scripts/build-sulina-city.py` 生成。
 2026-12-28 第280轮第5批：新增雷尼（Reni），由 `scripts/build-reni-city.py` 生成。
+2026-12-28 第280轮第5批：新增伊兹梅尔（Izmail），由 `scripts/build-izmail-city.py` 生成。
