@@ -288,3 +288,4 @@
 2026-12-28 第282轮批次5：新增卡瓦尔纳（Kavarna），由 `scripts/build-kavarna-city.py` 生成。
 2026-12-28 第282轮批次5：新增巴尔奇克（Balchik），由 `scripts/build-balchik-city.py` 生成。
 2026-12-28 第282轮批次5：新增瓦尔纳（Varna），由 `scripts/build-varna-city.py` 生成。
+2026-12-28 第282轮批次5：新增奥布佐尔（Obzor），由 `scripts/build-obzor-city.py` 生成。
