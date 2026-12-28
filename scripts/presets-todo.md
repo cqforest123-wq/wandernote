@@ -280,3 +280,4 @@
 2026-12-28 第280轮第5批：新增雷尼（Reni），由 `scripts/build-reni-city.py` 生成。
 2026-12-28 第280轮第5批：新增伊兹梅尔（Izmail），由 `scripts/build-izmail-city.py` 生成。
 2026-12-28 第281轮批次5：新增基利亚（Kiliia），由 `scripts/build-kiliia-city.py` 生成。
+2026-12-28 第281轮批次5：新增维尔科沃（Vylkove），由 `scripts/build-vylkove-city.py` 生成。
