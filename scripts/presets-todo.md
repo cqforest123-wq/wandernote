@@ -279,3 +279,4 @@
 2026-12-28 第280轮第5批：新增苏利纳（Sulina），由 `scripts/build-sulina-city.py` 生成。
 2026-12-28 第280轮第5批：新增雷尼（Reni），由 `scripts/build-reni-city.py` 生成。
 2026-12-28 第280轮第5批：新增伊兹梅尔（Izmail），由 `scripts/build-izmail-city.py` 生成。
+2026-12-28 第281轮批次5：新增基利亚（Kiliia），由 `scripts/build-kiliia-city.py` 生成。
