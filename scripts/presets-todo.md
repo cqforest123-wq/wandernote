@@ -312,3 +312,4 @@
 2026-12-30 第287轮批次5：新增库鲁贾西莱（Kurucasile），由 `scripts/build-kurucasile-city.py` 生成。
 2026-12-30 第287轮批次5：新增吉代（Cide），由 `scripts/build-cide-city.py` 生成。
 2026-12-30 第287轮批次5：新增伊内博卢（Inebolu），由 `scripts/build-inebolu-city.py` 生成。
+2026-12-30 第287轮批次5：新增阿扬哲克（Ayancik），由 `scripts/build-ayancik-city.py` 生成。
