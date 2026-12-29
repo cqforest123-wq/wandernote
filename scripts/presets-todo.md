@@ -295,3 +295,4 @@
 2026-12-29 第283轮批次5：新增波莫里埃（Pomorie），由 `scripts/build-pomorie-city.py` 生成。
 2026-12-29 第283轮批次5：新增察雷沃（Tsarevo），由 `scripts/build-tsarevo-city.py` 生成。
 2026-12-29 第284轮批次5：新增普里莫尔斯科（Primorsko），由 `scripts/build-primorsko-city.py` 生成。
+2026-12-29 第284轮批次5：新增基滕（Kiten），由 `scripts/build-kiten-city.py` 生成。
