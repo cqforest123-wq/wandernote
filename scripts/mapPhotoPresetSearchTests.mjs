@@ -1,6 +1,6 @@
 // Map Photo preset search / favorites tests (2026-12-14 batch).
 // Run on the build machine:  node scripts/mapPhotoPresetSearchTests.mjs
-// Covers lib/mapPhoto/presetSearch.js against the real 332-preset
+// Covers lib/mapPhoto/presetSearch.js against the real 333-preset
 // registry fields (parsed from presets.js, data files not loaded):
 // search tokens, continent grouping counts, favorites pinning and
 // the shown/total reconciliation invariant.
@@ -37,15 +37,15 @@ for (const block of src.split(/\n  \{\n/).slice(1)) {
   });
 }
 
-test('registry parses to 332 presets with known continent counts', () => {
-  assert.equal(presets.length, 332);
+test('registry parses to 333 presets with known continent counts', () => {
+  assert.equal(presets.length, 333);
   const counts = {};
   for (const p of presets) counts[p.continent] = (counts[p.continent] || 0) + 1;
   assert.deepEqual(counts, {
-    Asia: 7, Europe: 303, 'North America': 8,
+    Asia: 7, Europe: 304, 'North America': 8,
     'South America': 1, Africa: 8, Oceania: 5,
   });
-  assert.equal(new Set(presets.map((p) => p.id)).size, 332);
+  assert.equal(new Set(presets.map((p) => p.id)).size, 333);
   assert.deepEqual(searchPresets(presets, 'pomorie').map((p) => p.id), ['pomorie']);
   assert.deepEqual(searchPresets(presets, 'Pomorie').map((p) => p.id), ['pomorie']);
   assert.deepEqual(searchPresets(presets, '波莫里埃').map((p) => p.id), ['pomorie']);
@@ -77,6 +77,9 @@ test('registry parses to 332 presets with known continent counts', () => {
   assert.deepEqual(searchPresets(presets, 'igneada').map((p) => p.id), ['igneada']);
   assert.deepEqual(searchPresets(presets, 'Igneada').map((p) => p.id), ['igneada']);
   assert.deepEqual(searchPresets(presets, '伊内阿达').map((p) => p.id), ['igneada']);
+  assert.deepEqual(searchPresets(presets, 'kiyikoy').map((p) => p.id), ['kiyikoy']);
+  assert.deepEqual(searchPresets(presets, 'Kiyikoy').map((p) => p.id), ['kiyikoy']);
+  assert.deepEqual(searchPresets(presets, '克伊柯伊').map((p) => p.id), ['kiyikoy']);
   assert.deepEqual(searchPresets(presets, '保加利亚').map((p) => p.id).slice(-1), ['rezovo']);
   assert.deepEqual(searchPresets(presets, 'Nesebar').map((p) => p.id), ['nesebar']);
   assert.deepEqual(searchPresets(presets, '内塞伯尔').map((p) => p.id), ['nesebar']);
@@ -455,8 +458,8 @@ test('search: Chinese, English, country, continent, landmark, AND tokens', () =>
   assert.equal(searchPresets(presets, '新西兰').length, 4);
   assert.equal(searchPresets(presets, '意大利').length, 19);
   assert.equal(searchPresets(presets, '美国').length, 8);
-  assert.equal(searchPresets(presets, '欧洲').length, 303);
-  assert.equal(searchPresets(presets, 'europe').length, 303);
+  assert.equal(searchPresets(presets, '欧洲').length, 304);
+  assert.equal(searchPresets(presets, 'europe').length, 304);
   assert.deepEqual(searchPresets(presets, '图尔努默古雷莱').map((p) => p.id), ['turnu-magurele']);
   assert.deepEqual(searchPresets(presets, 'turnu magurele').map((p) => p.id), ['turnu-magurele']);
   assert.deepEqual(searchPresets(presets, '德罗贝塔-塞维林').map((p) => p.id), ['drobeta-turnu-severin']);
@@ -532,7 +535,7 @@ test('search: Chinese, English, country, continent, landmark, AND tokens', () =>
   assert.deepEqual(searchPresets(presets, 'Oryahovo').map((p) => p.id), ['oryahovo']);
   assert.deepEqual(searchPresets(presets, 'Lom').map((p) => p.id), ['milan', 'como', 'szazhalombatta', 'lom']);
   assert.deepEqual(searchPresets(presets, '保加利亚').map((p) => p.id), ['vidin', 'lom', 'kozloduy', 'oryahovo', 'nikopol', 'svishtov', 'ruse', 'tutrakan', 'silistra', 'shabla', 'kavarna', 'balchik', 'varna', 'obzor', 'nesebar', 'sozopol', 'burgas', 'pomorie', 'tsarevo', 'primorsko', 'kiten', 'ahtopol', 'sinemorets', 'rezovo']);
-  assert.deepEqual(searchPresets(presets, '土耳其').map((p) => p.id), ['igneada']);
+  assert.deepEqual(searchPresets(presets, '土耳其').map((p) => p.id), ['igneada', 'kiyikoy']);
   assert.deepEqual(searchPresets(presets, '乌克兰').map((p) => p.id), ['reni', 'izmail', 'kiliia', 'vylkove', 'odesa']);
   // Bulgaria search returns every Bulgarian preset, including Nikopol, Svishtov, Ruse, Tutrakan, Silistra, Shabla, Kavarna, Balchik, and Varna.
   assert.ok(searchPresets(presets, '维').some((p) => p.id === 'vienna'), 'substring 维 also matches Vienna');
@@ -543,7 +546,7 @@ test('search: Chinese, English, country, continent, landmark, AND tokens', () =>
   assert.deepEqual(searchPresets(presets, '欧洲 巴黎').map((p) => p.id), ['paris']);
   assert.deepEqual(searchPresets(presets, '亚洲 巴黎'), []);
   assert.deepEqual(searchPresets(presets, '解放碑').map((p) => p.id), ['chongqing']);
-  assert.equal(searchPresets(presets, '').length, 332);
+  assert.equal(searchPresets(presets, '').length, 333);
   assert.equal(searchPresets(presets, '不存在的地方xyz').length, 0);
 });
 
@@ -560,14 +563,14 @@ test('favorites: sanitize, toggle order, parse failures', () => {
   assert.deepEqual(parseFavorites(null, presets), []);
 });
 
-test('sections: continent order and counts reconcile to 332', () => {
+test('sections: continent order and counts reconcile to 333', () => {
   const r = buildPresetSections(presets, {});
   assert.deepEqual(r.sections.map((s) => s.key), CONTINENT_ORDER);
-  assert.deepEqual(r.sections.map((s) => s.count), [7, 303, 8, 1, 8, 5]);
+  assert.deepEqual(r.sections.map((s) => s.count), [7, 304, 8, 1, 8, 5]);
   assert.deepEqual(r.sections.map((s) => s.label),
     ['亚洲', '欧洲', '北美洲', '南美洲', '非洲', '大洋洲']);
-  assert.equal(r.total, 332);
-  assert.equal(r.shown, 332);
+  assert.equal(r.total, 333);
+  assert.equal(r.shown, 333);
   assert.equal(r.reconciles, true);
 });
 
@@ -577,9 +580,9 @@ test('sections: favorites pin on top, moved not duplicated', () => {
   assert.deepEqual(r.sections[0].items.map((p) => p.id), ['paris', 'chongqing']);
   const europe = r.sections.find((s) => s.key === 'Europe');
   const asia = r.sections.find((s) => s.key === 'Asia');
-  assert.equal(europe.count, 302);
+  assert.equal(europe.count, 303);
   assert.equal(asia.count, 6);
-  assert.equal(r.shown, 332);
+  assert.equal(r.shown, 333);
   assert.equal(r.favoriteCount, 2);
   assert.equal(r.reconciles, true);
 });
@@ -595,6 +598,6 @@ test('sections: search narrows, favorites stay pinned, empty is honest', () => {
   const none = buildPresetSections(presets, { query: '不存在的地方xyz', favoriteIds: ['paris'] });
   assert.deepEqual(none.sections, []);
   assert.equal(none.shown, 0);
-  assert.equal(none.total, 332);
+  assert.equal(none.total, 333);
   assert.equal(none.reconciles, true);
 });

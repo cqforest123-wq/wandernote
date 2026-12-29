@@ -300,3 +300,4 @@
 2026-12-29 第284轮批次5：新增锡内莫雷茨（Sinemorets），由 `scripts/build-sinemorets-city.py` 生成。
 2026-12-29 第284轮批次5：新增雷佐沃（Rezovo），由 `scripts/build-rezovo-city.py` 生成。
 2026-12-29 第285轮批次5：新增伊内阿达（Igneada），由 `scripts/build-igneada-city.py` 生成。
+2026-12-29 第285轮批次5：新增克伊柯伊（Kiyikoy），由 `scripts/build-kiyikoy-city.py` 生成。
