@@ -297,3 +297,4 @@
 2026-12-29 第284轮批次5：新增普里莫尔斯科（Primorsko），由 `scripts/build-primorsko-city.py` 生成。
 2026-12-29 第284轮批次5：新增基滕（Kiten），由 `scripts/build-kiten-city.py` 生成。
 2026-12-29 第284轮批次5：新增阿赫托波尔（Ahtopol），由 `scripts/build-ahtopol-city.py` 生成。
+2026-12-29 第284轮批次5：新增锡内莫雷茨（Sinemorets），由 `scripts/build-sinemorets-city.py` 生成。

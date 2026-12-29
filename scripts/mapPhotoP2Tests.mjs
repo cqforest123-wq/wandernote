@@ -1,7 +1,7 @@
 // Map Photo P2 programmatic verification (2026-12-12).
 // Run on the build machine:  node scripts/mapPhotoP2Tests.mjs
 // Covers the parts of the P2 checklist (lib/mapPhoto/README.md, 14 items)
-// that can be checked without a phone: all 329 presets, 6 styles, scale
+// that can be checked without a phone: all 330 presets, 6 styles, scale
 // bar, pin nudge math, title/pin overlap matrix, SVG/HTML export, cache
 // single-current rule, downloader fallback + rate-limit fast-fail.
 // Simulator UI checks (photo pick, ratio preview, PNG export size text)
@@ -153,15 +153,16 @@ const RATIOS = [
 ];
 const mapHeightFor = (ratio) => Math.round((Math.round((LAYOUT_W * ratio.h) / ratio.w) * ratio.mapPct) / 100);
 
-test('P2-2 presets: 329 presets, pin/center inside bbox, real contours, renderable', () => {
+test('P2-2 presets: 330 presets, pin/center inside bbox, real contours, renderable', () => {
   const list = presets.MAP_PHOTO_PRESETS;
-  assert.equal(list.length, 329, `expected 329 presets, got ${list.length}`);
-  assert.equal(new Set(list.map((p) => p.id)).size, 329, 'preset ids unique');
+  assert.equal(list.length, 330, `expected 330 presets, got ${list.length}`);
+  assert.equal(new Set(list.map((p) => p.id)).size, 330, 'preset ids unique');
   assert.ok(list.some((p) => p.id === 'nesebar'), 'Nesebar preset registered');
   assert.ok(list.some((p) => p.id === 'tsarevo'), 'Tsarevo preset registered');
   assert.ok(list.some((p) => p.id === 'primorsko'), 'Primorsko preset registered');
   assert.ok(list.some((p) => p.id === 'kiten'), 'Kiten preset registered');
   assert.ok(list.some((p) => p.id === 'ahtopol'), 'Ahtopol preset registered');
+  assert.ok(list.some((p) => p.id === 'sinemorets'), 'Sinemorets preset registered');
   assert.ok(list.some((p) => p.id === 'burgas'), 'Burgas preset registered');
   assert.ok(list.some((p) => p.id === 'pomorie'), 'Pomorie preset registered');
   assert.ok(list.some((p) => p.id === 'ravenna'), 'Ravenna preset registered');
