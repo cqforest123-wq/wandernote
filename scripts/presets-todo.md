@@ -303,3 +303,4 @@
 2026-12-29 第285轮批次5：新增克伊柯伊（Kiyikoy），由 `scripts/build-kiyikoy-city.py` 生成。
 2026-12-29 第285轮批次5：新增希莱（Sile），由 `scripts/build-sile-city.py` 生成。
 2026-12-29 第285轮批次5：新增阿瓦（Agva），由 `scripts/build-agva-city.py` 生成。
+2026-12-29 第285轮批次5：新增凯夫肯（Kefken），由 `scripts/build-kefken-city.py` 生成。
