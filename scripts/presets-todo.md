@@ -310,3 +310,4 @@
 2026-12-29 第286轮批次5：新增巴尔滕（Bartin），由 `scripts/build-bartin-city.py` 生成。
 2026-12-29 第286轮批次5：新增阿马斯拉（Amasra），由 `scripts/build-amasra-city.py` 生成。
 2026-12-30 第287轮批次5：新增库鲁贾西莱（Kurucasile），由 `scripts/build-kurucasile-city.py` 生成。
+2026-12-30 第287轮批次5：新增吉代（Cide），由 `scripts/build-cide-city.py` 生成。
