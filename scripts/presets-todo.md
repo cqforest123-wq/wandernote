@@ -316,3 +316,4 @@
 2026-12-30 第287轮批次5：新增锡诺普（Sinop），由 `scripts/build-sinop-city.py` 生成。
 2026-12-30 第288轮批次5：新增格尔泽（Gerze），由 `scripts/build-gerze-city.py` 生成。
 2026-12-30 第288轮批次5：新增巴夫拉（Bafra），由 `scripts/build-bafra-city.py` 生成。
+2026-12-30 第288轮批次5：新增萨姆松（Samsun），由 `scripts/build-samsun-city.py` 生成。
