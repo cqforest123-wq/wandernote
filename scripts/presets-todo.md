@@ -318,3 +318,4 @@
 2026-12-30 第288轮批次5：新增巴夫拉（Bafra），由 `scripts/build-bafra-city.py` 生成。
 2026-12-30 第288轮批次5：新增萨姆松（Samsun），由 `scripts/build-samsun-city.py` 生成。
 2026-12-30 第288轮批次5：新增恰尔尚巴（Carsamba），由 `scripts/build-carsamba-city.py` 生成。
+2026-12-30 第288轮批次5：新增于尼耶（Unye），由 `scripts/build-unye-city.py` 生成。
